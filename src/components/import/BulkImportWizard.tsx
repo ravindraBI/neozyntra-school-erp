@@ -27,6 +27,7 @@ import {
 export interface BulkImportCommitResult {
   committed?: boolean;
   message: string;
+  serverErrors?: { rowNumber: number; identifier: string; message: string }[];
 }
 
 interface BulkImportWizardProps {
@@ -71,6 +72,7 @@ export function BulkImportWizard({
   const [commitBanner, setCommitBanner] = useState<{
     tone: "info" | "success" | "error";
     message: string;
+    serverErrors?: { rowNumber: number; identifier: string; message: string }[];
   } | null>(null);
 
   const template = IMPORT_TEMPLATES[selectedDataset];
@@ -224,8 +226,14 @@ export function BulkImportWizard({
         fileName: result.fileName,
       });
       setCommitBanner({
-        tone: outcome.committed === false ? "info" : "success",
+        tone:
+          outcome.committed === false
+            ? "info"
+            : outcome.serverErrors && outcome.serverErrors.length > 0
+              ? "error"
+              : "success",
         message: outcome.message,
+        serverErrors: outcome.serverErrors,
       });
     } catch (err) {
       setCommitBanner({
@@ -565,7 +573,7 @@ export function BulkImportWizard({
           {commitBanner && (
             <div
               role={commitBanner.tone === "error" ? "alert" : "status"}
-              className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${
+              className={`space-y-2 rounded-xl border px-4 py-3 text-sm ${
                 commitBanner.tone === "error"
                   ? "border-red-200 bg-red-50 text-red-800"
                   : commitBanner.tone === "success"
@@ -573,14 +581,27 @@ export function BulkImportWizard({
                     : "border-indigo-200 bg-indigo-50 text-indigo-800"
               }`}
             >
-              {commitBanner.tone === "error" ? (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-              ) : commitBanner.tone === "success" ? (
-                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-              ) : (
-                <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
-              )}
-              <p className="font-medium">{commitBanner.message}</p>
+              <div className="flex items-start gap-2.5">
+                {commitBanner.tone === "error" ? (
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
+                ) : commitBanner.tone === "success" ? (
+                  <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+                ) : (
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                )}
+                <p className="font-medium">{commitBanner.message}</p>
+              </div>
+              {commitBanner.serverErrors &&
+                commitBanner.serverErrors.length > 0 && (
+                  <ul className="max-h-40 list-disc space-y-1 overflow-y-auto rounded-lg bg-white/80 py-2 pl-8 pr-3 text-xs text-red-700">
+                    {commitBanner.serverErrors.map((err, idx) => (
+                      <li key={`${err.rowNumber}-${idx}`}>
+                        <strong>Row {err.rowNumber}</strong> ({err.identifier}):{" "}
+                        {err.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
             </div>
           )}
 

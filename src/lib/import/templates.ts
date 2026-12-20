@@ -46,7 +46,13 @@ const HEADER_ALIASES: Record<ImportDatasetKey, Record<string, string>> = {
     mobile: "phone",
     subject_specialization: "specialization",
   },
-  students: {},
+  students: {
+    student_name: "full_name",
+    section_name: "section",
+    parent_name: "father_name",
+    parent_phone: "phone",
+    mobile: "phone",
+  },
 };
 
 export const IMPORT_TEMPLATES: Record<ImportDatasetKey, ImportTemplateDefinition> = {
@@ -115,53 +121,70 @@ export const IMPORT_TEMPLATES: Record<ImportDatasetKey, ImportTemplateDefinition
     key: "students",
     label: "Students",
     description:
-      "Validate student roster sheets (live database commit unlocks in the next Students & Admissions step).",
+      "Bulk upsert students for the active session with automatic family/sibling grouping by phone.",
     fileName: "neozyntra-students-template.xlsx",
     requiredColumns: [
       "admission_no",
-      "student_name",
+      "full_name",
       "class_name",
-      "section_name",
-      "parent_name",
-      "parent_phone",
+      "section",
+      "father_name",
+      "phone",
     ],
-    optionalColumns: ["dob", "gender", "email", "address"],
+    optionalColumns: [
+      "roll_no",
+      "mother_name",
+      "gender",
+      "dob",
+      "category",
+      "samagra_id",
+      "address",
+    ],
     allColumns: [
       "admission_no",
-      "student_name",
+      "full_name",
       "class_name",
-      "section_name",
-      "parent_name",
-      "parent_phone",
-      "dob",
+      "section",
+      "roll_no",
+      "father_name",
+      "mother_name",
+      "phone",
       "gender",
-      "email",
+      "dob",
+      "category",
+      "samagra_id",
       "address",
     ],
     sampleRows: [
       {
-        admission_no: "ADM2026001",
-        student_name: "Aarav Sharma",
-        class_name: "Class 10",
-        section_name: "A",
-        parent_name: "Rajesh Sharma",
-        parent_phone: "9811223344",
-        dob: "2011-05-14",
+        admission_no: "ADM-2026-0001",
+        full_name: "Aarav Sharma",
+        class_name: "6TH",
+        section: "A",
+        roll_no: "1",
+        father_name: "Rajesh Sharma",
+        mother_name: "Sunita Sharma",
+        phone: "9811223344",
         gender: "Male",
-        email: "",
+        dob: "2014-05-14",
+        category: "General",
+        samagra_id: "123456789",
         address: "Vaishali Nagar, Jaipur",
       },
       {
-        admission_no: "ADM2026002",
-        student_name: "Ananya Patel",
-        class_name: "Class 10",
-        section_name: "A",
-        parent_name: "Suresh Patel",
-        parent_phone: "9765432109",
-        dob: "2011-08-22",
+        admission_no: "ADM-2026-0002",
+        full_name: "Ananya Sharma",
+        class_name: "6TH",
+        section: "B",
+        roll_no: "2",
+        father_name: "Rajesh Sharma",
+        mother_name: "Sunita Sharma",
+        phone: "9811223344",
         gender: "Female",
-        email: "ananya.parent@example.com",
-        address: "Navrangpura, Ahmedabad",
+        dob: "2015-08-22",
+        category: "General",
+        samagra_id: "987654321",
+        address: "Vaishali Nagar, Jaipur",
       },
     ],
   },
@@ -361,22 +384,16 @@ export function validateImportSheetRows(
         }
       }
 
-      if (rowData.parent_phone) {
-        const phone = normalizeIndianPhone(rowData.parent_phone);
-        if (!INDIAN_MOBILE_RE.test(phone)) {
-          errors.push(
-            "parent_phone must be a valid 10-digit Indian mobile number"
-          );
-        } else {
-          rowData.parent_phone = phone;
-        }
+      if (rowData.section) {
+        rowData.section = rowData.section.toUpperCase();
       }
 
-      if (rowData.email) {
-        const email = rowData.email.toLowerCase();
-        rowData.email = email;
-        if (!EMAIL_RE.test(email)) {
-          errors.push("Invalid email format");
+      if (rowData.phone) {
+        const phone = normalizeIndianPhone(rowData.phone);
+        if (!INDIAN_MOBILE_RE.test(phone)) {
+          errors.push("phone must be a valid 10-digit Indian mobile number");
+        } else {
+          rowData.phone = phone;
         }
       }
 

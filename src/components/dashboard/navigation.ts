@@ -50,13 +50,11 @@ export const DASHBOARD_NAV_GROUPS: NavGroup[] = [
         label: "Admissions",
         href: "/dashboard/admissions",
         icon: UserPlus,
-        phaseBadge: "Phase 2",
       },
       {
         label: "Students",
         href: "/dashboard/students",
         icon: GraduationCap,
-        phaseBadge: "Phase 2",
       },
       {
         label: "Classes & Sections",

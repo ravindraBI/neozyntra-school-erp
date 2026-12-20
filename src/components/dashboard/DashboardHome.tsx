@@ -12,12 +12,15 @@ import {
   FileSpreadsheet,
   GraduationCap,
   IndianRupee,
+  Layers,
+  Loader2,
   Settings,
-  Sparkles,
+  UserMinus,
   Users,
 } from "lucide-react";
-import { useSchoolContext } from "./SchoolContextProvider";
 import { formatShortDate, getPlanMeta } from "@/components/super-admin/helpers";
+import type { DashboardStatsResponse } from "@/types/students";
+import { useSchoolContext } from "./SchoolContextProvider";
 
 interface IstClockState {
   greeting: string;
@@ -58,9 +61,19 @@ function readIstClock(): IstClockState {
 }
 
 export function DashboardHome() {
-  const { school, settings, sessions, activeSession, profile, subscription } =
-    useSchoolContext();
+  const {
+    school,
+    settings,
+    sessions,
+    activeSession,
+    activeSessionId,
+    profile,
+    subscription,
+  } = useSchoolContext();
+
   const [clock, setClock] = useState<IstClockState | null>(null);
+  const [stats, setStats] = useState<DashboardStatsResponse | null>(null);
+  const [isLoadingStats, setIsLoadingStats] = useState(true);
 
   useEffect(() => {
     setClock(readIstClock());
@@ -68,10 +81,41 @@ export function DashboardHome() {
     return () => window.clearInterval(id);
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    async function loadStats() {
+      setIsLoadingStats(true);
+      try {
+        const qs = activeSessionId
+          ? `?sessionId=${encodeURIComponent(activeSessionId)}`
+          : "";
+        const res = await fetch(`/api/school/dashboard-stats${qs}`, {
+          cache: "no-store",
+        });
+        if (!res.ok || cancelled) return;
+        const data = (await res.json()) as DashboardStatsResponse;
+        if (!cancelled) setStats(data);
+      } finally {
+        if (!cancelled) setIsLoadingStats(false);
+      }
+    }
+    void loadStats();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeSessionId]);
+
   const planMeta = getPlanMeta(school.plan_type);
   const firstName =
     (profile.full_name || profile.email || "Admin").trim().split(/\s+/)[0] ||
     "Admin";
+
+  const activeStudents = stats?.activeStudents ?? 0;
+  const maxStudents = stats?.maxStudents ?? school.max_students;
+  const quotaPct =
+    maxStudents > 0
+      ? Math.min(100, Math.round((activeStudents / maxStudents) * 100))
+      : 0;
 
   const logoUploaded = Boolean(school.logo_url);
   const addressAndTimingsDone = Boolean(
@@ -80,7 +124,9 @@ export function DashboardHome() {
       settings?.school_end_time
   );
   const currentSessionActive = sessions.some((s) => s.is_current);
-  const readyForBulkImport = addressAndTimingsDone && currentSessionActive;
+  const classesAdded = stats?.readiness.classesAdded ?? false;
+  const teachersAdded = stats?.readiness.teachersAdded ?? false;
+  const studentsAdded = stats?.readiness.studentsAdded ?? false;
 
   const checklistItems = [
     {
@@ -88,7 +134,7 @@ export function DashboardHome() {
       title: "School Logo Uploaded",
       description: logoUploaded
         ? "Your logo is live in the ERP sidebar."
-        : "Upload a PNG/JPG/WEBP logo (max 2 MB) to brand your portal.",
+        : "Upload a PNG/JPG/WEBP logo (max 2 MB).",
       done: logoUploaded,
       href: "/dashboard/settings?tab=branding",
       cta: logoUploaded ? "Change Logo" : "Upload Logo",
@@ -97,8 +143,8 @@ export function DashboardHome() {
       id: "timings",
       title: "Address & Timings Configured",
       description: addressAndTimingsDone
-        ? `${settings?.school_start_time.slice(0, 5)} – ${settings?.school_end_time.slice(0, 5)} · Prefixes ${settings?.receipt_prefix ?? "REC"} / ${settings?.tc_prefix ?? "TC"}`
-        : "Add your school address, operating hours, and receipt/TC prefixes.",
+        ? `${settings?.school_start_time.slice(0, 5)} – ${settings?.school_end_time.slice(0, 5)} · ${settings?.receipt_prefix ?? "REC"} / ${settings?.tc_prefix ?? "TC"}`
+        : "Add address, school timings, and prefixes.",
       done: addressAndTimingsDone,
       href: "/dashboard/settings?tab=branding",
       cta: addressAndTimingsDone ? "Review" : "Configure",
@@ -107,21 +153,41 @@ export function DashboardHome() {
       id: "session",
       title: "Current Academic Session Active",
       description: currentSessionActive
-        ? `Current session: ${sessions.find((s) => s.is_current)?.name}`
-        : "Create or mark one academic session as current.",
+        ? `Current: ${sessions.find((s) => s.is_current)?.name}`
+        : "Mark an academic session as current.",
       done: currentSessionActive,
       href: "/dashboard/settings?tab=sessions",
       cta: currentSessionActive ? "Manage" : "Set Session",
     },
     {
-      id: "import",
-      title: "Ready for Bulk Import",
-      description: readyForBulkImport
-        ? "Templates for Classes, Teachers & Students are ready to validate."
-        : "Complete address/timings & current session, or test templates now.",
-      done: readyForBulkImport,
-      href: "/dashboard/import",
-      cta: "Open Import",
+      id: "classes",
+      title: "Classes Added",
+      description: classesAdded
+        ? `${stats?.classesCount ?? 0} active class section(s) ready.`
+        : "Create or bulk-import classes and sections.",
+      done: classesAdded,
+      href: "/dashboard/classes",
+      cta: classesAdded ? "Manage" : "Add Classes",
+    },
+    {
+      id: "teachers",
+      title: "Teachers Added",
+      description: teachersAdded
+        ? `${stats?.teachersCount ?? 0} active teacher(s) on board.`
+        : "Add faculty profiles or bulk import from Excel.",
+      done: teachersAdded,
+      href: "/dashboard/teachers",
+      cta: teachersAdded ? "Manage" : "Add Teachers",
+    },
+    {
+      id: "students",
+      title: "Students Imported / Admitted",
+      description: studentsAdded
+        ? `${activeStudents} active student(s) enrolled.`
+        : "Admit your first student or bulk import from Excel.",
+      done: studentsAdded,
+      href: "/dashboard/admissions",
+      cta: studentsAdded ? "Directory" : "Admit Student",
     },
   ];
 
@@ -130,32 +196,10 @@ export function DashboardHome() {
     (completedCount / checklistItems.length) * 100
   );
 
-  const kpiCards = [
-    {
-      label: "Active Students",
-      value: "0",
-      icon: GraduationCap,
-      iconClass: "bg-indigo-50 text-indigo-600 ring-indigo-200",
-    },
-    {
-      label: "Teachers",
-      value: "0",
-      icon: Users,
-      iconClass: "bg-sky-50 text-sky-600 ring-sky-200",
-    },
-    {
-      label: "Today's Attendance",
-      value: "0",
-      icon: ClipboardCheck,
-      iconClass: "bg-emerald-50 text-emerald-600 ring-emerald-200",
-    },
-    {
-      label: "Fee Collection",
-      value: "0",
-      icon: IndianRupee,
-      iconClass: "bg-amber-50 text-amber-600 ring-amber-200",
-    },
-  ];
+  const maxClassCount = Math.max(
+    1,
+    ...(stats?.classStrength.map((c) => c.enrolled_count) ?? [1])
+  );
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -170,7 +214,6 @@ export function DashboardHome() {
                   Session: {activeSession ? activeSession.name : "Not Set"}
                 </span>
               </span>
-
               <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600">
                 <Clock className="h-3.5 w-3.5 text-slate-400" />
                 <span className="tabular-nums">
@@ -192,7 +235,6 @@ export function DashboardHome() {
             </p>
           </div>
 
-          {/* Subscription Summary Pill */}
           <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
@@ -218,125 +260,313 @@ export function DashboardHome() {
                 Max Students
               </p>
               <p className="mt-0.5 font-semibold text-slate-900">
-                {school.max_students.toLocaleString("en-IN")}
+                {maxStudents.toLocaleString("en-IN")}
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* KPI Placeholders */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {kpiCards.map((card) => {
-          const Icon = card.icon;
-          return (
-            <div
-              key={card.label}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  {card.label}
-                </span>
-                <span
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl ring-1 ring-inset ${card.iconClass}`}
-                >
-                  <Icon className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
-                {card.value}
-              </p>
-              <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-slate-400">
-                <Sparkles className="h-3 w-3" />
-                <span>Activates in Phase 2</span>
-              </p>
-            </div>
-          );
-        })}
-      </section>
-
-      {/* School Onboarding Checklist */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex flex-col gap-3 border-b border-slate-100 pb-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight text-slate-900">
-              School Onboarding Checklist
-            </h2>
-            <p className="mt-0.5 text-sm text-slate-500">
-              Phase 1 readiness for {school.name}. Complete these steps before
-              launching Phase 2 records.
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="text-xs font-semibold text-slate-700">
-              {completedCount} of {checklistItems.length} complete
+      {/* Live KPI Row */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {/* Active Students + Plan Usage Progress Bar */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Active Students
             </span>
-            <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-200">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-200">
+              <GraduationCap className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+            {isLoadingStats ? (
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            ) : (
+              activeStudents.toLocaleString("en-IN")
+            )}
+          </p>
+          <div className="mt-3 space-y-1">
+            <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
+              <span>Plan Usage</span>
+              <span className="tabular-nums">
+                {activeStudents} / {maxStudents} ({quotaPct}%)
+              </span>
+            </div>
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
               <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                style={{ width: `${progressPercent}%` }}
+                className={`h-full rounded-full transition-all duration-300 ${
+                  quotaPct >= 95
+                    ? "bg-red-500"
+                    : quotaPct >= 80
+                      ? "bg-amber-500"
+                      : "bg-indigo-600"
+                }`}
+                style={{ width: `${quotaPct}%` }}
               />
             </div>
           </div>
         </div>
 
-        <ul className="mt-5 divide-y divide-slate-100">
-          {checklistItems.map((item) => (
-            <li
-              key={item.id}
-              className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex items-start gap-3">
-                {item.done ? (
-                  <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" />
-                ) : (
-                  <Circle className="mt-0.5 h-5 w-5 shrink-0 text-slate-300" />
-                )}
-                <div>
-                  <p
-                    className={`text-sm font-semibold ${
-                      item.done ? "text-slate-900" : "text-slate-800"
-                    }`}
-                  >
-                    {item.title}
-                  </p>
-                  <p className="text-xs text-slate-500">{item.description}</p>
-                </div>
-              </div>
-
-              <Link
-                href={item.href}
-                className={`inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-lg px-3 py-1.5 text-xs font-semibold transition sm:self-center ${
-                  item.done
-                    ? "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                    : "bg-[#0F172A] text-white hover:bg-slate-800"
-                }`}
-              >
-                <span>{item.cta}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-6 flex flex-wrap gap-3 border-t border-slate-100 pt-5">
+        {/* Teachers */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Active Teachers
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600 ring-1 ring-inset ring-sky-200">
+              <Users className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+            {isLoadingStats ? (
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            ) : (
+              (stats?.teachersCount ?? 0).toLocaleString("en-IN")
+            )}
+          </p>
           <Link
-            href="/dashboard/settings"
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            href="/dashboard/teachers"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline"
           >
-            <Settings className="h-4 w-4 text-slate-500" />
-            <span>Open School Settings</span>
-          </Link>
-          <Link
-            href="/dashboard/import"
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-          >
-            <FileSpreadsheet className="h-4 w-4" />
-            <span>Open Bulk Import Wizard</span>
+            <span>Manage staff</span>
+            <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
+
+        {/* Classes */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Active Classes
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200">
+              <Layers className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+            {isLoadingStats ? (
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            ) : (
+              (stats?.classesCount ?? 0).toLocaleString("en-IN")
+            )}
+          </p>
+          <Link
+            href="/dashboard/classes"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
+          >
+            <span>Manage sections</span>
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
+
+        {/* TC / Discontinued */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              TC / Discontinued
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200">
+              <UserMinus className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+            {isLoadingStats ? (
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            ) : (
+              (stats?.tcDiscontinuedCount ?? 0).toLocaleString("en-IN")
+            )}
+          </p>
+          <Link
+            href="/dashboard/students"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:underline"
+          >
+            <span>View directory</span>
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
+
+        {/* Today's Attendance — Phase 2B placeholder */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Today&apos;s Attendance
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200">
+              <ClipboardCheck className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+            0
+          </p>
+          <p className="mt-2 text-[11px] font-medium text-slate-400">
+            Activates in Phase 2B
+          </p>
+        </div>
+
+        {/* Fee Collection — Phase 2C placeholder */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Fee Collection
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-200">
+              <IndianRupee className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+            0
+          </p>
+          <p className="mt-2 text-[11px] font-medium text-slate-400">
+            Activates in Phase 2C
+          </p>
+        </div>
       </section>
+
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* School Onboarding Checklist */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7">
+          <div className="flex flex-col gap-2 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                School Onboarding Checklist
+              </h2>
+              <p className="text-xs text-slate-500">
+                Live readiness tracked from your database.
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <span className="text-xs font-semibold text-slate-700">
+                {completedCount} / {checklistItems.length}
+              </span>
+              <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                  style={{ width: `${progressPercent}%` }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <ul className="mt-4 divide-y divide-slate-100">
+            {checklistItems.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-col gap-2.5 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="flex items-start gap-2.5">
+                  {item.done ? (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                  ) : (
+                    <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />
+                  )}
+                  <div>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {item.title}
+                    </p>
+                    <p className="text-xs text-slate-500">{item.description}</p>
+                  </div>
+                </div>
+
+                <Link
+                  href={item.href}
+                  className={`inline-flex shrink-0 items-center justify-center gap-1 self-start rounded-lg px-3 py-1 text-xs font-semibold transition sm:self-center ${
+                    item.done
+                      ? "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                      : "bg-[#0F172A] text-white hover:bg-slate-800"
+                  }`}
+                >
+                  <span>{item.cta}</span>
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+
+          <div className="mt-5 flex flex-wrap gap-2.5 border-t border-slate-100 pt-4">
+            <Link
+              href="/dashboard/settings"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              <Settings className="h-3.5 w-3.5 text-slate-500" />
+              <span>School Settings</span>
+            </Link>
+            <Link
+              href="/dashboard/import"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+            >
+              <FileSpreadsheet className="h-3.5 w-3.5" />
+              <span>Bulk Data Import</span>
+            </Link>
+          </div>
+        </section>
+
+        {/* Class-wise Strength Overview */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+            <div>
+              <h2 className="text-base font-semibold text-slate-900">
+                Class-wise Strength
+              </h2>
+              <p className="text-xs text-slate-500">
+                Active enrollments ({stats?.activeSessionName ?? activeSession?.name ?? "Session"})
+              </p>
+            </div>
+            <Link
+              href="/dashboard/students"
+              className="text-xs font-semibold text-indigo-700 hover:underline"
+            >
+              View All
+            </Link>
+          </div>
+
+          {isLoadingStats ? (
+            <div className="flex items-center justify-center py-12 text-xs text-slate-500">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Loading class strength...
+            </div>
+          ) : !stats || stats.classStrength.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-500">
+              No active classes yet.{" "}
+              <Link
+                href="/dashboard/classes"
+                className="font-semibold text-indigo-700 hover:underline"
+              >
+                Add classes
+              </Link>{" "}
+              to track enrollment strength.
+            </div>
+          ) : (
+            <ul className="mt-4 max-h-80 space-y-3 overflow-y-auto pr-1">
+              {stats.classStrength.map((cls) => {
+                const pct = Math.round(
+                  (cls.enrolled_count / maxClassCount) * 100
+                );
+                return (
+                  <li key={cls.id} className="space-y-1">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-slate-800">
+                        {cls.name} - {cls.section}
+                      </span>
+                      <span className="font-mono font-semibold text-slate-600">
+                        {cls.enrolled_count}
+                      </span>
+                    </div>
+                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                      <div
+                        className="h-full rounded-full bg-indigo-500 transition-all duration-300"
+                        style={{
+                          width: `${cls.enrolled_count > 0 ? Math.max(pct, 6) : 0}%`,
+                        }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

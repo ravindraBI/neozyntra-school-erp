@@ -9,8 +9,9 @@ export default function BulkImportPage() {
         </h1>
         <p className="mt-1 text-sm text-slate-500">
           Download standardized Excel templates, validate rows instantly, and
-          bulk upsert Classes &amp; Sections and Teachers directly into Supabase.
-          Students import remains in validation-only mode until Phase 2A Part 2.
+          bulk upsert Classes &amp; Sections, Teachers, and Students (with
+          automatic family/sibling grouping and quota checks) directly into
+          Supabase.
         </p>
       </div>
 
