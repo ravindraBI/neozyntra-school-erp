@@ -109,7 +109,6 @@ export const DASHBOARD_NAV_GROUPS: NavGroup[] = [
         label: "Fees & Receipts",
         href: "/dashboard/fees",
         icon: IndianRupee,
-        phaseBadge: "Phase 4",
       },
       {
         label: "Exams & Marks",
