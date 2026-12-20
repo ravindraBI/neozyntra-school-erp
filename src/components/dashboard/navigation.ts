@@ -111,7 +111,6 @@ export const DASHBOARD_NAV_GROUPS: NavGroup[] = [
         label: "Exams & Marks",
         href: "/dashboard/exams",
         icon: Award,
-        phaseBadge: "Phase 4",
       },
     ],
   },

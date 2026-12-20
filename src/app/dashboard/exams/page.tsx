@@ -1,17 +1,30 @@
-import { ModulePlaceholder } from "@/components/dashboard/ModulePlaceholder";
+import {
+  ExamsWorkspace,
+  type ExamsTabKey,
+} from "@/components/exams/ExamsWorkspace";
 
-export default function ExamsPage() {
+interface ExamsPageProps {
+  searchParams: Promise<{
+    tab?: string;
+    examId?: string;
+    classId?: string;
+    scheduleId?: string;
+  }>;
+}
+
+const VALID_TABS = new Set<ExamsTabKey>(["exams", "schedule", "marks", "reports"]);
+
+export default async function ExamsPage({ searchParams }: ExamsPageProps) {
+  const params = await searchParams;
+  const rawTab = (params.tab ?? "").trim().toLowerCase() as ExamsTabKey;
+  const initialTab: ExamsTabKey = VALID_TABS.has(rawTab) ? rawTab : "exams";
+
   return (
-    <ModulePlaceholder
-      title="Exams & Marks"
-      phase="Phase 4"
-      description="Create exam schedules, enter subject-wise marks and grades, and generate clean printable report cards."
-      highlights={[
-        "Term & unit test setup",
-        "Fast spreadsheet marks entry",
-        "Auto grading & rank logic",
-        "Printable report cards",
-      ]}
+    <ExamsWorkspace
+      initialTab={initialTab}
+      initialExamId={params.examId ?? null}
+      initialClassId={params.classId ?? null}
+      initialScheduleId={params.scheduleId ?? null}
     />
   );
 }
