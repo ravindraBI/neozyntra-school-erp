@@ -35,28 +35,131 @@ export async function GET(request: Request) {
   const billingPeriod = (searchParams.get("billingPeriod") ?? "").trim();
   const statusFilter = (searchParams.get("status") ?? "").trim().toLowerCase();
   const search = (searchParams.get("search") ?? "").trim().toLowerCase();
+  const summaryOnly = searchParams.get("summaryOnly") === "true";
   const schoolId = auth.school.id;
 
-  const sessionRes = await resolveSchoolSession(
-    auth.supabase,
-    schoolId,
-    searchParams.get("sessionId")
-  );
+  const emptySummary: FeesSummaryStats = {
+    totalDues: 0,
+    pendingCount: 0,
+    unpaidCount: 0,
+    partialCount: 0,
+    paidCount: 0,
+    waivedCount: 0,
+    totalNetAmount: 0,
+    totalPaidAmount: 0,
+    totalPendingAmount: 0,
+  };
+
+  if (summaryOnly) {
+    const sessionRes = await resolveSchoolSession(
+      auth.supabase,
+      schoolId,
+      searchParams.get("sessionId")
+    );
+    if (sessionRes.error) {
+      return NextResponse.json({ error: sessionRes.error }, { status: 400 });
+    }
+    if (!sessionRes.session) {
+      return NextResponse.json(
+        {
+          summary: emptySummary,
+          activeSessionId: null,
+          activeSessionName: null,
+        },
+        { status: 200 }
+      );
+    }
+
+    const sessionId = sessionRes.session.id;
+    const { data: rows, error: sumErr } = await auth.supabase
+      .from("student_fee_dues")
+      .select("base_amount, concession_amount, net_amount, paid_amount, status")
+      .eq("school_id", schoolId)
+      .eq("academic_session_id", sessionId)
+      .returns<
+        {
+          base_amount: number;
+          concession_amount: number;
+          net_amount: number | null;
+          paid_amount: number;
+          status: string;
+        }[]
+      >();
+
+    if (sumErr) {
+      return NextResponse.json(
+        { error: `Failed to fetch fee summary: ${sumErr.message}` },
+        { status: 500 }
+      );
+    }
+
+    const summary: FeesSummaryStats = { ...emptySummary };
+    for (const row of rows ?? []) {
+      const base = Number(row.base_amount);
+      const concession = Number(row.concession_amount);
+      const net =
+        row.net_amount !== null && row.net_amount !== undefined
+          ? Number(row.net_amount)
+          : roundCurrency(base - concession);
+      const paid = Number(row.paid_amount);
+      const balance = Math.max(0, roundCurrency(net - paid));
+
+      summary.totalDues += 1;
+      summary.totalNetAmount = roundCurrency(summary.totalNetAmount + net);
+      summary.totalPaidAmount = roundCurrency(summary.totalPaidAmount + paid);
+
+      if (row.status === "unpaid") {
+        summary.unpaidCount += 1;
+        summary.pendingCount += 1;
+        summary.totalPendingAmount = roundCurrency(
+          summary.totalPendingAmount + balance
+        );
+      } else if (row.status === "partial") {
+        summary.partialCount += 1;
+        summary.pendingCount += 1;
+        summary.totalPendingAmount = roundCurrency(
+          summary.totalPendingAmount + balance
+        );
+      } else if (row.status === "paid") {
+        summary.paidCount += 1;
+      } else if (row.status === "waived") {
+        summary.waivedCount += 1;
+      }
+    }
+
+    return NextResponse.json(
+      {
+        summary,
+        activeSessionId: sessionId,
+        activeSessionName: sessionRes.session.name,
+      },
+      { status: 200 }
+    );
+  }
+
+  const [sessionRes, studentsRes, classesRes, headsRes] = await Promise.all([
+    resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
+    auth.supabase
+      .from("students")
+      .select("id, full_name, admission_no")
+      .eq("school_id", schoolId)
+      .returns<{ id: string; full_name: string; admission_no: string }[]>(),
+    auth.supabase
+      .from("classes")
+      .select("id, name, section")
+      .eq("school_id", schoolId)
+      .returns<{ id: string; name: string; section: string }[]>(),
+    auth.supabase
+      .from("fee_heads")
+      .select("id, name")
+      .eq("school_id", schoolId)
+      .returns<{ id: string; name: string }[]>(),
+  ]);
+
   if (sessionRes.error) {
     return NextResponse.json({ error: sessionRes.error }, { status: 400 });
   }
   if (!sessionRes.session) {
-    const emptySummary: FeesSummaryStats = {
-      totalDues: 0,
-      pendingCount: 0,
-      unpaidCount: 0,
-      partialCount: 0,
-      paidCount: 0,
-      waivedCount: 0,
-      totalNetAmount: 0,
-      totalPaidAmount: 0,
-      totalPendingAmount: 0,
-    };
     return NextResponse.json(
       {
         dues: [],
@@ -85,31 +188,15 @@ export async function GET(request: Request) {
     query = query.eq("student_id", studentId);
   }
 
-  const [duesRes, studentsRes, enrollRes, classesRes, headsRes] =
-    await Promise.all([
-      query.returns<RawDueRow[]>(),
-      auth.supabase
-        .from("students")
-        .select("id, full_name, admission_no")
-        .eq("school_id", schoolId)
-        .returns<{ id: string; full_name: string; admission_no: string }[]>(),
-      auth.supabase
-        .from("student_enrollments")
-        .select("student_id, class_id")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", sessionId)
-        .returns<{ student_id: string; class_id: string }[]>(),
-      auth.supabase
-        .from("classes")
-        .select("id, name, section")
-        .eq("school_id", schoolId)
-        .returns<{ id: string; name: string; section: string }[]>(),
-      auth.supabase
-        .from("fee_heads")
-        .select("id, name")
-        .eq("school_id", schoolId)
-        .returns<{ id: string; name: string }[]>(),
-    ]);
+  const [duesRes, enrollRes] = await Promise.all([
+    query.returns<RawDueRow[]>(),
+    auth.supabase
+      .from("student_enrollments")
+      .select("student_id, class_id")
+      .eq("school_id", schoolId)
+      .eq("academic_session_id", sessionId)
+      .returns<{ student_id: string; class_id: string }[]>(),
+  ]);
 
   if (duesRes.error) {
     return NextResponse.json(

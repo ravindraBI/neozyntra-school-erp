@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -24,20 +25,11 @@ interface SuperAdminProfileRow {
 }
 
 /**
- * Verifies the caller has an active authenticated Supabase session AND
- * a `user_profiles` row with `role === 'super_admin'`.
- * MUST be called at the start of every `/api/super-admin/**` handler
- * before touching `createAdminClient()`.
+ * Per-request memoized Super Admin session check (RLS enforced).
  */
-export async function requireSuperAdminApi(): Promise<RequireSuperAdminApiResult> {
+export const loadSuperAdminProfile = cache(async () => {
   if (!isSupabaseConfigured()) {
-    return {
-      authorized: false,
-      response: NextResponse.json(
-        { error: "Supabase environment variables are not configured." },
-        { status: 500 }
-      ),
-    };
+    return { status: "config_missing" as const };
   }
 
   const supabase = await createClient();
@@ -47,13 +39,7 @@ export async function requireSuperAdminApi(): Promise<RequireSuperAdminApiResult
   } = await supabase.auth.getUser();
 
   if (authError || !user) {
-    return {
-      authorized: false,
-      response: NextResponse.json(
-        { error: "Unauthorized. Please sign in to continue." },
-        { status: 401 }
-      ),
-    };
+    return { status: "unauthenticated" as const };
   }
 
   const { data: profile, error: profileError } = await supabase
@@ -63,16 +49,59 @@ export async function requireSuperAdminApi(): Promise<RequireSuperAdminApiResult
     .maybeSingle<SuperAdminProfileRow>();
 
   if (profileError) {
+    return { status: "db_error" as const, message: profileError.message };
+  }
+  if (!profile) {
+    return { status: "profile_missing" as const };
+  }
+
+  return {
+    status: "ok" as const,
+    authEmail: user.email ?? "",
+    profile,
+  };
+});
+
+/**
+ * Verifies the caller has an active authenticated Supabase session AND
+ * a `user_profiles` row with `role === 'super_admin'`.
+ * MUST be called at the start of every `/api/super-admin/**` handler
+ * before touching `createAdminClient()`.
+ */
+export async function requireSuperAdminApi(): Promise<RequireSuperAdminApiResult> {
+  const loaded = await loadSuperAdminProfile();
+
+  if (loaded.status === "config_missing") {
     return {
       authorized: false,
       response: NextResponse.json(
-        { error: `Failed to verify account role: ${profileError.message}` },
+        { error: "Supabase environment variables are not configured." },
         { status: 500 }
       ),
     };
   }
 
-  if (!profile) {
+  if (loaded.status === "unauthenticated") {
+    return {
+      authorized: false,
+      response: NextResponse.json(
+        { error: "Unauthorized. Please sign in to continue." },
+        { status: 401 }
+      ),
+    };
+  }
+
+  if (loaded.status === "db_error") {
+    return {
+      authorized: false,
+      response: NextResponse.json(
+        { error: `Failed to verify account role: ${loaded.message}` },
+        { status: 500 }
+      ),
+    };
+  }
+
+  if (loaded.status === "profile_missing") {
     return {
       authorized: false,
       response: NextResponse.json(
@@ -81,6 +110,8 @@ export async function requireSuperAdminApi(): Promise<RequireSuperAdminApiResult
       ),
     };
   }
+
+  const { profile, authEmail } = loaded;
 
   if (profile.is_active === false) {
     return {
@@ -106,8 +137,8 @@ export async function requireSuperAdminApi(): Promise<RequireSuperAdminApiResult
     authorized: true,
     user: {
       id: profile.id,
-      email: profile.email || user.email || "",
-      fullName: profile.full_name || user.email || "Super Admin",
+      email: profile.email || authEmail,
+      fullName: profile.full_name || authEmail || "Super Admin",
       role: "super_admin",
     },
   };

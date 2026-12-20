@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import * as XLSX from "xlsx";
 import {
   AlertCircle,
   Ban,
@@ -201,7 +200,8 @@ export function DefaultersReceiptsTab({
     }
   }
 
-  function exportReceiptsXlsx() {
+  async function exportReceiptsXlsx() {
+    const XLSX = await import("xlsx");
     const rows = receipts.map((r) => ({
       receipt_no: r.receipt_no,
       payment_date: r.payment_date,
@@ -220,7 +220,8 @@ export function DefaultersReceiptsTab({
     XLSX.writeFile(wb, `receipts-register-${getTodayIst()}.xlsx`);
   }
 
-  function exportDefaultersXlsx() {
+  async function exportDefaultersXlsx() {
+    const XLSX = await import("xlsx");
     const rows = defaulters.map((d) => ({
       admission_no: d.admission_no,
       student_name: d.full_name,

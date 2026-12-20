@@ -18,16 +18,8 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const schoolId = auth.school.id;
 
-  const sessionRes = await resolveSchoolSession(
-    auth.supabase,
-    schoolId,
-    searchParams.get("sessionId")
-  );
-  if (sessionRes.error) {
-    return NextResponse.json({ error: sessionRes.error }, { status: 400 });
-  }
-
-  const [classesRes, headsRes] = await Promise.all([
+  const [sessionRes, classesRes, headsRes] = await Promise.all([
+    resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
     auth.supabase
       .from("classes")
       .select("id, name, section, display_order, is_active")
@@ -52,6 +44,10 @@ export async function GET(request: Request) {
       .order("name", { ascending: true })
       .returns<FeeHeadRecord[]>(),
   ]);
+
+  if (sessionRes.error) {
+    return NextResponse.json({ error: sessionRes.error }, { status: 400 });
+  }
 
   if (classesRes.error) {
     return NextResponse.json(

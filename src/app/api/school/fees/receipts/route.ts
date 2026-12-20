@@ -25,11 +25,26 @@ export async function GET(request: Request) {
   const dateTo = (searchParams.get("dateTo") ?? "").trim();
   const schoolId = auth.school.id;
 
-  const sessionRes = await resolveSchoolSession(
-    auth.supabase,
-    schoolId,
-    searchParams.get("sessionId")
-  );
+  const [sessionRes, studentsRes, classesRes, collectorsRes] =
+    await Promise.all([
+      resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
+      auth.supabase
+        .from("students")
+        .select("id, full_name, admission_no")
+        .eq("school_id", schoolId)
+        .returns<{ id: string; full_name: string; admission_no: string }[]>(),
+      auth.supabase
+        .from("classes")
+        .select("id, name, section")
+        .eq("school_id", schoolId)
+        .returns<{ id: string; name: string; section: string }[]>(),
+      auth.supabase
+        .from("user_profiles")
+        .select("id, full_name")
+        .eq("school_id", schoolId)
+        .returns<{ id: string; full_name: string }[]>(),
+    ]);
+
   if (sessionRes.error) {
     return NextResponse.json({ error: sessionRes.error }, { status: 400 });
   }
@@ -67,31 +82,15 @@ export async function GET(request: Request) {
     txQuery = txQuery.lte("payment_date", dateTo);
   }
 
-  const [txRes, studentsRes, enrollRes, classesRes, collectorsRes] =
-    await Promise.all([
-      txQuery.returns<FeeTransactionRecord[]>(),
-      auth.supabase
-        .from("students")
-        .select("id, full_name, admission_no")
-        .eq("school_id", schoolId)
-        .returns<{ id: string; full_name: string; admission_no: string }[]>(),
-      auth.supabase
-        .from("student_enrollments")
-        .select("student_id, class_id")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", sessionId)
-        .returns<{ student_id: string; class_id: string }[]>(),
-      auth.supabase
-        .from("classes")
-        .select("id, name, section")
-        .eq("school_id", schoolId)
-        .returns<{ id: string; name: string; section: string }[]>(),
-      auth.supabase
-        .from("user_profiles")
-        .select("id, full_name")
-        .eq("school_id", schoolId)
-        .returns<{ id: string; full_name: string }[]>(),
-    ]);
+  const [txRes, enrollRes] = await Promise.all([
+    txQuery.returns<FeeTransactionRecord[]>(),
+    auth.supabase
+      .from("student_enrollments")
+      .select("student_id, class_id")
+      .eq("school_id", schoolId)
+      .eq("academic_session_id", sessionId)
+      .returns<{ student_id: string; class_id: string }[]>(),
+  ]);
 
   if (txRes.error) {
     return NextResponse.json(

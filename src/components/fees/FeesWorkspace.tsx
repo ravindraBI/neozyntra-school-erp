@@ -49,16 +49,32 @@ export function FeesWorkspace({
     profile.role === "school_admin" || profile.role === "accountant";
 
   const [activeTab, setActiveTab] = useState<FeesTabKey>(initialTab);
+  // Lazily mount tabs only when visited, and keep them mounted via CSS `hidden`
+  // so switching back and forth is instant with zero re-fetch spinners.
+  const [visitedTabs, setVisitedTabs] = useState<Set<FeesTabKey>>(
+    () => new Set([initialTab])
+  );
   const [selectedStudentForCollection, setSelectedStudentForCollection] =
     useState<string | null>(initialStudentId);
   const [summary, setSummary] = useState<FeesSummaryStats | null>(null);
 
+  const selectTab = useCallback((tab: FeesTabKey) => {
+    setActiveTab(tab);
+    setVisitedTabs((prev) => {
+      if (prev.has(tab)) return prev;
+      const next = new Set(prev);
+      next.add(tab);
+      return next;
+    });
+  }, []);
+
   const loadSummary = useCallback(async () => {
     if (!canAccess) return;
-    const qs = activeSessionId
-      ? `?sessionId=${encodeURIComponent(activeSessionId)}`
-      : "";
-    const res = await fetch(`/api/school/fees/dues${qs}`, { cache: "no-store" });
+    const params = new URLSearchParams({ summaryOnly: "true" });
+    if (activeSessionId) params.set("sessionId", activeSessionId);
+    const res = await fetch(`/api/school/fees/dues?${params.toString()}`, {
+      cache: "no-store",
+    });
     if (!res.ok) return;
     const data = (await res.json()) as { summary?: FeesSummaryStats };
     if (data.summary) setSummary(data.summary);
@@ -130,7 +146,7 @@ export function FeesWorkspace({
             <button
               key={tab.key}
               type="button"
-              onClick={() => setActiveTab(tab.key)}
+              onClick={() => selectTab(tab.key)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
                 active
                   ? "bg-[#0F172A] text-white shadow-xs"
@@ -144,32 +160,44 @@ export function FeesWorkspace({
         })}
       </div>
 
-      {activeTab === "collection" && (
-        <FeeCollectionTab
-          initialStudentId={selectedStudentForCollection}
-          onPaymentCollected={loadSummary}
-        />
+      {visitedTabs.has("collection") && (
+        <div className={activeTab === "collection" ? "" : "hidden"}>
+          <FeeCollectionTab
+            initialStudentId={selectedStudentForCollection}
+            onPaymentCollected={loadSummary}
+          />
+        </div>
       )}
 
-      {activeTab === "structure" && (
-        <FeeHeadsStructureTab onDataChanged={loadSummary} />
+      {visitedTabs.has("structure") && (
+        <div className={activeTab === "structure" ? "" : "hidden"}>
+          <FeeHeadsStructureTab onDataChanged={loadSummary} />
+        </div>
       )}
 
-      {activeTab === "generate" && (
-        <GenerateDuesTab onDuesChanged={loadSummary} />
+      {visitedTabs.has("generate") && (
+        <div className={activeTab === "generate" ? "" : "hidden"}>
+          <GenerateDuesTab onDuesChanged={loadSummary} />
+        </div>
       )}
 
-      {activeTab === "concessions" && <ConcessionsTab />}
+      {visitedTabs.has("concessions") && (
+        <div className={activeTab === "concessions" ? "" : "hidden"}>
+          <ConcessionsTab />
+        </div>
+      )}
 
-      {activeTab === "defaulters" && (
-        <DefaultersReceiptsTab
-          initialSubView={initialSubView}
-          onCollectForStudent={(studentId) => {
-            setSelectedStudentForCollection(studentId);
-            setActiveTab("collection");
-          }}
-          onDataChanged={loadSummary}
-        />
+      {visitedTabs.has("defaulters") && (
+        <div className={activeTab === "defaulters" ? "" : "hidden"}>
+          <DefaultersReceiptsTab
+            initialSubView={initialSubView}
+            onCollectForStudent={(studentId) => {
+              setSelectedStudentForCollection(studentId);
+              selectTab("collection");
+            }}
+            onDataChanged={loadSummary}
+          />
+        </div>
       )}
     </div>
   );

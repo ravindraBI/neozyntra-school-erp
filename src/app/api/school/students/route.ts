@@ -18,6 +18,7 @@ export async function GET(request: Request) {
   const search = (searchParams.get("search") ?? "").trim().toLowerCase();
   const classId = (searchParams.get("classId") ?? "").trim();
   const statusFilter = (searchParams.get("status") ?? "active").trim().toLowerCase();
+  const includeFull = searchParams.get("full") === "true";
   const page = Math.max(1, Number.parseInt(searchParams.get("page") ?? "1", 10) || 1);
   const pageSize = Math.min(
     200,
@@ -65,20 +66,25 @@ export async function GET(request: Request) {
     return NextResponse.json(empty, { status: 200 });
   }
 
+  const studentSelect = includeFull
+    ? "id, school_id, family_id, admission_no, full_name, gender, dob, father_name, mother_name, phone, alt_phone, category, aadhaar_no, samagra_id, address, photo_url, admission_date, status, created_at, updated_at"
+    : "id, school_id, family_id, admission_no, full_name, father_name, phone, status";
+
   const [enrollRes, allStudentsRes, familiesRes] = await Promise.all([
     auth.supabase
       .from("student_enrollments")
-      .select(
-        "id, school_id, academic_session_id, student_id, class_id, roll_no, enrollment_status, created_at"
-      )
+      .select("id, student_id, class_id, roll_no")
       .eq("school_id", schoolId)
       .eq("academic_session_id", activeSession.id)
-      .returns<StudentEnrollmentRecord[]>(),
+      .returns<
+        Pick<
+          StudentEnrollmentRecord,
+          "id" | "student_id" | "class_id" | "roll_no"
+        >[]
+      >(),
     auth.supabase
       .from("students")
-      .select(
-        "id, school_id, family_id, admission_no, full_name, gender, dob, father_name, mother_name, phone, alt_phone, category, aadhaar_no, samagra_id, address, photo_url, admission_date, status, created_at, updated_at"
-      )
+      .select(studentSelect)
       .eq("school_id", schoolId)
       .order("full_name", { ascending: true })
       .returns<StudentRecord[]>(),

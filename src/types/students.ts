@@ -132,6 +132,24 @@ export interface DashboardStatsResponse {
     monthCollection: number;
     pendingFees: number;
   };
+  attendance: {
+    date: string;
+    totalStudents: number;
+    markedStudents: number;
+    presentStudents: number;
+    absentStudents: number;
+    lateStudents: number;
+    halfDayStudents: number;
+    leaveStudents: number;
+    studentAttendancePct: number | null;
+    classesMarked: number;
+    totalClasses: number;
+    totalTeachers: number;
+    staffPresent: number;
+    staffAbsent: number;
+    staffOnLeave: number;
+    staffMarked: number;
+  };
 }
 
 export function isStudentStatus(value: unknown): value is StudentStatus {

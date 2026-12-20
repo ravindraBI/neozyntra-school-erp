@@ -15,11 +15,24 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const schoolId = auth.school.id;
 
-  const sessionRes = await resolveSchoolSession(
-    auth.supabase,
-    schoolId,
-    searchParams.get("sessionId")
-  );
+  const [sessionRes, studentsRes, classesRes, headsRes] = await Promise.all([
+    resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
+    auth.supabase
+      .from("students")
+      .select("id, full_name, admission_no")
+      .eq("school_id", schoolId)
+      .returns<{ id: string; full_name: string; admission_no: string }[]>(),
+    auth.supabase
+      .from("classes")
+      .select("id, name, section")
+      .eq("school_id", schoolId)
+      .returns<{ id: string; name: string; section: string }[]>(),
+    auth.supabase
+      .from("fee_heads")
+      .select("id, name")
+      .eq("school_id", schoolId)
+      .returns<{ id: string; name: string }[]>(),
+  ]);
   if (sessionRes.error) {
     return NextResponse.json({ error: sessionRes.error }, { status: 400 });
   }
@@ -31,39 +44,23 @@ export async function GET(request: Request) {
   }
   const sessionId = sessionRes.session.id;
 
-  const [concRes, studentsRes, enrollRes, classesRes, headsRes] =
-    await Promise.all([
-      auth.supabase
-        .from("fee_concessions")
-        .select(
-          "id, school_id, academic_session_id, student_id, fee_head_id, concession_type, value, reason, approved_by, is_active, created_at"
-        )
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", sessionId)
-        .order("created_at", { ascending: false })
-        .returns<FeeConcessionRecord[]>(),
-      auth.supabase
-        .from("students")
-        .select("id, full_name, admission_no")
-        .eq("school_id", schoolId)
-        .returns<{ id: string; full_name: string; admission_no: string }[]>(),
-      auth.supabase
-        .from("student_enrollments")
-        .select("student_id, class_id")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", sessionId)
-        .returns<{ student_id: string; class_id: string }[]>(),
-      auth.supabase
-        .from("classes")
-        .select("id, name, section")
-        .eq("school_id", schoolId)
-        .returns<{ id: string; name: string; section: string }[]>(),
-      auth.supabase
-        .from("fee_heads")
-        .select("id, name")
-        .eq("school_id", schoolId)
-        .returns<{ id: string; name: string }[]>(),
-    ]);
+  const [concRes, enrollRes] = await Promise.all([
+    auth.supabase
+      .from("fee_concessions")
+      .select(
+        "id, school_id, academic_session_id, student_id, fee_head_id, concession_type, value, reason, approved_by, is_active, created_at"
+      )
+      .eq("school_id", schoolId)
+      .eq("academic_session_id", sessionId)
+      .order("created_at", { ascending: false })
+      .returns<FeeConcessionRecord[]>(),
+    auth.supabase
+      .from("student_enrollments")
+      .select("student_id, class_id")
+      .eq("school_id", schoolId)
+      .eq("academic_session_id", sessionId)
+      .returns<{ student_id: string; class_id: string }[]>(),
+  ]);
 
   if (concRes.error) {
     return NextResponse.json(

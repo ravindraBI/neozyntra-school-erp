@@ -12,7 +12,7 @@ import type {
 
 const FEE_ROLES = ["school_admin", "accountant"] as const;
 
-interface RawStudentRow {
+interface RawStudentJoinRow {
   id: string;
   admission_no: string;
   full_name: string;
@@ -20,6 +20,7 @@ interface RawStudentRow {
   phone: string;
   status: string;
   family_id: string | null;
+  families: { family_code: string } | { family_code: string }[] | null;
 }
 
 interface RawDueRow {
@@ -58,10 +59,12 @@ export async function GET(request: Request) {
   const [studentRes, sessionRes] = await Promise.all([
     auth.supabase
       .from("students")
-      .select("id, admission_no, full_name, father_name, phone, status, family_id")
+      .select(
+        "id, admission_no, full_name, father_name, phone, status, family_id, families(family_code)"
+      )
       .eq("id", studentId)
       .eq("school_id", schoolId)
-      .maybeSingle<RawStudentRow>(),
+      .maybeSingle<RawStudentJoinRow>(),
     resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
   ]);
 
@@ -78,19 +81,20 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: sessionRes.error }, { status: 400 });
   }
 
-  const student = studentRes.data;
+  const joinedFam = Array.isArray(studentRes.data.families)
+    ? studentRes.data.families[0]
+    : studentRes.data.families;
+  const familyCode = joinedFam?.family_code ?? null;
+  const student = {
+    id: studentRes.data.id,
+    admission_no: studentRes.data.admission_no,
+    full_name: studentRes.data.full_name,
+    father_name: studentRes.data.father_name,
+    phone: studentRes.data.phone,
+    status: studentRes.data.status,
+    family_id: studentRes.data.family_id,
+  };
   const session = sessionRes.session;
-
-  let familyCode: string | null = null;
-  if (student.family_id) {
-    const { data: fam } = await auth.supabase
-      .from("families")
-      .select("family_code")
-      .eq("id", student.family_id)
-      .eq("school_id", schoolId)
-      .maybeSingle<{ family_code: string }>();
-    familyCode = fam?.family_code ?? null;
-  }
 
   if (!session) {
     const empty: StudentLedgerResponse = {
@@ -112,47 +116,59 @@ export async function GET(request: Request) {
     return NextResponse.json(empty, { status: 200 });
   }
 
-  const [enrollRes, classesRes, headsRes, duesRes, txRes] = await Promise.all([
-    auth.supabase
-      .from("student_enrollments")
-      .select("class_id, roll_no")
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", session.id)
-      .eq("student_id", student.id)
-      .maybeSingle<{ class_id: string; roll_no: string | null }>(),
-    auth.supabase
-      .from("classes")
-      .select("id, name, section")
-      .eq("school_id", schoolId)
-      .returns<{ id: string; name: string; section: string }[]>(),
-    auth.supabase
-      .from("fee_heads")
-      .select("id, name")
-      .eq("school_id", schoolId)
-      .returns<{ id: string; name: string }[]>(),
-    auth.supabase
-      .from("student_fee_dues")
-      .select(
-        "id, school_id, academic_session_id, student_id, fee_head_id, billing_period, due_date, base_amount, concession_amount, net_amount, paid_amount, status, remarks, created_at, updated_at"
-      )
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", session.id)
-      .eq("student_id", student.id)
-      .order("due_date", { ascending: true })
-      .order("created_at", { ascending: true })
-      .returns<RawDueRow[]>(),
-    auth.supabase
-      .from("fee_transactions")
-      .select(
-        "id, school_id, academic_session_id, student_id, family_id, receipt_no, payment_date, total_amount, payment_mode, reference_no, remarks, collected_by, status, cancelled_at, cancelled_by, cancelled_reason, created_at"
-      )
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", session.id)
-      .eq("student_id", student.id)
-      .order("payment_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .returns<FeeTransactionRecord[]>(),
-  ]);
+  const [enrollRes, classesRes, headsRes, duesRes, txRes, sibRowsRes] =
+    await Promise.all([
+      auth.supabase
+        .from("student_enrollments")
+        .select("class_id, roll_no")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", session.id)
+        .eq("student_id", student.id)
+        .maybeSingle<{ class_id: string; roll_no: string | null }>(),
+      auth.supabase
+        .from("classes")
+        .select("id, name, section")
+        .eq("school_id", schoolId)
+        .returns<{ id: string; name: string; section: string }[]>(),
+      auth.supabase
+        .from("fee_heads")
+        .select("id, name")
+        .eq("school_id", schoolId)
+        .returns<{ id: string; name: string }[]>(),
+      auth.supabase
+        .from("student_fee_dues")
+        .select(
+          "id, school_id, academic_session_id, student_id, fee_head_id, billing_period, due_date, base_amount, concession_amount, net_amount, paid_amount, status, remarks, created_at, updated_at"
+        )
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", session.id)
+        .eq("student_id", student.id)
+        .order("due_date", { ascending: true })
+        .order("created_at", { ascending: true })
+        .returns<RawDueRow[]>(),
+      auth.supabase
+        .from("fee_transactions")
+        .select(
+          "id, school_id, academic_session_id, student_id, family_id, receipt_no, payment_date, total_amount, payment_mode, reference_no, remarks, collected_by, status, cancelled_at, cancelled_by, cancelled_reason, created_at"
+        )
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", session.id)
+        .eq("student_id", student.id)
+        .order("payment_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .returns<FeeTransactionRecord[]>(),
+      student.family_id
+        ? auth.supabase
+            .from("students")
+            .select("id, admission_no, full_name")
+            .eq("school_id", schoolId)
+            .eq("family_id", student.family_id)
+            .order("full_name", { ascending: true })
+            .returns<{ id: string; admission_no: string; full_name: string }[]>()
+        : Promise.resolve({
+            data: [] as { id: string; admission_no: string; full_name: string }[],
+          }),
+    ]);
 
   if (duesRes.error) {
     return NextResponse.json(
@@ -219,15 +235,7 @@ export async function GET(request: Request) {
   // Build Family / Sibling Ledger if student belongs to a family
   let familyLedger: StudentLedgerResponse["familyLedger"] = null;
   if (student.family_id) {
-    const { data: sibRows } = await auth.supabase
-      .from("students")
-      .select("id, admission_no, full_name")
-      .eq("school_id", schoolId)
-      .eq("family_id", student.family_id)
-      .order("full_name", { ascending: true })
-      .returns<{ id: string; admission_no: string; full_name: string }[]>();
-
-    const siblingsList = sibRows ?? [];
+    const siblingsList = sibRowsRes.data ?? [];
     if (siblingsList.length > 1) {
       const siblingIds = siblingsList.map((s) => s.id);
       const [sibEnrollRes, sibDuesRes] = await Promise.all([

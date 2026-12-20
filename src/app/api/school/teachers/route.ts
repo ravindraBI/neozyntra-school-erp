@@ -93,65 +93,72 @@ export async function GET(request: Request) {
     const profileIds = teacherRows
       .map((t) => t.user_profile_id)
       .filter((v): v is string => Boolean(v));
+    const teacherIds = teacherRows.map((t) => t.id);
 
-    if (profileIds.length > 0) {
-      const { data: profiles } = await auth.supabase
-        .from("user_profiles")
-        .select("id, email, is_active")
-        .eq("school_id", schoolId)
-        .in("id", profileIds)
-        .returns<ProfileStatusRow[]>();
+    const [profilesRes, assignRes, classesRes, subjectsRes] = await Promise.all([
+      profileIds.length > 0
+        ? auth.supabase
+            .from("user_profiles")
+            .select("id, email, is_active")
+            .eq("school_id", schoolId)
+            .in("id", profileIds)
+            .returns<ProfileStatusRow[]>()
+        : Promise.resolve({ data: [] as ProfileStatusRow[] }),
+      activeSession
+        ? auth.supabase
+            .from("teacher_assignments")
+            .select(
+              "id, school_id, academic_session_id, teacher_id, class_id, subject_id, is_class_teacher, created_at"
+            )
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", activeSession.id)
+            .in("teacher_id", teacherIds)
+            .order("created_at", { ascending: true })
+            .returns<RawAssignmentRow[]>()
+        : Promise.resolve({ data: [] as RawAssignmentRow[], error: null }),
+      activeSession
+        ? auth.supabase
+            .from("classes")
+            .select("id, name, section")
+            .eq("school_id", schoolId)
+            .returns<{ id: string; name: string; section: string }[]>()
+        : Promise.resolve({
+            data: [] as { id: string; name: string; section: string }[],
+          }),
+      activeSession
+        ? auth.supabase
+            .from("subjects")
+            .select("id, name, code")
+            .eq("school_id", schoolId)
+            .returns<{ id: string; name: string; code: string | null }[]>()
+        : Promise.resolve({
+            data: [] as { id: string; name: string; code: string | null }[],
+          }),
+    ]);
 
-      for (const p of profiles ?? []) {
-        profileMap.set(p.id, p);
-      }
+    for (const p of profilesRes.data ?? []) {
+      profileMap.set(p.id, p);
     }
 
-    if (activeSession) {
-      const teacherIds = teacherRows.map((t) => t.id);
-      const [assignRes, classesRes, subjectsRes] = await Promise.all([
-        auth.supabase
-          .from("teacher_assignments")
-          .select(
-            "id, school_id, academic_session_id, teacher_id, class_id, subject_id, is_class_teacher, created_at"
-          )
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", activeSession.id)
-          .in("teacher_id", teacherIds)
-          .order("created_at", { ascending: true })
-          .returns<RawAssignmentRow[]>(),
-        auth.supabase
-          .from("classes")
-          .select("id, name, section")
-          .eq("school_id", schoolId)
-          .returns<{ id: string; name: string; section: string }[]>(),
-        auth.supabase
-          .from("subjects")
-          .select("id, name, code")
-          .eq("school_id", schoolId)
-          .returns<{ id: string; name: string; code: string | null }[]>(),
-      ]);
+    if (activeSession && !assignRes.error && assignRes.data) {
+      const classMap = new Map((classesRes.data ?? []).map((c) => [c.id, c]));
+      const subjectMap = new Map(
+        (subjectsRes.data ?? []).map((s) => [s.id, s])
+      );
 
-      if (!assignRes.error && assignRes.data) {
-        const classMap = new Map((classesRes.data ?? []).map((c) => [c.id, c]));
-        const subjectMap = new Map(
-          (subjectsRes.data ?? []).map((s) => [s.id, s])
-        );
-
-        for (const a of assignRes.data) {
-          const cls = classMap.get(a.class_id);
-          const subj = a.subject_id ? subjectMap.get(a.subject_id) : undefined;
-          const item: TeacherAssignmentItem = {
-            ...a,
-            class_name: cls?.name ?? "Unknown",
-            class_section: cls?.section ?? "",
-            subject_name: subj?.name ?? null,
-            subject_code: subj?.code ?? null,
-          };
-          const existing = assignmentsByTeacher.get(a.teacher_id) ?? [];
-          existing.push(item);
-          assignmentsByTeacher.set(a.teacher_id, existing);
-        }
+      for (const a of assignRes.data) {
+        const cls = classMap.get(a.class_id);
+        const subj = a.subject_id ? subjectMap.get(a.subject_id) : undefined;
+        const item: TeacherAssignmentItem = {
+          ...a,
+          class_name: cls?.name ?? "Unknown",
+          class_section: cls?.section ?? "",
+          subject_name: subj?.name ?? null,
+          subject_code: subj?.code ?? null,
+        };
+        const existing = assignmentsByTeacher.get(a.teacher_id) ?? [];
+        existing.push(item);
+        assignmentsByTeacher.set(a.teacher_id, existing);
       }
     }
   }

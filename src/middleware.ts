@@ -78,7 +78,7 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  // Always call getUser() to verify the JWT with Supabase Auth and refresh tokens.
+  // Verify session JWT with Supabase Auth and refresh cookies.
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -90,6 +90,7 @@ export async function middleware(request: NextRequest) {
     return redirectWithCookies(request, "/login", supabaseResponse);
   }
 
+  // Single joined query (user_profiles + schools) — zero double round-trip.
   const { profile, errorCode } = await fetchUserProfile(
     supabase,
     user.id,
@@ -97,7 +98,6 @@ export async function middleware(request: NextRequest) {
   );
 
   if (!profile) {
-    // Stay on /login if profile resolution failed to avoid redirect loops.
     if (isLogin) {
       return supabaseResponse;
     }
@@ -112,7 +112,6 @@ export async function middleware(request: NextRequest) {
     return redirectWithCookies(request, destination, supabaseResponse);
   }
 
-  // Strictly block non-super-admins from /super-admin and keep each role in its zone.
   if (isSuperAdminRoute && destination !== "/super-admin") {
     return redirectWithCookies(request, destination, supabaseResponse);
   }
@@ -128,8 +127,9 @@ export async function middleware(request: NextRequest) {
   return supabaseResponse;
 }
 
+// Exclude /api/*, static assets, and images so API routes skip redundant middleware queries.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

@@ -80,7 +80,6 @@ export const DASHBOARD_NAV_GROUPS: NavGroup[] = [
         label: "Attendance",
         href: "/dashboard/attendance",
         icon: ClipboardCheck,
-        phaseBadge: "Phase 3",
       },
       {
         label: "Timetable & Live Grid",

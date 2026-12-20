@@ -1,17 +1,28 @@
-import { ModulePlaceholder } from "@/components/dashboard/ModulePlaceholder";
+import {
+  AttendanceWorkspace,
+  type AttendanceTabKey,
+} from "@/components/attendance/AttendanceWorkspace";
 
-export default function AttendancePage() {
+interface AttendancePageProps {
+  searchParams: Promise<{ tab?: string; classId?: string; date?: string }>;
+}
+
+const VALID_TABS = new Set<AttendanceTabKey>(["students", "staff", "register"]);
+
+export default async function AttendancePage({
+  searchParams,
+}: AttendancePageProps) {
+  const params = await searchParams;
+  const rawTab = (params.tab ?? "").trim().toLowerCase() as AttendanceTabKey;
+  const initialTab: AttendanceTabKey = VALID_TABS.has(rawTab)
+    ? rawTab
+    : "students";
+
   return (
-    <ModulePlaceholder
-      title="Attendance"
-      phase="Phase 3"
-      description="Fast daily student and staff attendance marking with absentee alerts, leave tracking, and monthly summaries."
-      highlights={[
-        "One-tap class attendance grid",
-        "Staff check-in & leave status",
-        "Monthly percentage sheets",
-        "WhatsApp absentee alerts",
-      ]}
+    <AttendanceWorkspace
+      initialTab={initialTab}
+      initialClassId={params.classId ?? null}
+      initialDate={params.date ?? null}
     />
   );
 }

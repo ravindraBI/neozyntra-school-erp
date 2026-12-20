@@ -24,6 +24,7 @@ export async function GET(request: Request) {
     teachersRes,
     classesRes,
     monthTxRes,
+    staffAttRes,
   ] = await Promise.all([
     resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
     auth.supabase
@@ -57,6 +58,12 @@ export async function GET(request: Request) {
       .eq("status", "completed")
       .gte("payment_date", monthStart)
       .returns<{ payment_date: string; total_amount: number }[]>(),
+    auth.supabase
+      .from("staff_attendance")
+      .select("status")
+      .eq("school_id", schoolId)
+      .eq("attendance_date", todayIst)
+      .returns<{ status: string }[]>(),
   ]);
 
   if (classesRes.error) {
@@ -71,9 +78,16 @@ export async function GET(request: Request) {
   const enrollCountByClass = new Map<string, number>();
 
   let pendingFees = 0;
+  let markedStudents = 0;
+  let presentStudents = 0;
+  let absentStudents = 0;
+  let lateStudents = 0;
+  let halfDayStudents = 0;
+  let leaveStudents = 0;
+  const markedClassIds = new Set<string>();
 
   if (activeSession) {
-    const [enrollRes, pendingDuesRes] = await Promise.all([
+    const [enrollRes, pendingDuesRes, studentAttRes] = await Promise.all([
       activeClasses.length > 0
         ? auth.supabase
             .from("student_enrollments")
@@ -97,6 +111,13 @@ export async function GET(request: Request) {
             paid_amount: number;
           }[]
         >(),
+      auth.supabase
+        .from("student_attendance")
+        .select("class_id, status")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", activeSession.id)
+        .eq("attendance_date", todayIst)
+        .returns<{ class_id: string; status: string }[]>(),
     ]);
 
     for (const e of enrollRes.data ?? []) {
@@ -114,6 +135,16 @@ export async function GET(request: Request) {
       const bal = Math.max(0, roundCurrency(net - Number(d.paid_amount)));
       pendingFees = roundCurrency(pendingFees + bal);
     }
+
+    for (const a of studentAttRes.data ?? []) {
+      markedStudents += 1;
+      markedClassIds.add(a.class_id);
+      if (a.status === "present") presentStudents += 1;
+      else if (a.status === "absent") absentStudents += 1;
+      else if (a.status === "late") lateStudents += 1;
+      else if (a.status === "half_day") halfDayStudents += 1;
+      else if (a.status === "leave") leaveStudents += 1;
+    }
   }
 
   let todayCollection = 0;
@@ -125,6 +156,26 @@ export async function GET(request: Request) {
       todayCollection = roundCurrency(todayCollection + amt);
     }
   }
+
+  let staffPresent = 0;
+  let staffAbsent = 0;
+  let staffOnLeave = 0;
+  let staffMarked = 0;
+  for (const s of staffAttRes.data ?? []) {
+    staffMarked += 1;
+    if (s.status === "present" || s.status === "late") staffPresent += 1;
+    else if (s.status === "absent") staffAbsent += 1;
+    else if (s.status === "on_leave") staffOnLeave += 1;
+  }
+
+  const studentAttendancePct =
+    markedStudents > 0
+      ? Math.round(
+          ((presentStudents + lateStudents + 0.5 * halfDayStudents) /
+            markedStudents) *
+            100
+        )
+      : null;
 
   const classStrength: ClassStrengthItem[] = activeClasses.map((c) => ({
     id: c.id,
@@ -157,6 +208,24 @@ export async function GET(request: Request) {
       todayCollection,
       monthCollection,
       pendingFees,
+    },
+    attendance: {
+      date: todayIst,
+      totalStudents: activeStudents,
+      markedStudents,
+      presentStudents,
+      absentStudents,
+      lateStudents,
+      halfDayStudents,
+      leaveStudents,
+      studentAttendancePct,
+      classesMarked: markedClassIds.size,
+      totalClasses: classesCount,
+      totalTeachers: teachersCount,
+      staffPresent,
+      staffAbsent,
+      staffOnLeave,
+      staffMarked,
     },
   };
 

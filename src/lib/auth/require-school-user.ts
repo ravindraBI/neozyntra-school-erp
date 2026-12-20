@@ -1,5 +1,6 @@
 import "server-only";
 
+import { cache } from "react";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +27,7 @@ export type RequireSchoolUserResult =
       response: NextResponse;
     };
 
-interface RawSchoolUserProfileRow {
+interface RawSchoolUserProfileJoinRow {
   id: string;
   school_id: string | null;
   full_name: string;
@@ -35,25 +36,16 @@ interface RawSchoolUserProfileRow {
   emp_code: string | null;
   role: string;
   is_active: boolean;
+  schools: SchoolDetails | SchoolDetails[] | null;
 }
 
 /**
- * Verifies the caller has an active authenticated session, belongs to a school
- * (`school_id !== null`), satisfies optional `allowedRoles`, and has a valid
- * subscription (`active` or `trial` AND `valid_until >= today` in IST).
- * Uses the session-scoped anon client so Row Level Security is always enforced.
+ * Per-request memoized auth + joined `user_profiles` + `schools` lookup.
+ * Prevents duplicate DB queries if both layout and page check auth in one render.
  */
-export async function requireSchoolUser(
-  allowedRoles?: readonly SchoolRole[]
-): Promise<RequireSchoolUserResult> {
+export const loadSessionSchoolJoin = cache(async () => {
   if (!isSupabaseConfigured()) {
-    return {
-      authorized: false,
-      response: NextResponse.json(
-        { error: "Supabase environment variables are not configured." },
-        { status: 500 }
-      ),
-    };
+    return { status: "config_missing" as const };
   }
 
   const supabase = await createClient();
@@ -63,6 +55,58 @@ export async function requireSchoolUser(
   } = await supabase.auth.getUser();
 
   if (authError || !user) {
+    return { status: "unauthenticated" as const };
+  }
+
+  const { data: profileRow, error: profileError } = await supabase
+    .from("user_profiles")
+    .select(
+      "id, school_id, full_name, email, phone, emp_code, role, is_active, schools(id, school_code, name, logo_url, address, phone, email, plan_type, max_students, subscription_status, valid_until, created_at, updated_at)"
+    )
+    .eq("id", user.id)
+    .maybeSingle<RawSchoolUserProfileJoinRow>();
+
+  if (profileError) {
+    return {
+      status: "db_error" as const,
+      message: profileError.message,
+    };
+  }
+
+  if (!profileRow) {
+    return { status: "profile_missing" as const };
+  }
+
+  return {
+    status: "ok" as const,
+    supabase,
+    authEmail: user.email ?? "",
+    profileRow,
+  };
+});
+
+/**
+ * Verifies the caller has an active authenticated session, belongs to a school
+ * (`school_id !== null`), satisfies optional `allowedRoles`, and has a valid
+ * subscription (`active` or `trial` AND `valid_until >= today` in IST).
+ * Uses ONE joined Supabase query via the session-scoped anon client (RLS enforced).
+ */
+export async function requireSchoolUser(
+  allowedRoles?: readonly SchoolRole[]
+): Promise<RequireSchoolUserResult> {
+  const loaded = await loadSessionSchoolJoin();
+
+  if (loaded.status === "config_missing") {
+    return {
+      authorized: false,
+      response: NextResponse.json(
+        { error: "Supabase environment variables are not configured." },
+        { status: 500 }
+      ),
+    };
+  }
+
+  if (loaded.status === "unauthenticated") {
     return {
       authorized: false,
       response: NextResponse.json(
@@ -72,23 +116,17 @@ export async function requireSchoolUser(
     };
   }
 
-  const { data: profileRow, error: profileError } = await supabase
-    .from("user_profiles")
-    .select("id, school_id, full_name, email, phone, emp_code, role, is_active")
-    .eq("id", user.id)
-    .maybeSingle<RawSchoolUserProfileRow>();
-
-  if (profileError) {
+  if (loaded.status === "db_error") {
     return {
       authorized: false,
       response: NextResponse.json(
-        { error: `Failed to verify user profile: ${profileError.message}` },
+        { error: `Failed to verify user profile: ${loaded.message}` },
         { status: 500 }
       ),
     };
   }
 
-  if (!profileRow) {
+  if (loaded.status === "profile_missing") {
     return {
       authorized: false,
       response: NextResponse.json(
@@ -97,6 +135,8 @@ export async function requireSchoolUser(
       ),
     };
   }
+
+  const { supabase, authEmail, profileRow } = loaded;
 
   if (profileRow.is_active === false) {
     return {
@@ -136,31 +176,20 @@ export async function requireSchoolUser(
     return {
       authorized: false,
       response: NextResponse.json(
-        { error: "Forbidden. You do not have permission to perform this action." },
+        {
+          error:
+            "Forbidden. You do not have permission to perform this action.",
+        },
         { status: 403 }
       ),
     };
   }
 
-  const { data: schoolRow, error: schoolError } = await supabase
-    .from("schools")
-    .select(
-      "id, school_code, name, logo_url, address, phone, email, plan_type, max_students, subscription_status, valid_until, created_at, updated_at"
-    )
-    .eq("id", profileRow.school_id)
-    .maybeSingle<SchoolDetails>();
+  const joinedSchool = Array.isArray(profileRow.schools)
+    ? profileRow.schools[0]
+    : profileRow.schools;
 
-  if (schoolError) {
-    return {
-      authorized: false,
-      response: NextResponse.json(
-        { error: `Failed to verify school subscription: ${schoolError.message}` },
-        { status: 500 }
-      ),
-    };
-  }
-
-  if (!schoolRow) {
+  if (!joinedSchool) {
     return {
       authorized: false,
       response: NextResponse.json(
@@ -170,10 +199,10 @@ export async function requireSchoolUser(
     };
   }
 
-  const validUntilDate = extractDateOnly(schoolRow.valid_until) ?? schoolRow.valid_until;
   const normalizedSchool: SchoolDetails = {
-    ...schoolRow,
-    valid_until: validUntilDate,
+    ...joinedSchool,
+    valid_until:
+      extractDateOnly(joinedSchool.valid_until) ?? joinedSchool.valid_until,
   };
 
   const subscription = evaluateSubscription({
@@ -207,7 +236,7 @@ export async function requireSchoolUser(
       id: profileRow.id,
       school_id: profileRow.school_id,
       full_name: profileRow.full_name,
-      email: profileRow.email || user.email || "",
+      email: profileRow.email || authEmail,
       phone: profileRow.phone,
       emp_code: profileRow.emp_code,
       role: profileRow.role,

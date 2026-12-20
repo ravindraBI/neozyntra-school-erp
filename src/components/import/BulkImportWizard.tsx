@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import * as XLSX from "xlsx";
 import {
   AlertCircle,
   ArrowLeft,
@@ -77,7 +76,8 @@ export function BulkImportWizard({
 
   const template = IMPORT_TEMPLATES[selectedDataset];
 
-  function handleDownloadSample() {
+  async function handleDownloadSample() {
+    const XLSX = await import("xlsx");
     const ws = XLSX.utils.json_to_sheet(template.sampleRows, {
       header: template.allColumns,
     });
@@ -89,7 +89,7 @@ export function BulkImportWizard({
     XLSX.writeFile(wb, template.fileName);
   }
 
-  function handleDownloadErrors() {
+  async function handleDownloadErrors() {
     if (!result) return;
     const errorRows = result.rows
       .filter((r) => !r.isValid)
@@ -101,6 +101,7 @@ export function BulkImportWizard({
 
     if (errorRows.length === 0) return;
 
+    const XLSX = await import("xlsx");
     const headers = ["excel_row", ...template.allColumns, "validation_errors"];
     const ws = XLSX.utils.json_to_sheet(errorRows, { header: headers });
     ws["!cols"] = headers.map((col) => ({
@@ -133,6 +134,7 @@ export function BulkImportWizard({
 
     setIsParsing(true);
     try {
+      const XLSX = await import("xlsx");
       const arrayBuffer = await file.arrayBuffer();
       const workbook = XLSX.read(arrayBuffer, {
         type: "array",

@@ -15,6 +15,7 @@ import {
   Layers,
   Loader2,
   Settings,
+  UserCheck,
   UserMinus,
   Users,
 } from "lucide-react";
@@ -269,7 +270,7 @@ export function DashboardHome() {
       </section>
 
       {/* Live KPI Row */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {/* Active Students + Plan Usage Progress Bar */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
@@ -438,24 +439,107 @@ export function DashboardHome() {
           </Link>
         </div>
 
-        {/* Today's Attendance — Phase 2C placeholder */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:col-span-2 lg:col-span-3">
+        {/* Today's Student Attendance — Live KPI */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
-            <div>
-              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                Today&apos;s Attendance
-              </span>
-              <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-                0
-              </p>
-              <p className="mt-0.5 text-[11px] font-medium text-slate-400">
-                Activates in Phase 2C
-              </p>
-            </div>
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200">
-              <ClipboardCheck className="h-5 w-5" />
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Today&apos;s Attendance
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-200">
+              <ClipboardCheck className="h-4 w-4" />
             </span>
           </div>
+          {isLoadingStats ? (
+            <p className="mt-3">
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            </p>
+          ) : stats && stats.attendance.studentAttendancePct !== null ? (
+            <>
+              <p className="mt-3 font-mono text-3xl font-bold tracking-tight text-slate-900">
+                {stats.attendance.studentAttendancePct}%
+              </p>
+              <p className="mt-1.5 text-[11px] font-medium text-slate-600">
+                <span className="font-semibold text-emerald-700">
+                  {stats.attendance.presentStudents} Present
+                </span>{" "}
+                /{" "}
+                <span className="font-semibold text-rose-700">
+                  {stats.attendance.absentStudents} Absent
+                </span>{" "}
+                · {stats.attendance.classesMarked}/
+                {stats.attendance.totalClasses} Classes Marked
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="mt-3 text-lg font-bold tracking-tight text-amber-700">
+                Not Marked Yet
+              </p>
+              <p className="mt-1 text-[11px] font-medium text-slate-500">
+                0/{stats?.attendance.totalClasses ?? stats?.classesCount ?? 0}{" "}
+                Classes Marked today
+              </p>
+            </>
+          )}
+          <Link
+            href="/dashboard/attendance"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline"
+          >
+            <span>Open Attendance</span>
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
+
+        {/* Teachers & Staff Today — Live KPI */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Teachers &amp; Staff Today
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600 ring-1 ring-inset ring-sky-200">
+              <UserCheck className="h-4 w-4" />
+            </span>
+          </div>
+          {isLoadingStats ? (
+            <p className="mt-3">
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            </p>
+          ) : (
+            <>
+              <p className="mt-3 font-mono text-3xl font-bold tracking-tight text-slate-900">
+                {stats?.attendance.staffMarked
+                  ? `${stats.attendance.staffPresent} / ${stats.attendance.totalTeachers}`
+                  : `0 / ${stats?.teachersCount ?? 0}`}
+              </p>
+              {(stats?.attendance.staffAbsent ?? 0) +
+                (stats?.attendance.staffOnLeave ?? 0) >
+              0 ? (
+                <p className="mt-1.5">
+                  <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                    {(stats?.attendance.staffAbsent ?? 0) +
+                      (stats?.attendance.staffOnLeave ?? 0)}{" "}
+                    Absent Today
+                  </span>
+                </p>
+              ) : (
+                <p className="mt-1.5 text-[11px] font-medium text-slate-500">
+                  {!stats?.attendance.staffMarked
+                    ? "Staff attendance not marked yet"
+                    : stats.attendance.staffMarked ===
+                        stats.attendance.staffPresent
+                      ? "All marked staff present"
+                      : `${stats.attendance.staffMarked} of ${stats.attendance.totalTeachers} marked today`}
+                </p>
+              )}
+            </>
+          )}
+          <Link
+            href="/dashboard/attendance?tab=staff"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline"
+          >
+            <span>Mark / view staff</span>
+            <ArrowRight className="h-3 w-3" />
+          </Link>
         </div>
       </section>
 

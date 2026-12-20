@@ -1,10 +1,16 @@
 import "server-only";
 
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { fetchUserProfile } from "@/lib/auth/profile";
-import { evaluateSubscription, extractDateOnly, resolveHomePath } from "@/lib/auth/routing";
+import { loadSessionSchoolJoin } from "@/lib/auth/require-school-user";
+import {
+  evaluateSubscription,
+  extractDateOnly,
+  resolveHomePath,
+} from "@/lib/auth/routing";
 import { loadSchoolContextData } from "@/lib/school/context";
 import {
   isSchoolRole,
@@ -23,7 +29,7 @@ export interface AuthenticatedContext {
   subscription: SubscriptionCheckResult | null;
 }
 
-async function loadAuthenticatedProfile(): Promise<UserProfile> {
+const loadAuthenticatedProfile = cache(async (): Promise<UserProfile> => {
   if (!isSupabaseConfigured()) {
     redirect("/login?error=config_missing");
   }
@@ -49,7 +55,7 @@ async function loadAuthenticatedProfile(): Promise<UserProfile> {
   }
 
   return profile;
-}
+});
 
 export async function requireSuperAdmin(): Promise<UserProfile> {
   const profile = await loadAuthenticatedProfile();
@@ -79,95 +85,84 @@ export async function requireActiveSchoolUser(): Promise<{
   return { profile, subscription };
 }
 
-export async function requireActiveSchoolContext(): Promise<SchoolContextPayload> {
-  if (!isSupabaseConfigured()) {
-    redirect("/login?error=config_missing");
+/**
+ * Memoized single-query SSR guard for `/dashboard/layout.tsx`.
+ * Uses `loadSessionSchoolJoin()` (React `cache()` + single joined query).
+ */
+export const requireActiveSchoolContext = cache(
+  async (): Promise<SchoolContextPayload> => {
+    const loaded = await loadSessionSchoolJoin();
+
+    if (loaded.status === "config_missing") {
+      redirect("/login?error=config_missing");
+    }
+    if (loaded.status === "unauthenticated") {
+      redirect("/login");
+    }
+    if (loaded.status === "db_error" || loaded.status === "profile_missing") {
+      redirect("/login?error=profile_missing");
+    }
+
+    const { supabase, authEmail, profileRow } = loaded;
+
+    if (profileRow.role === "super_admin") {
+      redirect("/super-admin");
+    }
+
+    if (
+      profileRow.is_active === false ||
+      !profileRow.school_id ||
+      !isUserRole(profileRow.role) ||
+      !isSchoolRole(profileRow.role)
+    ) {
+      redirect("/login?error=invalid_role");
+    }
+
+    const joinedSchool = Array.isArray(profileRow.schools)
+      ? profileRow.schools[0]
+      : profileRow.schools;
+
+    if (!joinedSchool) {
+      redirect("/subscription-locked");
+    }
+
+    const normalizedSchool: SchoolDetails = {
+      ...joinedSchool,
+      valid_until:
+        extractDateOnly(joinedSchool.valid_until) ?? joinedSchool.valid_until,
+    };
+
+    const subscription = evaluateSubscription({
+      id: normalizedSchool.id,
+      name: normalizedSchool.name,
+      school_code: normalizedSchool.school_code,
+      subscription_status: normalizedSchool.subscription_status,
+      valid_until: normalizedSchool.valid_until,
+    });
+
+    if (!subscription.isValid) {
+      redirect("/subscription-locked");
+    }
+
+    const schoolUser: SchoolUserProfile = {
+      id: profileRow.id,
+      school_id: profileRow.school_id,
+      full_name: profileRow.full_name,
+      email: profileRow.email || authEmail,
+      phone: profileRow.phone,
+      emp_code: profileRow.emp_code,
+      role: profileRow.role,
+      is_active: profileRow.is_active,
+    };
+
+    return loadSchoolContextData(
+      supabase,
+      normalizedSchool,
+      schoolUser,
+      subscription
+    );
   }
-
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: userError,
-  } = await supabase.auth.getUser();
-
-  if (userError || !user) {
-    redirect("/login");
-  }
-
-  const { data: profileRow, error: profileError } = await supabase
-    .from("user_profiles")
-    .select("id, school_id, full_name, email, phone, emp_code, role, is_active")
-    .eq("id", user.id)
-    .maybeSingle<{
-      id: string;
-      school_id: string | null;
-      full_name: string;
-      email: string;
-      phone: string | null;
-      emp_code: string | null;
-      role: string;
-      is_active: boolean;
-    }>();
-
-  if (profileError || !profileRow) {
-    redirect("/login?error=profile_missing");
-  }
-
-  if (profileRow.role === "super_admin") {
-    redirect("/super-admin");
-  }
-
-  if (
-    profileRow.is_active === false ||
-    !profileRow.school_id ||
-    !isUserRole(profileRow.role) ||
-    !isSchoolRole(profileRow.role)
-  ) {
-    redirect("/login?error=invalid_role");
-  }
-
-  const { data: schoolRow, error: schoolError } = await supabase
-    .from("schools")
-    .select(
-      "id, school_code, name, logo_url, address, phone, email, plan_type, max_students, subscription_status, valid_until, created_at, updated_at"
-    )
-    .eq("id", profileRow.school_id)
-    .maybeSingle<SchoolDetails>();
-
-  if (schoolError || !schoolRow) {
-    redirect("/subscription-locked");
-  }
-
-  const normalizedSchool: SchoolDetails = {
-    ...schoolRow,
-    valid_until: extractDateOnly(schoolRow.valid_until) ?? schoolRow.valid_until,
-  };
-
-  const subscription = evaluateSubscription({
-    id: normalizedSchool.id,
-    name: normalizedSchool.name,
-    school_code: normalizedSchool.school_code,
-    subscription_status: normalizedSchool.subscription_status,
-    valid_until: normalizedSchool.valid_until,
-  });
-
-  if (!subscription.isValid) {
-    redirect("/subscription-locked");
-  }
-
-  const schoolUser: SchoolUserProfile = {
-    id: profileRow.id,
-    school_id: profileRow.school_id,
-    full_name: profileRow.full_name,
-    email: profileRow.email || user.email || "",
-    phone: profileRow.phone,
-    emp_code: profileRow.emp_code,
-    role: profileRow.role as SchoolUserProfile["role"],
-    is_active: profileRow.is_active,
-  };
-
-  return loadSchoolContextData(supabase, normalizedSchool, schoolUser, subscription);
-}
+);
 
 export async function requireSubscriptionLockedUser(): Promise<{
   profile: UserProfile;

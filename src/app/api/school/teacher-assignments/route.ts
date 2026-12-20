@@ -24,11 +24,19 @@ export async function GET(request: Request) {
   const requestedSessionId = searchParams.get("sessionId");
   const schoolId = auth.school.id;
 
-  const sessionRes = await resolveSchoolSession(
-    auth.supabase,
-    schoolId,
-    requestedSessionId
-  );
+  const [sessionRes, classesRes, subjectsRes] = await Promise.all([
+    resolveSchoolSession(auth.supabase, schoolId, requestedSessionId),
+    auth.supabase
+      .from("classes")
+      .select("id, name, section")
+      .eq("school_id", schoolId)
+      .returns<{ id: string; name: string; section: string }[]>(),
+    auth.supabase
+      .from("subjects")
+      .select("id, name, code")
+      .eq("school_id", schoolId)
+      .returns<{ id: string; name: string; code: string | null }[]>(),
+  ]);
   if (sessionRes.error) {
     return NextResponse.json({ error: sessionRes.error }, { status: 400 });
   }
@@ -52,19 +60,7 @@ export async function GET(request: Request) {
     query = query.eq("teacher_id", teacherId);
   }
 
-  const [assignRes, classesRes, subjectsRes] = await Promise.all([
-    query.returns<RawAssignmentRow[]>(),
-    auth.supabase
-      .from("classes")
-      .select("id, name, section")
-      .eq("school_id", schoolId)
-      .returns<{ id: string; name: string; section: string }[]>(),
-    auth.supabase
-      .from("subjects")
-      .select("id, name, code")
-      .eq("school_id", schoolId)
-      .returns<{ id: string; name: string; code: string | null }[]>(),
-  ]);
+  const assignRes = await query.returns<RawAssignmentRow[]>();
 
   if (assignRes.error) {
     return NextResponse.json(

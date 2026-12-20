@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import * as XLSX from "xlsx";
 import {
   AlertCircle,
   CheckCircle2,
@@ -154,6 +153,7 @@ export function StudentsView() {
         if (searchQuery) params.set("search", searchQuery);
         if (classFilter !== "all") params.set("classId", classFilter);
         params.set("status", statusTab);
+        params.set("full", "true");
         params.set("page", String(currentPage));
         params.set("pageSize", "200");
 
@@ -193,6 +193,7 @@ export function StudentsView() {
         status: s.status,
       }));
 
+      const XLSX = await import("xlsx");
       const ws = XLSX.utils.json_to_sheet(exportRows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Students");

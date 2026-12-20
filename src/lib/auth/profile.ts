@@ -16,14 +16,7 @@ export interface FetchUserProfileResult {
   errorCode: ProfileErrorCode | null;
 }
 
-interface RawUserProfileRow {
-  id: string;
-  full_name: string | null;
-  role: string;
-  school_id: string | null;
-}
-
-interface RawSchoolRow {
+interface RawSchoolJoin {
   id: string;
   name: string;
   school_code: string;
@@ -31,10 +24,32 @@ interface RawSchoolRow {
   valid_until: string | null;
 }
 
+interface RawUserProfileJoinRow {
+  id: string;
+  full_name: string | null;
+  role: string;
+  school_id: string | null;
+  is_active: boolean | null;
+  schools: RawSchoolJoin | RawSchoolJoin[] | null;
+}
+
+function unwrapSchoolJoin(
+  value: RawSchoolJoin | RawSchoolJoin[] | null | undefined
+): SchoolSummary | null {
+  const row = Array.isArray(value) ? value[0] : value;
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    school_code: row.school_code,
+    subscription_status: row.subscription_status,
+    valid_until: row.valid_until,
+  };
+}
+
 /**
- * Fetches the authenticated user's profile from `user_profiles`, and fetches
- * the linked `schools` row if `school_id` is present.
- * Always runs through the caller's session-scoped Supabase client (RLS enforced).
+ * Fetches `user_profiles` + linked `schools` row in a SINGLE joined Supabase query
+ * through the caller's session-scoped client (RLS enforced).
  */
 export async function fetchUserProfile(
   supabase: SupabaseClient,
@@ -43,9 +58,11 @@ export async function fetchUserProfile(
 ): Promise<FetchUserProfileResult> {
   const { data: profileRow, error: profileError } = await supabase
     .from("user_profiles")
-    .select("id, full_name, role, school_id")
+    .select(
+      "id, full_name, role, school_id, is_active, schools(id, name, school_code, subscription_status, valid_until)"
+    )
     .eq("id", userId)
-    .maybeSingle<RawUserProfileRow>();
+    .maybeSingle<RawUserProfileJoinRow>();
 
   if (profileError) {
     return {
@@ -64,6 +81,14 @@ export async function fetchUserProfile(
     };
   }
 
+  if (profileRow.is_active === false) {
+    return {
+      profile: null,
+      error: "Your account has been deactivated. Please contact your administrator.",
+      errorCode: "invalid_role",
+    };
+  }
+
   if (!isUserRole(profileRow.role)) {
     return {
       profile: null,
@@ -72,33 +97,9 @@ export async function fetchUserProfile(
     };
   }
 
-  let school: SchoolSummary | null = null;
-
-  if (profileRow.school_id) {
-    const { data: schoolRow, error: schoolError } = await supabase
-      .from("schools")
-      .select("id, name, school_code, subscription_status, valid_until")
-      .eq("id", profileRow.school_id)
-      .maybeSingle<RawSchoolRow>();
-
-    if (schoolError) {
-      return {
-        profile: null,
-        error: `Failed to load school details: ${schoolError.message}`,
-        errorCode: "profile_error",
-      };
-    }
-
-    if (schoolRow) {
-      school = {
-        id: schoolRow.id,
-        name: schoolRow.name,
-        school_code: schoolRow.school_code,
-        subscription_status: schoolRow.subscription_status,
-        valid_until: schoolRow.valid_until,
-      };
-    }
-  }
+  const school = profileRow.school_id
+    ? unwrapSchoolJoin(profileRow.schools)
+    : null;
 
   return {
     profile: {
