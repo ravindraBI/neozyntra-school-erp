@@ -1,0 +1,135 @@
+import { createServerClient } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { fetchUserProfile } from "@/lib/auth/profile";
+import { resolveHomePath } from "@/lib/auth/routing";
+
+function matchesRoute(pathname: string, base: string): boolean {
+  return pathname === base || pathname.startsWith(`${base}/`);
+}
+
+function redirectWithCookies(
+  request: NextRequest,
+  pathname: string,
+  sourceResponse: NextResponse,
+  queryParams?: Record<string, string>
+): NextResponse {
+  const url = request.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = "";
+
+  if (queryParams) {
+    for (const [key, value] of Object.entries(queryParams)) {
+      url.searchParams.set(key, value);
+    }
+  }
+
+  const redirectResponse = NextResponse.redirect(url);
+  sourceResponse.cookies.getAll().forEach((cookie) => {
+    redirectResponse.cookies.set(cookie);
+  });
+
+  return redirectResponse;
+}
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+
+  const isRoot = pathname === "/";
+  const isLogin = matchesRoute(pathname, "/login");
+  const isSuperAdminRoute = matchesRoute(pathname, "/super-admin");
+  const isDashboardRoute = matchesRoute(pathname, "/dashboard");
+  const isLockedRoute = matchesRoute(pathname, "/subscription-locked");
+  const isProtectedRoute =
+    isSuperAdminRoute || isDashboardRoute || isLockedRoute;
+
+  if (!isRoot && !isLogin && !isProtectedRoute) {
+    return NextResponse.next();
+  }
+
+  let supabaseResponse = NextResponse.next({ request });
+
+  if (!isSupabaseConfigured()) {
+    if (isLogin) {
+      return supabaseResponse;
+    }
+    return redirectWithCookies(request, "/login", supabaseResponse, {
+      error: "config_missing",
+    });
+  }
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!.trim();
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!.trim();
+
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      getAll() {
+        return request.cookies.getAll();
+      },
+      setAll(cookiesToSet) {
+        cookiesToSet.forEach(({ name, value }) => {
+          request.cookies.set(name, value);
+        });
+        supabaseResponse = NextResponse.next({ request });
+        cookiesToSet.forEach(({ name, value, options }) => {
+          supabaseResponse.cookies.set(name, value, options);
+        });
+      },
+    },
+  });
+
+  // Always call getUser() to verify the JWT with Supabase Auth and refresh tokens.
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    if (isLogin) {
+      return supabaseResponse;
+    }
+    return redirectWithCookies(request, "/login", supabaseResponse);
+  }
+
+  const { profile, errorCode } = await fetchUserProfile(
+    supabase,
+    user.id,
+    user.email ?? null
+  );
+
+  if (!profile) {
+    // Stay on /login if profile resolution failed to avoid redirect loops.
+    if (isLogin) {
+      return supabaseResponse;
+    }
+    return redirectWithCookies(request, "/login", supabaseResponse, {
+      error: errorCode ?? "profile_error",
+    });
+  }
+
+  const destination = resolveHomePath(profile);
+
+  if (isRoot || isLogin) {
+    return redirectWithCookies(request, destination, supabaseResponse);
+  }
+
+  // Strictly block non-super-admins from /super-admin and keep each role in its zone.
+  if (isSuperAdminRoute && destination !== "/super-admin") {
+    return redirectWithCookies(request, destination, supabaseResponse);
+  }
+
+  if (isDashboardRoute && destination !== "/dashboard") {
+    return redirectWithCookies(request, destination, supabaseResponse);
+  }
+
+  if (isLockedRoute && destination !== "/subscription-locked") {
+    return redirectWithCookies(request, destination, supabaseResponse);
+  }
+
+  return supabaseResponse;
+}
+
+export const config = {
+  matcher: [
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+  ],
+};
