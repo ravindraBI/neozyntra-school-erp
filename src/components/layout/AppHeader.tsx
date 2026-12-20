@@ -5,6 +5,7 @@ interface AppHeaderProps {
   badgeLabel: string;
   badgeTone?: "indigo" | "emerald" | "amber" | "rose";
   showLogout?: boolean;
+  maxWidthClass?: string;
 }
 
 const BADGE_STYLES: Record<NonNullable<AppHeaderProps["badgeTone"]>, string> = {
@@ -18,10 +19,13 @@ export function AppHeader({
   badgeLabel,
   badgeTone = "indigo",
   showLogout = true,
+  maxWidthClass = "max-w-5xl",
 }: AppHeaderProps) {
   return (
     <header className="border-b border-slate-800 bg-[#0F172A] text-white">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+      <div
+        className={`mx-auto flex ${maxWidthClass} items-center justify-between gap-4 px-4 py-3.5 sm:px-6`}
+      >
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-500/20 text-indigo-300 ring-1 ring-inset ring-indigo-400/30">
             <GraduationCap className="h-5 w-5" />
