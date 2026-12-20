@@ -121,3 +121,160 @@ export function isDueStatus(value: unknown): value is DueStatus {
     (DUE_STATUSES as readonly string[]).includes(value)
   );
 }
+
+export const PAYMENT_MODES = [
+  "cash",
+  "upi",
+  "bank_transfer",
+  "cheque",
+  "card",
+  "online",
+] as const;
+export type PaymentMode = (typeof PAYMENT_MODES)[number];
+
+export function isPaymentMode(value: unknown): value is PaymentMode {
+  return (
+    typeof value === "string" &&
+    (PAYMENT_MODES as readonly string[]).includes(value)
+  );
+}
+
+export interface FeeTransactionRecord {
+  id: string;
+  school_id: string;
+  academic_session_id: string;
+  student_id: string;
+  family_id: string | null;
+  receipt_no: string;
+  payment_date: string;
+  total_amount: number;
+  payment_mode: PaymentMode | string;
+  reference_no: string | null;
+  remarks: string | null;
+  collected_by: string | null;
+  status: "completed" | "cancelled" | string;
+  cancelled_at: string | null;
+  cancelled_by: string | null;
+  cancelled_reason: string | null;
+  created_at: string;
+}
+
+export interface SiblingLedgerSummary {
+  student_id: string;
+  admission_no: string;
+  full_name: string;
+  class_label: string;
+  pending_amount: number;
+  is_current: boolean;
+}
+
+export interface StudentLedgerResponse {
+  activeSessionId: string | null;
+  activeSessionName: string | null;
+  student: {
+    id: string;
+    admission_no: string;
+    full_name: string;
+    father_name: string;
+    phone: string;
+    status: string;
+    family_id: string | null;
+    family_code: string | null;
+    class_id: string | null;
+    class_name: string | null;
+    class_section: string | null;
+    roll_no: string | null;
+  };
+  dues: StudentFeeDueItem[];
+  transactions: FeeTransactionRecord[];
+  summary: {
+    totalNet: number;
+    totalPaid: number;
+    totalPending: number;
+  };
+  familyLedger: {
+    familyCode: string | null;
+    combinedPending: number;
+    siblings: SiblingLedgerSummary[];
+  } | null;
+}
+
+export interface ReceiptListItem extends FeeTransactionRecord {
+  student_name: string;
+  admission_no: string;
+  class_label: string;
+  collector_name: string | null;
+}
+
+export interface ReceiptsListResponse {
+  receipts: ReceiptListItem[];
+  summary: {
+    totalCollected: number;
+    cashTotal: number;
+    upiTotal: number;
+    bankOtherTotal: number;
+    cancelledCount: number;
+  };
+  activeSessionId: string | null;
+  activeSessionName: string | null;
+}
+
+export interface ReceiptPrintResponse {
+  school: {
+    name: string;
+    school_code: string;
+    logo_url: string | null;
+    address: string | null;
+    phone: string | null;
+  };
+  session: {
+    id: string;
+    name: string;
+  } | null;
+  student: {
+    id: string;
+    full_name: string;
+    admission_no: string;
+    father_name: string;
+    phone: string;
+    class_name: string | null;
+    class_section: string | null;
+    roll_no: string | null;
+  };
+  transaction: FeeTransactionRecord & {
+    collector_name: string | null;
+  };
+  items: {
+    id: string;
+    due_id: string;
+    fee_head_name: string;
+    billing_period: string;
+    allocated_amount: number;
+  }[];
+  remainingBalance: number;
+}
+
+export interface DefaulterItem {
+  student_id: string;
+  admission_no: string;
+  full_name: string;
+  father_name: string;
+  phone: string;
+  class_id: string | null;
+  class_name: string;
+  section: string;
+  overdue_periods: string[];
+  pending_amount: number;
+  oldest_due_date: string;
+  family_code: string | null;
+}
+
+export interface DefaultersListResponse {
+  defaulters: DefaulterItem[];
+  classes: { id: string; name: string; section: string }[];
+  totalOverdueAmount: number;
+  asOfDate: string;
+  includeUpcoming: boolean;
+  activeSessionId: string | null;
+  activeSessionName: string | null;
+}

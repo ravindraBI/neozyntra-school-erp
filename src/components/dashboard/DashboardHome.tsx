@@ -19,6 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import { formatShortDate, getPlanMeta } from "@/components/super-admin/helpers";
+import { formatINR } from "@/lib/fees/calc";
 import type { DashboardStatsResponse } from "@/types/students";
 import { useSchoolContext } from "./SchoolContextProvider";
 
@@ -386,40 +387,75 @@ export function DashboardHome() {
           </Link>
         </div>
 
-        {/* Today's Attendance — Phase 2B placeholder */}
+        {/* Today's Collection — Live Fee KPI */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Today&apos;s Attendance
+              Today&apos;s Collection
             </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200">
-              <ClipboardCheck className="h-4 w-4" />
-            </span>
-          </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
-            0
-          </p>
-          <p className="mt-2 text-[11px] font-medium text-slate-400">
-            Activates in Phase 2B
-          </p>
-        </div>
-
-        {/* Fee Collection — Phase 2C placeholder */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Fee Collection
-            </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-200">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200">
               <IndianRupee className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
-            0
+          <p className="mt-3 font-mono text-3xl font-bold tracking-tight text-slate-900">
+            {isLoadingStats ? (
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            ) : (
+              formatINR(stats?.fees.todayCollection ?? 0)
+            )}
           </p>
-          <p className="mt-2 text-[11px] font-medium text-slate-400">
-            Activates in Phase 2C
+          <p className="mt-2 text-[11px] font-medium text-emerald-700">
+            This month:{" "}
+            <span className="font-mono font-semibold">
+              {formatINR(stats?.fees.monthCollection ?? 0)}
+            </span>
           </p>
+        </div>
+
+        {/* Pending / Overdue Fees — Live Fee KPI */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Pending / Overdue Fees
+            </span>
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200">
+              <IndianRupee className="h-4 w-4" />
+            </span>
+          </div>
+          <p className="mt-3 font-mono text-3xl font-bold tracking-tight text-rose-700">
+            {isLoadingStats ? (
+              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            ) : (
+              formatINR(stats?.fees.pendingFees ?? 0)
+            )}
+          </p>
+          <Link
+            href="/dashboard/fees?tab=defaulters"
+            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline"
+          >
+            <span>Open Defaulters list</span>
+            <ArrowRight className="h-3 w-3" />
+          </Link>
+        </div>
+
+        {/* Today's Attendance — Phase 2C placeholder */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:col-span-2 lg:col-span-3">
+          <div className="flex items-center justify-between">
+            <div>
+              <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Today&apos;s Attendance
+              </span>
+              <p className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+                0
+              </p>
+              <p className="mt-0.5 text-[11px] font-medium text-slate-400">
+                Activates in Phase 2C
+              </p>
+            </div>
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-500 ring-1 ring-inset ring-slate-200">
+              <ClipboardCheck className="h-5 w-5" />
+            </span>
+          </div>
         </div>
       </section>
 

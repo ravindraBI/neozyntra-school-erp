@@ -127,6 +127,11 @@ export interface DashboardStatsResponse {
     teachersAdded: boolean;
     studentsAdded: boolean;
   };
+  fees: {
+    todayCollection: number;
+    monthCollection: number;
+    pendingFees: number;
+  };
 }
 
 export function isStudentStatus(value: unknown): value is StudentStatus {

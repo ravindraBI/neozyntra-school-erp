@@ -16,3 +16,12 @@ body {
   color: #0f172a;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
+
+@media print {
+  html,
+  body {
+    background-color: #ffffff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
