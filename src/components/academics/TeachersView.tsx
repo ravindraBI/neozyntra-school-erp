@@ -1,0 +1,1036 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  Copy,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Layers,
+  Loader2,
+  Lock,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Sparkles,
+  Star,
+  Trash2,
+  X,
+} from "lucide-react";
+import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import {
+  copyToClipboard,
+  generateStrongPassword,
+} from "@/components/super-admin/helpers";
+import type { TeacherDirectoryItem } from "@/types/academics";
+import { TeacherAssignmentsDrawer } from "./TeacherAssignmentsDrawer";
+
+interface CredentialsPopup {
+  schoolCode: string;
+  schoolName: string;
+  fullName: string;
+  email: string;
+  password: string;
+  heading: string;
+}
+
+export function TeachersView() {
+  const { school, activeSessionId, activeSession, profile } =
+    useSchoolContext();
+  const isSchoolAdmin = profile.role === "school_admin";
+
+  const [teachers, setTeachers] = useState<TeacherDirectoryItem[]>([]);
+  const [sessionLabel, setSessionLabel] = useState<string | null>(
+    activeSession?.name ?? null
+  );
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Add / Edit modal
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<TeacherDirectoryItem | null>(null);
+  const [empCode, setEmpCode] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
+  const [designation, setDesignation] = useState("Teacher");
+  const [specialization, setSpecialization] = useState("");
+  const [joiningDate, setJoiningDate] = useState("");
+  const [isActive, setIsActive] = useState(true);
+  const [createLogin, setCreateLogin] = useState(false);
+  const [loginPassword, setLoginPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  // Create / Reset App Login modal
+  const [loginTarget, setLoginTarget] = useState<TeacherDirectoryItem | null>(
+    null
+  );
+  const [modalEmail, setModalEmail] = useState("");
+  const [modalPassword, setModalPassword] = useState("");
+  const [modalShowPw, setModalShowPw] = useState(true);
+  const [isProvisioning, setIsProvisioning] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  // Credentials popup (WhatsApp share)
+  const [credentialsPopup, setCredentialsPopup] =
+    useState<CredentialsPopup | null>(null);
+  const [copiedCreds, setCopiedCreds] = useState(false);
+
+  // Assignments Drawer
+  const [assignTarget, setAssignTarget] =
+    useState<TeacherDirectoryItem | null>(null);
+
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  const fetchTeachers = useCallback(async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const qs = activeSessionId
+        ? `?sessionId=${encodeURIComponent(activeSessionId)}`
+        : "";
+      const res = await fetch(`/api/school/teachers${qs}`, {
+        cache: "no-store",
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        teachers?: TeacherDirectoryItem[];
+        activeSessionName?: string | null;
+        error?: string;
+      };
+      if (!res.ok || !data.teachers) {
+        setError(data.error || `Failed to load teachers (HTTP ${res.status}).`);
+        return;
+      }
+      setTeachers(data.teachers);
+      setSessionLabel(data.activeSessionName ?? activeSession?.name ?? null);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Network error loading teachers."
+      );
+    } finally {
+      setIsLoading(false);
+    }
+  }, [activeSessionId, activeSession?.name]);
+
+  useEffect(() => {
+    void fetchTeachers();
+  }, [fetchTeachers]);
+
+  const filtered = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return teachers;
+    return teachers.filter((t) =>
+      `${t.emp_code} ${t.full_name} ${t.email ?? ""} ${t.phone} ${
+        t.designation
+      } ${t.specialization ?? ""}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [teachers, searchQuery]);
+
+  function openCreate() {
+    setEditing(null);
+    setEmpCode("");
+    setFullName("");
+    setEmail("");
+    setPhone("");
+    setDesignation("Teacher");
+    setSpecialization("");
+    setJoiningDate("");
+    setIsActive(true);
+    setCreateLogin(false);
+    setLoginPassword("");
+    setShowPassword(true);
+    setFormError(null);
+    setModalOpen(true);
+  }
+
+  function openEdit(item: TeacherDirectoryItem) {
+    setEditing(item);
+    setEmpCode(item.emp_code);
+    setFullName(item.full_name);
+    setEmail(item.email ?? "");
+    setPhone(item.phone);
+    setDesignation(item.designation);
+    setSpecialization(item.specialization ?? "");
+    setJoiningDate(item.joining_date ?? "");
+    setIsActive(item.is_active);
+    setCreateLogin(false);
+    setLoginPassword("");
+    setFormError(null);
+    setModalOpen(true);
+  }
+
+  function openLoginModal(item: TeacherDirectoryItem) {
+    setLoginTarget(item);
+    setModalEmail(item.login_email ?? item.email ?? "");
+    setModalPassword("");
+    setModalShowPw(true);
+    setLoginError(null);
+  }
+
+  async function handleSaveTeacher(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setFormError(null);
+    setIsSaving(true);
+    try {
+      const url = editing
+        ? `/api/school/teachers/${editing.id}`
+        : "/api/school/teachers";
+      const method = editing ? "PATCH" : "POST";
+
+      const payload: Record<string, unknown> = {
+        emp_code: empCode.trim().toUpperCase(),
+        full_name: fullName.trim(),
+        email: email.trim().toLowerCase() || null,
+        phone: phone.trim(),
+        designation: designation.trim() || "Teacher",
+        specialization: specialization.trim() || null,
+        joining_date: joiningDate || null,
+        is_active: isActive,
+      };
+
+      if (!editing && createLogin) {
+        payload.create_login = true;
+        payload.password = loginPassword;
+      }
+
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        loginCreated?: boolean;
+        credentials?: {
+          schoolCode: string;
+          schoolName: string;
+          fullName: string;
+          email: string;
+        };
+      };
+
+      if (!res.ok) {
+        setFormError(
+          data.error || `Failed to save teacher (HTTP ${res.status}).`
+        );
+        return;
+      }
+
+      setModalOpen(false);
+      setNotice(
+        editing
+          ? `Updated ${fullName.trim()}.`
+          : `Added teacher ${fullName.trim()}.`
+      );
+
+      if (data.loginCreated && data.credentials) {
+        setCopiedCreds(false);
+        setCredentialsPopup({
+          ...data.credentials,
+          password: loginPassword,
+          heading: "Teacher App Login Created",
+        });
+      }
+
+      await fetchTeachers();
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : "Network error saving teacher."
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  async function handleProvisionOrResetLogin(
+    e: React.FormEvent<HTMLFormElement>
+  ) {
+    e.preventDefault();
+    if (!loginTarget) return;
+    setLoginError(null);
+    setIsProvisioning(true);
+    try {
+      const res = await fetch(`/api/school/teachers/${loginTarget.id}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: modalEmail.trim().toLowerCase(),
+          password: modalPassword,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        mode?: "created" | "reset";
+        credentials?: {
+          schoolCode: string;
+          schoolName: string;
+          fullName: string;
+          email: string;
+        };
+        error?: string;
+      };
+      if (!res.ok || !data.credentials) {
+        setLoginError(
+          data.error || `Failed to update login (HTTP ${res.status}).`
+        );
+        return;
+      }
+      setLoginTarget(null);
+      setCopiedCreds(false);
+      setCredentialsPopup({
+        ...data.credentials,
+        password: modalPassword,
+        heading:
+          data.mode === "reset"
+            ? "Teacher Password Reset"
+            : "Teacher App Login Created",
+      });
+      setNotice(
+        data.mode === "reset"
+          ? `Password reset for ${data.credentials.email}.`
+          : `App login created for ${data.credentials.email}.`
+      );
+      await fetchTeachers();
+    } catch (err) {
+      setLoginError(
+        err instanceof Error ? err.message : "Network error updating login."
+      );
+    } finally {
+      setIsProvisioning(false);
+    }
+  }
+
+  async function handleDelete(item: TeacherDirectoryItem) {
+    if (!window.confirm(`Delete teacher "${item.full_name}" (${item.emp_code})?`)) {
+      return;
+    }
+    setError(null);
+    setNotice(null);
+    setDeletingId(item.id);
+    try {
+      const res = await fetch(`/api/school/teachers/${item.id}`, {
+        method: "DELETE",
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(
+          data.error || `Failed to delete teacher (HTTP ${res.status}).`
+        );
+        return;
+      }
+      setNotice(`Deleted ${item.full_name}.`);
+      await fetchTeachers();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Network error deleting teacher."
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  async function handleCopyCredentials() {
+    if (!credentialsPopup) return;
+    const loginUrl = `${window.location.origin}/login`;
+    const text = [
+      `*${credentialsPopup.schoolName}* — Teacher App Login`,
+      `School Code: *${credentialsPopup.schoolCode}*`,
+      `Name: ${credentialsPopup.fullName}`,
+      `Login URL: ${loginUrl}`,
+      `Email: ${credentialsPopup.email}`,
+      `Password: ${credentialsPopup.password}`,
+      ``,
+      `Please sign in and keep your credentials safe.`,
+    ].join("\n");
+    const ok = await copyToClipboard(text);
+    if (ok) {
+      setCopiedCreds(true);
+      setTimeout(() => setCopiedCreds(false), 2500);
+    }
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl space-y-6">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Teachers &amp; Staff
+          </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Faculty directory, app login provisioning, and class/subject
+            mappings for session{" "}
+            <span className="font-semibold text-slate-700">
+              {sessionLabel ?? "Not set"}
+            </span>
+            .
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={fetchTeachers}
+            disabled={isLoading}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+          >
+            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
+            <span>Refresh</span>
+          </button>
+          {isSchoolAdmin && (
+            <button
+              type="button"
+              onClick={openCreate}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Teacher</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {!isSchoolAdmin && (
+        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
+          <Lock className="h-4 w-4 shrink-0 text-amber-600" />
+          <span>Read-only view. Only School Admin can manage teachers and logins.</span>
+        </div>
+      )}
+
+      {notice && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+            <span>{notice}</span>
+          </div>
+          <button type="button" onClick={() => setNotice(null)}>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+        >
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
+            <span>{error}</span>
+          </div>
+          <button type="button" onClick={() => setError(null)}>
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {filtered.length} staff member{filtered.length === 1 ? "" : "s"}
+          </p>
+          <div className="relative w-full sm:w-80">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search name, emp code, phone, email..."
+              className="block w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+            />
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
+            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+              <tr>
+                <th className="px-5 py-3">Teacher</th>
+                <th className="px-4 py-3">Contact</th>
+                <th className="px-4 py-3">Assigned Classes / Subjects</th>
+                <th className="px-4 py-3">App Login</th>
+                {isSchoolAdmin && (
+                  <th className="px-5 py-3 text-right">Actions</th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 bg-white">
+              {isLoading ? (
+                <tr>
+                  <td
+                    colSpan={isSchoolAdmin ? 5 : 4}
+                    className="px-6 py-12 text-center text-sm text-slate-500"
+                  >
+                    <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-slate-400" />
+                    Loading teachers...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={isSchoolAdmin ? 5 : 4}
+                    className="px-6 py-12 text-center text-sm text-slate-500"
+                  >
+                    {teachers.length === 0
+                      ? "No teachers added yet. Click Add Teacher or import them in Bulk Data Import."
+                      : "No teachers match your search."}
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((teacher) => (
+                  <tr key={teacher.id} className="hover:bg-slate-50/70">
+                    <td className="px-5 py-4 align-top">
+                      <p className="font-semibold text-slate-900">
+                        {teacher.full_name}
+                      </p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                          {teacher.emp_code}
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          {teacher.designation}
+                        </span>
+                        {!teacher.is_active && (
+                          <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                            Inactive
+                          </span>
+                        )}
+                      </div>
+                      {teacher.specialization && (
+                        <p className="mt-0.5 text-[11px] text-slate-400">
+                          {teacher.specialization}
+                        </p>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-4 align-top text-xs">
+                      <p className="font-mono font-medium text-slate-800">
+                        {teacher.phone}
+                      </p>
+                      {teacher.email && (
+                        <p className="mt-0.5 text-slate-500">{teacher.email}</p>
+                      )}
+                    </td>
+
+                    <td className="max-w-xs px-4 py-4 align-top">
+                      {teacher.assignments.length === 0 ? (
+                        <span className="text-xs italic text-slate-400">
+                          Not assigned
+                        </span>
+                      ) : (
+                        <div className="flex flex-wrap gap-1.5">
+                          {teacher.assignments.map((a) => (
+                            <span
+                              key={a.id}
+                              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                                a.is_class_teacher
+                                  ? "border-amber-200 bg-amber-50 text-amber-800"
+                                  : "border-slate-200 bg-slate-50 text-slate-700"
+                              }`}
+                            >
+                              {a.is_class_teacher && (
+                                <Star className="h-2.5 w-2.5 fill-amber-500 text-amber-500" />
+                              )}
+                              <span>
+                                {a.class_name}-{a.class_section}
+                                {a.subject_code
+                                  ? ` · ${a.subject_code}`
+                                  : a.subject_name
+                                    ? ` · ${a.subject_name}`
+                                    : ""}
+                              </span>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </td>
+
+                    <td className="px-4 py-4 align-top">
+                      {teacher.has_login ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                          <span>App Login Active</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                          No Login
+                        </span>
+                      )}
+                    </td>
+
+                    {isSchoolAdmin && (
+                      <td className="px-5 py-4 text-right align-top">
+                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => setAssignTarget(teacher)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                          >
+                            <Layers className="h-3.5 w-3.5" />
+                            <span>Assign Classes</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => openLoginModal(teacher)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                          >
+                            <KeyRound className="h-3.5 w-3.5" />
+                            <span>
+                              {teacher.has_login ? "Reset Login" : "Create Login"}
+                            </span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => openEdit(teacher)}
+                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(teacher)}
+                            disabled={deletingId === teacher.id}
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                          >
+                            {deletingId === teacher.id ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {/* Add / Edit Teacher Modal */}
+      {modalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="flex max-h-[92vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-[#0F172A] px-6 py-4 text-white">
+              <h2 className="text-base font-semibold">
+                {editing ? "Edit Teacher" : "Add New Teacher"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="rounded-lg p-1 text-slate-300 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleSaveTeacher}
+              className="space-y-4 overflow-y-auto p-6"
+            >
+              {formError && (
+                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{formError}</span>
+                </div>
+              )}
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Employee Code *
+                  </label>
+                  <input
+                    required
+                    value={empCode}
+                    onChange={(e) => setEmpCode(e.target.value.toUpperCase())}
+                    placeholder="TCH001"
+                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Mobile Number (10-digit) *
+                  </label>
+                  <input
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="9876543210"
+                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Full Name *
+                  </label>
+                  <input
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Priya Verma"
+                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Email {createLogin && !editing ? "*" : ""}
+                  </label>
+                  <input
+                    type="email"
+                    required={!editing && createLogin}
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="priya@school.edu.in"
+                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Designation
+                  </label>
+                  <input
+                    value={designation}
+                    onChange={(e) => setDesignation(e.target.value)}
+                    placeholder="TGT Science"
+                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Specialization
+                  </label>
+                  <input
+                    value={specialization}
+                    onChange={(e) => setSpecialization(e.target.value)}
+                    placeholder="Mathematics"
+                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Joining Date
+                  </label>
+                  <input
+                    type="date"
+                    value={joiningDate}
+                    onChange={(e) => setJoiningDate(e.target.value)}
+                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+                  />
+                </div>
+              </div>
+
+              <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={isActive}
+                  onChange={(e) => setIsActive(e.target.checked)}
+                  className="h-4 w-4 rounded border-slate-300 text-slate-900"
+                />
+                <span>Active Staff Member</span>
+              </label>
+
+              {!editing && (
+                <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4">
+                  <label className="inline-flex cursor-pointer items-center gap-2 text-sm font-semibold text-indigo-900">
+                    <input
+                      type="checkbox"
+                      checked={createLogin}
+                      onChange={(e) => setCreateLogin(e.target.checked)}
+                      className="h-4 w-4 rounded border-indigo-300 text-indigo-600"
+                    />
+                    <span>Create Teacher App Login (Supabase Auth)</span>
+                  </label>
+
+                  {createLogin && (
+                    <div>
+                      <div className="mb-1 flex items-center justify-between">
+                        <label className="text-xs font-medium text-slate-700">
+                          Temporary Password *
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLoginPassword(generateStrongPassword(10));
+                            setShowPassword(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded bg-white px-2 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-50"
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          Generate
+                        </button>
+                      </div>
+                      <div className="relative">
+                        <input
+                          type={showPassword ? "text" : "password"}
+                          required
+                          minLength={8}
+                          value={loginPassword}
+                          onChange={(e) => setLoginPassword(e.target.value)}
+                          placeholder="Minimum 8 characters"
+                          className="block w-full rounded-lg border border-slate-300 bg-white py-2 pl-3 pr-10 font-mono text-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                        >
+                          {showPassword ? (
+                            <EyeOff className="h-4 w-4" />
+                          ) : (
+                            <Eye className="h-4 w-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setModalOpen(false)}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-70"
+                >
+                  {isSaving && <Loader2 className="h-4 w-4 animate-spin" />}
+                  <span>{editing ? "Save Changes" : "Add Teacher"}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Create / Reset App Login Modal */}
+      {loginTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-[#0F172A] px-6 py-4 text-white">
+              <div>
+                <h2 className="text-base font-semibold">
+                  {loginTarget.has_login
+                    ? "Reset App Login Password"
+                    : "Create Teacher App Login"}
+                </h2>
+                <p className="text-xs text-slate-300">
+                  {loginTarget.full_name} ({loginTarget.emp_code})
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLoginTarget(null)}
+                className="rounded-lg p-1 text-slate-300 hover:bg-slate-800 hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={handleProvisionOrResetLogin}
+              className="space-y-4 p-6"
+            >
+              {loginError && (
+                <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{loginError}</span>
+                </div>
+              )}
+
+              <div>
+                <label className="mb-1 block text-xs font-medium text-slate-700">
+                  Login Email *
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={modalEmail}
+                  disabled={loginTarget.has_login}
+                  onChange={(e) => setModalEmail(e.target.value)}
+                  placeholder="teacher@school.edu.in"
+                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100 disabled:text-slate-600"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <label className="text-xs font-medium text-slate-700">
+                    {loginTarget.has_login ? "New Password *" : "Password *"}
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setModalPassword(generateStrongPassword(10));
+                      setModalShowPw(true);
+                    }}
+                    className="inline-flex items-center gap-1 rounded bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700 ring-1 ring-indigo-200 hover:bg-indigo-100"
+                  >
+                    <Sparkles className="h-3 w-3" />
+                    Generate Strong Password
+                  </button>
+                </div>
+                <div className="relative">
+                  <input
+                    type={modalShowPw ? "text" : "password"}
+                    required
+                    minLength={8}
+                    value={modalPassword}
+                    onChange={(e) => setModalPassword(e.target.value)}
+                    placeholder="Minimum 8 characters"
+                    className="block w-full rounded-lg border border-slate-300 py-2 pl-3 pr-10 font-mono text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setModalShowPw((v) => !v)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+                  >
+                    {modalShowPw ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
+                <button
+                  type="button"
+                  onClick={() => setLoginTarget(null)}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isProvisioning}
+                  className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-70"
+                >
+                  {isProvisioning && (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  )}
+                  <span>
+                    {loginTarget.has_login ? "Reset Password" : "Create Login"}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* WhatsApp Credentials Popup */}
+      {credentialsPopup && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-emerald-700 px-6 py-4 text-white">
+              <h2 className="text-base font-semibold">
+                {credentialsPopup.heading}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCredentialsPopup(null)}
+                className="rounded-lg p-1 text-emerald-100 hover:bg-emerald-600"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-4 p-6">
+              <dl className="space-y-2.5 text-sm">
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <dt className="text-xs text-slate-500">School Code</dt>
+                  <dd className="mt-0.5 font-mono font-bold text-slate-900">
+                    {credentialsPopup.schoolCode || school.school_code}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                  <dt className="text-xs text-slate-500">Email</dt>
+                  <dd className="mt-0.5 font-medium text-slate-900">
+                    {credentialsPopup.email}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-3">
+                  <dt className="text-xs text-amber-800">
+                    Password (shown once)
+                  </dt>
+                  <dd className="mt-0.5 select-all font-mono text-base font-bold text-slate-900">
+                    {credentialsPopup.password}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyCredentials}
+                  className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-700"
+                >
+                  {copiedCreds ? (
+                    <>
+                      <Check className="h-4 w-4" />
+                      <span>Copied for WhatsApp!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-4 w-4" />
+                      <span>Copy for WhatsApp</span>
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setCredentialsPopup(null)}
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assignments Drawer */}
+      <TeacherAssignmentsDrawer
+        teacher={assignTarget}
+        activeSessionId={activeSessionId}
+        activeSessionName={sessionLabel}
+        onClose={() => setAssignTarget(null)}
+        onChanged={fetchTeachers}
+      />
+    </div>
+  );
+}

@@ -1,4 +1,4 @@
-import { BulkImportWizard } from "@/components/import/BulkImportWizard";
+import { SchoolBulkImportClient } from "@/components/import/SchoolBulkImportClient";
 
 export default function BulkImportPage() {
   return (
@@ -8,12 +8,13 @@ export default function BulkImportPage() {
           Bulk Data Import
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Download standardized Excel templates, upload your records, and catch
-          phone, email, and duplicate errors before Phase 2 database import.
+          Download standardized Excel templates, validate rows instantly, and
+          bulk upsert Classes &amp; Sections and Teachers directly into Supabase.
+          Students import remains in validation-only mode until Phase 2A Part 2.
         </p>
       </div>
 
-      <BulkImportWizard />
+      <SchoolBulkImportClient />
     </div>
   );
 }

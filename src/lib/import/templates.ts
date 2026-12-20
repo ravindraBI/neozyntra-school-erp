@@ -32,28 +32,47 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const INDIAN_MOBILE_RE = /^[6-9]\d{9}$/;
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+const HEADER_ALIASES: Record<ImportDatasetKey, Record<string, string>> = {
+  classes: {
+    class_name: "name",
+    class: "name",
+    section_name: "section",
+    room: "room_no",
+    order: "display_order",
+  },
+  teachers: {
+    teacher_name: "full_name",
+    employee_code: "emp_code",
+    mobile: "phone",
+    subject_specialization: "specialization",
+  },
+  students: {},
+};
+
 export const IMPORT_TEMPLATES: Record<ImportDatasetKey, ImportTemplateDefinition> = {
   classes: {
     key: "classes",
     label: "Classes & Sections",
     description:
-      "Bulk upload class-section structure with optional room numbers and seating capacity.",
+      "Bulk upsert classes, sections, wings, room numbers, and sort order directly into your school.",
     fileName: "neozyntra-classes-template.xlsx",
-    requiredColumns: ["class_name", "section_name"],
-    optionalColumns: ["room_no", "capacity"],
-    allColumns: ["class_name", "section_name", "room_no", "capacity"],
+    requiredColumns: ["name", "section"],
+    optionalColumns: ["wing", "room_no", "display_order"],
+    allColumns: ["name", "section", "wing", "room_no", "display_order"],
     sampleRows: [
       {
-        class_name: "Class 10",
-        section_name: "A",
+        name: "6TH",
+        section: "A",
+        wing: "Middle",
         room_no: "201",
-        capacity: "40",
+        display_order: "6",
       },
       {
-        class_name: "Class 10",
-        section_name: "B",
+        name: "6TH",
+        section: "B",
+        wing: "Middle",
         room_no: "202",
-        capacity: "40",
+        display_order: "6",
       },
     ],
   },
@@ -61,34 +80,34 @@ export const IMPORT_TEMPLATES: Record<ImportDatasetKey, ImportTemplateDefinition
     key: "teachers",
     label: "Teachers",
     description:
-      "Import faculty records with Indian mobile number, email, and employee code validation.",
+      "Bulk upsert faculty records with employee code, Indian phone number, email, and specialization.",
     fileName: "neozyntra-teachers-template.xlsx",
-    requiredColumns: ["full_name", "email", "phone"],
-    optionalColumns: ["emp_code", "designation", "subject_specialization"],
+    requiredColumns: ["emp_code", "full_name", "phone"],
+    optionalColumns: ["email", "designation", "specialization"],
     allColumns: [
-      "full_name",
-      "email",
-      "phone",
       "emp_code",
+      "full_name",
+      "phone",
+      "email",
       "designation",
-      "subject_specialization",
+      "specialization",
     ],
     sampleRows: [
       {
-        full_name: "Priya Verma",
-        email: "priya.verma@exampleschool.edu.in",
-        phone: "9876543210",
         emp_code: "TCH001",
+        full_name: "Priya Verma",
+        phone: "9876543210",
+        email: "priya.verma@exampleschool.edu.in",
         designation: "PGT Mathematics",
-        subject_specialization: "Mathematics",
+        specialization: "Mathematics",
       },
       {
-        full_name: "Amit Kulkarni",
-        email: "amit.kulkarni@exampleschool.edu.in",
-        phone: "9823456789",
         emp_code: "TCH002",
+        full_name: "Amit Kulkarni",
+        phone: "9823456789",
+        email: "amit.kulkarni@exampleschool.edu.in",
         designation: "TGT Science",
-        subject_specialization: "Physics",
+        specialization: "Physics",
       },
     ],
   },
@@ -96,7 +115,7 @@ export const IMPORT_TEMPLATES: Record<ImportDatasetKey, ImportTemplateDefinition
     key: "students",
     label: "Students",
     description:
-      "Import student roster linked to class, section, parent details, and contact numbers.",
+      "Validate student roster sheets (live database commit unlocks in the next Students & Admissions step).",
     fileName: "neozyntra-students-template.xlsx",
     requiredColumns: [
       "admission_no",
@@ -154,12 +173,19 @@ export const IMPORT_DATASET_LIST: ImportTemplateDefinition[] = [
   IMPORT_TEMPLATES.students,
 ];
 
-export function normalizeHeaderName(raw: string): string {
-  return raw
+export function normalizeHeaderName(
+  raw: string,
+  dataset?: ImportDatasetKey
+): string {
+  const clean = raw
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
+  if (dataset && HEADER_ALIASES[dataset][clean]) {
+    return HEADER_ALIASES[dataset][clean];
+  }
+  return clean;
 }
 
 export function normalizeCellValue(raw: unknown): string {
@@ -206,7 +232,9 @@ export function validateImportSheetRows(
   rawRows: Record<string, unknown>[]
 ): ImportValidationResult {
   const template = IMPORT_TEMPLATES[dataset];
-  const normalizedHeaderSet = new Set(headerKeys.map(normalizeHeaderName));
+  const normalizedHeaderSet = new Set(
+    headerKeys.map((h) => normalizeHeaderName(h, dataset))
+  );
 
   const missingRequiredColumns = template.requiredColumns.filter(
     (col) => !normalizedHeaderSet.has(col)
@@ -234,7 +262,7 @@ export function validateImportSheetRows(
   rawRows.forEach((rawRow, index) => {
     const normalizedRow: Record<string, string> = {};
     for (const [k, v] of Object.entries(rawRow)) {
-      normalizedRow[normalizeHeaderName(k)] = normalizeCellValue(v);
+      normalizedRow[normalizeHeaderName(k, dataset)] = normalizeCellValue(v);
     }
 
     const rowData: Record<string, string> = {};
@@ -245,12 +273,11 @@ export function validateImportSheetRows(
       if (value !== "") hasAnyValue = true;
     }
 
-    // Skip completely blank trailing lines cleanly.
     if (!hasAnyValue) {
       return;
     }
 
-    const rowNumber = index + 2; // Header is row 1
+    const rowNumber = index + 2;
     const errors: string[] = [];
 
     for (const reqCol of template.requiredColumns) {
@@ -260,15 +287,18 @@ export function validateImportSheetRows(
     }
 
     if (dataset === "classes") {
-      if (rowData.capacity) {
-        const cap = Number(rowData.capacity);
-        if (!Number.isInteger(cap) || cap < 1 || cap > 500) {
-          errors.push("capacity must be a whole number (1-500)");
+      if (rowData.section) {
+        rowData.section = rowData.section.toUpperCase();
+      }
+      if (rowData.display_order) {
+        const orderNum = Number(rowData.display_order);
+        if (!Number.isInteger(orderNum) || orderNum < 0 || orderNum > 999) {
+          errors.push("display_order must be a whole number (0-999)");
         }
       }
 
-      if (rowData.class_name && rowData.section_name) {
-        const key = `${rowData.class_name.toLowerCase()}||${rowData.section_name.toLowerCase()}`;
+      if (rowData.name && rowData.section) {
+        const key = `${rowData.name.toLowerCase()}||${rowData.section.toLowerCase()}`;
         const prevRow = seenClassSection.get(key);
         if (prevRow !== undefined) {
           errors.push(
@@ -281,6 +311,17 @@ export function validateImportSheetRows(
     }
 
     if (dataset === "teachers") {
+      if (rowData.emp_code) {
+        const code = rowData.emp_code.toUpperCase();
+        rowData.emp_code = code;
+        const prevRow = seenEmpCodes.get(code);
+        if (prevRow !== undefined) {
+          errors.push(`Duplicate emp_code (already in row ${prevRow})`);
+        } else {
+          seenEmpCodes.set(code, rowNumber);
+        }
+      }
+
       if (rowData.email) {
         const email = rowData.email.toLowerCase();
         rowData.email = email;
@@ -304,17 +345,6 @@ export function validateImportSheetRows(
           );
         } else {
           rowData.phone = phone;
-        }
-      }
-
-      if (rowData.emp_code) {
-        const code = rowData.emp_code.toUpperCase();
-        rowData.emp_code = code;
-        const prevRow = seenEmpCodes.get(code);
-        if (prevRow !== undefined) {
-          errors.push(`Duplicate emp_code (already in row ${prevRow})`);
-        } else {
-          seenEmpCodes.set(code, rowNumber);
         }
       }
     }
