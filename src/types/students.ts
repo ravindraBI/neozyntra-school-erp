@@ -150,6 +150,11 @@ export interface DashboardStatsResponse {
     staffOnLeave: number;
     staffMarked: number;
   };
+  redFlags: {
+    uncoveredAbsentPeriods: number;
+    unmarkedAttendanceClasses: number;
+    overdueDefaultersCount: number;
+  };
 }
 
 export function isStudentStatus(value: unknown): value is StudentStatus {

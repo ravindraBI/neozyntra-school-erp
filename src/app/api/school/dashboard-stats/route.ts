@@ -3,6 +3,7 @@ import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { getTodayDateString } from "@/lib/auth/routing";
 import { roundCurrency } from "@/lib/fees/calc";
 import { resolveSchoolSession } from "@/lib/school/active-session";
+import { getDayOfWeekFromIsoDate } from "@/lib/timetable/helpers";
 import type {
   ClassStrengthItem,
   DashboardStatsResponse,
@@ -15,6 +16,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const schoolId = auth.school.id;
   const todayIst = getTodayDateString();
+  const todayDayOfWeek = getDayOfWeekFromIsoDate(todayIst);
   const monthStart = `${todayIst.slice(0, 7)}-01`;
 
   const [
@@ -60,10 +62,10 @@ export async function GET(request: Request) {
       .returns<{ payment_date: string; total_amount: number }[]>(),
     auth.supabase
       .from("staff_attendance")
-      .select("status")
+      .select("teacher_id, status")
       .eq("school_id", schoolId)
       .eq("attendance_date", todayIst)
-      .returns<{ status: string }[]>(),
+      .returns<{ teacher_id: string; status: string }[]>(),
   ]);
 
   if (classesRes.error) {
@@ -84,41 +86,86 @@ export async function GET(request: Request) {
   let lateStudents = 0;
   let halfDayStudents = 0;
   let leaveStudents = 0;
+  let uncoveredAbsentPeriods = 0;
   const markedClassIds = new Set<string>();
+  const overdueStudentIds = new Set<string>();
+
+  const absentTeacherIds = new Set<string>();
+  for (const s of staffAttRes.data ?? []) {
+    if (
+      s.status === "absent" ||
+      s.status === "on_leave" ||
+      s.status === "half_day"
+    ) {
+      absentTeacherIds.add(s.teacher_id);
+    }
+  }
 
   if (activeSession) {
-    const [enrollRes, pendingDuesRes, studentAttRes] = await Promise.all([
-      activeClasses.length > 0
-        ? auth.supabase
-            .from("student_enrollments")
-            .select("class_id")
-            .eq("school_id", schoolId)
-            .eq("academic_session_id", activeSession.id)
-            .eq("enrollment_status", "active")
-            .returns<{ class_id: string }[]>()
-        : Promise.resolve({ data: [] as { class_id: string }[] }),
-      auth.supabase
-        .from("student_fee_dues")
-        .select("base_amount, concession_amount, net_amount, paid_amount")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", activeSession.id)
-        .in("status", ["unpaid", "partial"])
-        .returns<
-          {
-            base_amount: number;
-            concession_amount: number;
-            net_amount: number | null;
-            paid_amount: number;
-          }[]
-        >(),
-      auth.supabase
-        .from("student_attendance")
-        .select("class_id, status")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", activeSession.id)
-        .eq("attendance_date", todayIst)
-        .returns<{ class_id: string; status: string }[]>(),
-    ]);
+    const [enrollRes, pendingDuesRes, studentAttRes, ttTodayRes, subsTodayRes] =
+      await Promise.all([
+        activeClasses.length > 0
+          ? auth.supabase
+              .from("student_enrollments")
+              .select("class_id")
+              .eq("school_id", schoolId)
+              .eq("academic_session_id", activeSession.id)
+              .eq("enrollment_status", "active")
+              .returns<{ class_id: string }[]>()
+          : Promise.resolve({ data: [] as { class_id: string }[] }),
+        auth.supabase
+          .from("student_fee_dues")
+          .select(
+            "student_id, due_date, base_amount, concession_amount, net_amount, paid_amount"
+          )
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .in("status", ["unpaid", "partial"])
+          .returns<
+            {
+              student_id: string;
+              due_date: string;
+              base_amount: number;
+              concession_amount: number;
+              net_amount: number | null;
+              paid_amount: number;
+            }[]
+          >(),
+        auth.supabase
+          .from("student_attendance")
+          .select("class_id, status")
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .eq("attendance_date", todayIst)
+          .returns<{ class_id: string; status: string }[]>(),
+        absentTeacherIds.size > 0 && todayDayOfWeek >= 1 && todayDayOfWeek <= 6
+          ? auth.supabase
+              .from("timetable_entries")
+              .select("period_id, class_id, teacher_id")
+              .eq("school_id", schoolId)
+              .eq("academic_session_id", activeSession.id)
+              .eq("day_of_week", todayDayOfWeek)
+              .in("teacher_id", Array.from(absentTeacherIds))
+              .returns<
+                { period_id: string; class_id: string; teacher_id: string }[]
+              >()
+          : Promise.resolve({
+              data: [] as {
+                period_id: string;
+                class_id: string;
+                teacher_id: string;
+              }[],
+            }),
+        absentTeacherIds.size > 0 && todayDayOfWeek >= 1 && todayDayOfWeek <= 6
+          ? auth.supabase
+              .from("substitutions")
+              .select("period_id, class_id")
+              .eq("school_id", schoolId)
+              .eq("academic_session_id", activeSession.id)
+              .eq("substitution_date", todayIst)
+              .returns<{ period_id: string; class_id: string }[]>()
+          : Promise.resolve({ data: [] as { period_id: string; class_id: string }[] }),
+      ]);
 
     for (const e of enrollRes.data ?? []) {
       enrollCountByClass.set(
@@ -134,6 +181,9 @@ export async function GET(request: Request) {
           : roundCurrency(Number(d.base_amount) - Number(d.concession_amount));
       const bal = Math.max(0, roundCurrency(net - Number(d.paid_amount)));
       pendingFees = roundCurrency(pendingFees + bal);
+      if (bal > 0 && d.due_date <= todayIst) {
+        overdueStudentIds.add(d.student_id);
+      }
     }
 
     for (const a of studentAttRes.data ?? []) {
@@ -144,6 +194,15 @@ export async function GET(request: Request) {
       else if (a.status === "late") lateStudents += 1;
       else if (a.status === "half_day") halfDayStudents += 1;
       else if (a.status === "leave") leaveStudents += 1;
+    }
+
+    const coveredSlots = new Set(
+      (subsTodayRes.data ?? []).map((s) => `${s.period_id}||${s.class_id}`)
+    );
+    for (const tt of ttTodayRes.data ?? []) {
+      if (!coveredSlots.has(`${tt.period_id}||${tt.class_id}`)) {
+        uncoveredAbsentPeriods += 1;
+      }
     }
   }
 
@@ -226,6 +285,11 @@ export async function GET(request: Request) {
       staffAbsent,
       staffOnLeave,
       staffMarked,
+    },
+    redFlags: {
+      uncoveredAbsentPeriods,
+      unmarkedAttendanceClasses: Math.max(0, classesCount - markedClassIds.size),
+      overdueDefaultersCount: overdueStudentIds.size,
     },
   };
 

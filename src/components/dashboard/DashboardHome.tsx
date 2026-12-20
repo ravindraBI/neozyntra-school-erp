@@ -15,6 +15,7 @@ import {
   Layers,
   Loader2,
   Settings,
+  AlertTriangle,
   UserCheck,
   UserMinus,
   Users,
@@ -22,6 +23,7 @@ import {
 import { formatShortDate, getPlanMeta } from "@/components/super-admin/helpers";
 import { formatINR } from "@/lib/fees/calc";
 import type { DashboardStatsResponse } from "@/types/students";
+import { LivePeriodGrid } from "./LivePeriodGrid";
 import { useSchoolContext } from "./SchoolContextProvider";
 
 interface IstClockState {
@@ -268,6 +270,74 @@ export function DashboardHome() {
           </div>
         </div>
       </section>
+
+      {/* Daily Red-Flag Command Strip */}
+      {stats && (
+        <section className="grid gap-3 sm:grid-cols-3">
+          <Link
+            href="/dashboard/substitutes"
+            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs font-semibold transition ${
+              stats.redFlags.uncoveredAbsentPeriods > 0
+                ? "border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100"
+                : "border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50"
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              {stats.redFlags.uncoveredAbsentPeriods > 0 ? (
+                <AlertTriangle className="h-4 w-4 text-rose-600" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              )}
+              <span>Uncovered Absent Periods</span>
+            </span>
+            <span className="font-mono text-sm font-bold">
+              {stats.redFlags.uncoveredAbsentPeriods}
+            </span>
+          </Link>
+
+          <Link
+            href="/dashboard/attendance"
+            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs font-semibold transition ${
+              stats.redFlags.unmarkedAttendanceClasses > 0
+                ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
+                : "border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50"
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              {stats.redFlags.unmarkedAttendanceClasses > 0 ? (
+                <AlertTriangle className="h-4 w-4 text-amber-600" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              )}
+              <span>Unmarked Attendance Classes</span>
+            </span>
+            <span className="font-mono text-sm font-bold">
+              {stats.redFlags.unmarkedAttendanceClasses}
+            </span>
+          </Link>
+
+          <Link
+            href="/dashboard/fees?tab=defaulters"
+            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs font-semibold transition ${
+              stats.redFlags.overdueDefaultersCount > 0
+                ? "border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100"
+                : "border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50"
+            }`}
+          >
+            <span className="inline-flex items-center gap-2">
+              {stats.redFlags.overdueDefaultersCount > 0 ? (
+                <AlertTriangle className="h-4 w-4 text-rose-600" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+              )}
+              <span>Overdue Fee Defaulters</span>
+            </span>
+            <span className="font-mono text-sm font-bold">
+              {stats.redFlags.overdueDefaultersCount}
+            </span>
+          </Link>
+        </section>
+      )}
 
       {/* Live KPI Row */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -542,6 +612,9 @@ export function DashboardHome() {
           </Link>
         </div>
       </section>
+
+      {/* Live Period Command Grid */}
+      <LivePeriodGrid istTimeLabel={clock?.timeLabel ?? null} />
 
       <div className="grid gap-6 lg:grid-cols-12">
         {/* School Onboarding Checklist */}

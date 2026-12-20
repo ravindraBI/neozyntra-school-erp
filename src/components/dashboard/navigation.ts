@@ -85,13 +85,11 @@ export const DASHBOARD_NAV_GROUPS: NavGroup[] = [
         label: "Timetable & Live Grid",
         href: "/dashboard/timetable",
         icon: CalendarClock,
-        phaseBadge: "Phase 3",
       },
       {
         label: "Substitutes",
         href: "/dashboard/substitutes",
         icon: UserRoundCog,
-        phaseBadge: "Phase 3",
       },
       {
         label: "Notices",

@@ -1,17 +1,22 @@
-import { ModulePlaceholder } from "@/components/dashboard/ModulePlaceholder";
+import {
+  TimetableWorkspace,
+  type TimetableTabKey,
+} from "@/components/timetable/TimetableWorkspace";
 
-export default function TimetablePage() {
-  return (
-    <ModulePlaceholder
-      title="Timetable & Live Grid"
-      phase="Phase 3"
-      description="Period-wise weekly timetable builder with automatic clash detection and a live school-wide period status grid."
-      highlights={[
-        "Class & teacher timetables",
-        "Real-time clash detection",
-        "Live ongoing period board",
-        "Free period teacher finder",
-      ]}
-    />
-  );
+interface TimetablePageProps {
+  searchParams: Promise<{ tab?: string }>;
+}
+
+const VALID_TABS = new Set<TimetableTabKey>(["schedule", "matrix", "workload"]);
+
+export default async function TimetablePage({
+  searchParams,
+}: TimetablePageProps) {
+  const params = await searchParams;
+  const rawTab = (params.tab ?? "").trim().toLowerCase() as TimetableTabKey;
+  const initialTab: TimetableTabKey = VALID_TABS.has(rawTab)
+    ? rawTab
+    : "matrix";
+
+  return <TimetableWorkspace initialTab={initialTab} />;
 }
