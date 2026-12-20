@@ -12,6 +12,7 @@ import type { ExamDirectoryItem, ExamsListResponse } from "@/types/exams";
 import { ExamScheduleTab } from "./ExamScheduleTab";
 import { ExamsStatusTab } from "./ExamsStatusTab";
 import { MarksEntryTab } from "./MarksEntryTab";
+import { ResultsReportsTab } from "./ResultsReportsTab";
 
 export type ExamsTabKey = "exams" | "schedule" | "marks" | "reports";
 
@@ -181,16 +182,12 @@ export function ExamsWorkspace({
 
       {visitedTabs.has("reports") && (
         <div className={activeTab === "reports" ? "" : "hidden"}>
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-            <FileText className="mx-auto h-10 w-10 text-slate-300" />
-            <h2 className="mt-3 text-base font-semibold text-slate-900">
-              Hall Tickets &amp; Report Cards
-            </h2>
-            <p className="mx-auto mt-1 max-w-md text-xs text-slate-500">
-              Admit Cards, Class Broadsheet &amp; Printable Report Cards unlock
-              in Prompt #12.
-            </p>
-          </div>
+          <ResultsReportsTab
+            exams={exams}
+            selectedExamId={selectedExamId}
+            onSelectExamId={setSelectedExamId}
+            refreshToken={refreshToken}
+          />
         </div>
       )}
     </div>

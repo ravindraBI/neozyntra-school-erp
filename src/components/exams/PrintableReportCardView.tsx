@@ -1,0 +1,455 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { AlertCircle, ArrowLeft, Loader2, Printer } from "lucide-react";
+import { formatShortDate } from "@/components/super-admin/helpers";
+import { INDIAN_GRADING_SCALE } from "@/lib/exams/grading";
+import type { ClassResultsResponse } from "@/types/exams";
+
+interface PrintableReportCardViewProps {
+  examId: string;
+  classId: string;
+  studentId?: string | null;
+}
+
+export function PrintableReportCardView({
+  examId,
+  classId,
+  studentId = null,
+}: PrintableReportCardViewProps) {
+  const [data, setData] = useState<ClassResultsResponse | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      setIsLoading(true);
+      setError(null);
+      try {
+        const res = await fetch(
+          `/api/school/exams/results?examId=${encodeURIComponent(
+            examId
+          )}&classId=${encodeURIComponent(classId)}`,
+          { cache: "no-store" }
+        );
+        const json = (await res.json().catch(() => ({}))) as Partial<
+          ClassResultsResponse & { error?: string }
+        >;
+        if (!res.ok || !json.students) {
+          if (!cancelled) setError(json.error || "Failed to load report card.");
+          return;
+        }
+        if (!cancelled) setData(json as ClassResultsResponse);
+      } catch (err) {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : "Network error.");
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [examId, classId]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center gap-2 py-24 text-sm text-slate-500">
+        <Loader2 className="h-5 w-5 animate-spin" />
+        <span>Preparing printable report cards...</span>
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-900">
+        <div className="flex items-start gap-2">
+          <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-600" />
+          <div>
+            <p className="text-sm font-semibold">Unable to Load Report Card</p>
+            <p className="mt-1 text-xs">{error || "Invalid exam or class."}</p>
+            <Link
+              href="/dashboard/exams?tab=reports"
+              className="mt-3 inline-flex items-center gap-1 text-xs font-semibold underline"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Back to Exams
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const targetStudents = studentId
+    ? data.students.filter((s) => s.student_id === studentId)
+    : data.students;
+
+  if (targetStudents.length === 0) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 text-center">
+        <p className="text-sm font-semibold text-slate-800">
+          Student not found in this class exam results.
+        </p>
+        <Link
+          href="/dashboard/exams?tab=reports"
+          className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" />
+          Back to Exams
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Non-printable Action Bar */}
+      <div className="mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-xs print:hidden">
+        <div>
+          <p className="text-sm font-bold text-slate-900">
+            {targetStudents.length} Progress Report Card
+            {targetStudents.length === 1 ? "" : "s"} Ready
+          </p>
+          <p className="text-xs text-slate-500">
+            {data.exam.name} · {data.classItem.name} - {data.classItem.section}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <Link
+            href="/dashboard/exams?tab=reports"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            <span>Back to Exams</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Print / Save PDF</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Report Cards */}
+      <div className="space-y-8 print:space-y-0">
+        {targetStudents.map((student, idx) => {
+          const isLast = idx === targetStudents.length - 1;
+          return (
+            <article
+              key={student.student_id}
+              className={`mx-auto w-full max-w-[210mm] bg-white p-3 text-slate-900 shadow-sm print:max-w-none print:p-0 print:shadow-none ${
+                !isLast ? "break-after-page" : ""
+              }`}
+              style={{ pageBreakAfter: !isLast ? "always" : "auto" }}
+            >
+              {/* Formal Double-Border Frame */}
+              <div className="border-[3px] border-double border-slate-900 p-5 print:p-6">
+                {/* School Header */}
+                <header className="flex items-center gap-4 border-b-2 border-slate-900 pb-4">
+                  {data.school.logo_url ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={data.school.logo_url}
+                      alt={data.school.name}
+                      className="h-16 w-16 shrink-0 rounded-lg object-cover ring-1 ring-slate-300"
+                    />
+                  ) : (
+                    <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-900 text-lg font-bold text-white">
+                      {data.school.name.slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div className="flex-1 text-center">
+                    <h1 className="text-xl font-extrabold uppercase tracking-wide text-slate-900">
+                      {data.school.name}
+                    </h1>
+                    {data.school.address && (
+                      <p className="mt-0.5 text-xs text-slate-600">
+                        {data.school.address}
+                      </p>
+                    )}
+                    {data.school.phone && (
+                      <p className="text-xs font-medium text-slate-600">
+                        Ph: {data.school.phone}
+                      </p>
+                    )}
+                  </div>
+                  <div className="hidden w-16 sm:block" />
+                </header>
+
+                {/* Banner */}
+                <div className="mt-3 rounded bg-slate-900 py-1.5 text-center text-white">
+                  <p className="text-xs font-bold uppercase tracking-widest">
+                    Progress Report Card · Session {data.session.name}
+                  </p>
+                  <p className="text-[11px] font-medium text-slate-200">
+                    {data.exam.name}
+                  </p>
+                </div>
+
+                {/* Student Info Grid */}
+                <div className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 rounded border border-slate-300 bg-slate-50/70 p-3.5 text-xs sm:grid-cols-3">
+                  <div>
+                    <span className="text-slate-500">Student Name:</span>{" "}
+                    <strong className="uppercase text-slate-900">
+                      {student.full_name}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Admission No:</span>{" "}
+                    <strong className="font-mono text-slate-900">
+                      {student.admission_no}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Class &amp; Section:</span>{" "}
+                    <strong className="text-slate-900">
+                      {data.classItem.name} - {data.classItem.section}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Roll No:</span>{" "}
+                    <strong className="font-mono text-slate-900">
+                      {student.roll_no || "—"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Father&apos;s Name:</span>{" "}
+                    <strong className="text-slate-900">
+                      {student.father_name}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Mother&apos;s Name:</span>{" "}
+                    <strong className="text-slate-900">
+                      {student.mother_name || "—"}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="text-slate-500">Date of Birth:</span>{" "}
+                    <strong className="text-slate-900">
+                      {student.dob ? formatShortDate(student.dob) : "—"}
+                    </strong>
+                  </div>
+                </div>
+
+                {/* Marks Table */}
+                <table className="mt-4 w-full border-collapse border border-slate-800 text-xs">
+                  <thead>
+                    <tr className="bg-slate-100 text-slate-900">
+                      <th className="border border-slate-700 px-2.5 py-2 text-left font-bold">
+                        Subject
+                      </th>
+                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
+                        Max Th.
+                      </th>
+                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
+                        Max Pr.
+                      </th>
+                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
+                        Max Tot.
+                      </th>
+                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
+                        Theory
+                      </th>
+                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
+                        Practical
+                      </th>
+                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
+                        Obtained
+                      </th>
+                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
+                        Grade
+                      </th>
+                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
+                        Status
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {student.subjects.map((sub) => (
+                      <tr key={sub.schedule_id}>
+                        <td className="border border-slate-700 px-2.5 py-2 font-semibold">
+                          {sub.subject_name}
+                        </td>
+                        <td className="border border-slate-700 px-2 py-2 text-center font-mono">
+                          {sub.max_theory}
+                        </td>
+                        <td className="border border-slate-700 px-2 py-2 text-center font-mono">
+                          {sub.max_practical}
+                        </td>
+                        <td className="border border-slate-700 px-2 py-2 text-center font-mono font-semibold">
+                          {sub.max_total}
+                        </td>
+                        <td className="border border-slate-700 px-2 py-2 text-center font-mono">
+                          {!sub.entered
+                            ? "—"
+                            : sub.is_absent
+                              ? "AB"
+                              : sub.theory_marks ?? 0}
+                        </td>
+                        <td className="border border-slate-700 px-2 py-2 text-center font-mono">
+                          {!sub.entered
+                            ? "—"
+                            : sub.max_practical === 0
+                              ? "—"
+                              : sub.is_absent
+                                ? "AB"
+                                : sub.practical_marks ?? 0}
+                        </td>
+                        <td className="border border-slate-700 px-2 py-2 text-center font-mono font-bold">
+                          {!sub.entered
+                            ? "—"
+                            : sub.is_absent
+                              ? "AB"
+                              : sub.total_marks}
+                        </td>
+                        <td className="border border-slate-700 px-2 py-2 text-center font-mono font-bold">
+                          {sub.grade || "—"}
+                        </td>
+                        <td className="border border-slate-700 px-2 py-2 text-center font-semibold">
+                          {!sub.entered
+                            ? "Pending"
+                            : sub.is_absent
+                              ? "AB"
+                              : sub.passed
+                                ? "Pass"
+                                : "Fail"}
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="bg-slate-100 font-bold">
+                      <td
+                        colSpan={3}
+                        className="border border-slate-700 px-2.5 py-2 text-right uppercase"
+                      >
+                        Grand Total
+                      </td>
+                      <td className="border border-slate-700 px-2 py-2 text-center font-mono">
+                        {student.totalMax}
+                      </td>
+                      <td
+                        colSpan={2}
+                        className="border border-slate-700 px-2 py-2 text-center text-[11px]"
+                      >
+                        {student.percentage.toFixed(2)}%
+                      </td>
+                      <td className="border border-slate-700 px-2 py-2 text-center font-mono">
+                        {student.totalObtained}
+                      </td>
+                      <td className="border border-slate-700 px-2 py-2 text-center font-mono">
+                        {student.overallGrade}
+                      </td>
+                      <td className="border border-slate-700 px-2 py-2 text-center uppercase">
+                        {student.resultStatus === "PASS"
+                          ? "PASS"
+                          : student.resultStatus === "PENDING"
+                            ? "PENDING"
+                            : "NEEDS IMP."}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* Summary & Attendance Boxes */}
+                <div className="mt-4 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
+                  <div className="rounded border border-slate-700 p-2.5 text-center">
+                    <p className="text-[10px] font-semibold uppercase text-slate-500">
+                      Percentage
+                    </p>
+                    <p className="mt-0.5 font-mono text-base font-extrabold text-slate-900">
+                      {student.percentage.toFixed(2)}%
+                    </p>
+                  </div>
+                  <div className="rounded border border-slate-700 p-2.5 text-center">
+                    <p className="text-[10px] font-semibold uppercase text-slate-500">
+                      Overall Grade
+                    </p>
+                    <p className="mt-0.5 font-mono text-base font-extrabold text-slate-900">
+                      {student.overallGrade}
+                    </p>
+                  </div>
+                  <div className="rounded border border-slate-700 p-2.5 text-center">
+                    <p className="text-[10px] font-semibold uppercase text-slate-500">
+                      Class Rank
+                    </p>
+                    <p className="mt-0.5 font-mono text-base font-extrabold text-slate-900">
+                      {student.rank !== null ? `#${student.rank}` : "—"}
+                    </p>
+                  </div>
+                  <div className="rounded border border-slate-700 p-2.5 text-center">
+                    <p className="text-[10px] font-semibold uppercase text-slate-500">
+                      Attendance
+                    </p>
+                    <p className="mt-0.5 font-mono text-sm font-extrabold text-slate-900">
+                      {student.attendance.totalDays > 0
+                        ? `${student.attendance.daysPresent} / ${student.attendance.totalDays} Days`
+                        : "—"}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Grading Scale Footer */}
+                <div className="mt-4 rounded border border-slate-300 p-2.5">
+                  <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">
+                    CBSE / MP-Board 8-Point Grading Scale
+                  </p>
+                  <div className="grid grid-cols-4 gap-1.5 text-[10px] sm:grid-cols-8">
+                    {INDIAN_GRADING_SCALE.map((g) => (
+                      <div
+                        key={g.grade}
+                        className="rounded border border-slate-200 bg-slate-50 px-1.5 py-1 text-center"
+                      >
+                        <p className="font-bold text-slate-900">{g.grade}</p>
+                        <p className="text-[9px] text-slate-500">
+                          {g.range.replace(" (Needs Imp.)", "")}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Remarks Line */}
+                <div className="mt-4 border-b border-dashed border-slate-500 pb-2 text-xs">
+                  <span className="font-bold text-slate-700">
+                    Class Teacher&apos;s Remarks:
+                  </span>{" "}
+                  <span className="text-slate-600">
+                    {student.resultStatus === "PASS"
+                      ? student.percentage >= 85
+                        ? "Outstanding performance! Keep up the great work."
+                        : "Good effort. Keep practicing to achieve even higher."
+                      : student.resultStatus === "FAIL"
+                        ? "Needs focused revision and extra practice in weak subjects."
+                        : ""}
+                  </span>
+                </div>
+
+                {/* Signature Blocks */}
+                <div className="mt-14 grid grid-cols-3 gap-6 text-center text-xs font-bold text-slate-800">
+                  <div className="border-t border-slate-700 pt-1.5">
+                    Class Teacher
+                  </div>
+                  <div className="border-t border-slate-700 pt-1.5">
+                    Exam In-Charge
+                  </div>
+                  <div className="border-t border-slate-700 pt-1.5">
+                    Principal
+                  </div>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

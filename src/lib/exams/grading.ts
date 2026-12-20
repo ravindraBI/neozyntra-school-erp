@@ -80,3 +80,51 @@ export function getGradeBadgeClass(code: IndianGradeCode | null): string {
       return "bg-slate-100 text-slate-500 ring-slate-200";
   }
 }
+
+export const INDIAN_GRADING_SCALE = [
+  { grade: "A1", range: "91% – 100%" },
+  { grade: "A2", range: "81% – 90%" },
+  { grade: "B1", range: "71% – 80%" },
+  { grade: "B2", range: "61% – 70%" },
+  { grade: "C1", range: "51% – 60%" },
+  { grade: "C2", range: "41% – 50%" },
+  { grade: "D", range: "33% – 40%" },
+  { grade: "E", range: "Below 33% (Needs Imp.)" },
+] as const;
+
+export function buildResultWhatsAppUrl(params: {
+  phone: string | null | undefined;
+  schoolName: string;
+  examName: string;
+  studentName: string;
+  classLabel: string;
+  totalObtained: number;
+  totalMax: number;
+  percentage: number;
+  grade: string;
+  rank: number | null;
+  resultStatus: string;
+}): string | null {
+  if (!params.phone) return null;
+  const digits = params.phone.replace(/[^\d]/g, "");
+  if (digits.length < 10) return null;
+  const tenDigit = digits.slice(-10);
+
+  const lines = [
+    `*${params.schoolName}*`,
+    `Result Update — *${params.examName}*`,
+    ``,
+    `Student: *${params.studentName}*`,
+    `Class: ${params.classLabel}`,
+    `Total Marks: *${params.totalObtained} / ${params.totalMax}*`,
+    `Percentage: *${params.percentage.toFixed(2)}%*`,
+    `Grade: *${params.grade}*`,
+  ];
+  if (params.rank !== null) {
+    lines.push(`Class Rank: *#${params.rank}*`);
+  }
+  lines.push(`Result: *${params.resultStatus}*`);
+  lines.push(``, `Congratulations & best wishes for your continued progress!`);
+
+  return `https://wa.me/91${tenDigit}?text=${encodeURIComponent(lines.join("\n"))}`;
+}

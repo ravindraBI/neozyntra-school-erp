@@ -155,6 +155,13 @@ export interface DashboardStatsResponse {
     unmarkedAttendanceClasses: number;
     overdueDefaultersCount: number;
   };
+  exams: {
+    examId: string | null;
+    examName: string | null;
+    examStatus: string | null;
+    totalScheduledPapers: number;
+    completedPapers: number;
+  };
 }
 
 export function isStudentStatus(value: unknown): value is StudentStatus {

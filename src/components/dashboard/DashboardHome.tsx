@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
+  Award,
   CalendarCheck2,
   CheckCircle2,
   Circle,
@@ -21,6 +22,7 @@ import {
   Users,
 } from "lucide-react";
 import { formatShortDate, getPlanMeta } from "@/components/super-admin/helpers";
+import { formatExamStatusLabel } from "@/types/exams";
 import { formatINR } from "@/lib/fees/calc";
 import type { DashboardStatsResponse } from "@/types/students";
 import { LivePeriodGrid } from "./LivePeriodGrid";
@@ -610,6 +612,90 @@ export function DashboardHome() {
             <span>Mark / view staff</span>
             <ArrowRight className="h-3 w-3" />
           </Link>
+        </div>
+
+        {/* Exams & Marks Progress — Live KPI */}
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:col-span-2 lg:col-span-4">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200">
+                <Award className="h-5 w-5" />
+              </span>
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Exams &amp; Marks Progress
+                </span>
+                {isLoadingStats ? (
+                  <p className="mt-1">
+                    <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+                  </p>
+                ) : stats?.exams.examId ? (
+                  <>
+                    <p className="mt-0.5 font-mono text-2xl font-bold tracking-tight text-slate-900">
+                      {stats.exams.completedPapers} /{" "}
+                      {stats.exams.totalScheduledPapers} Papers
+                    </p>
+                    <p className="text-xs font-medium text-slate-500">
+                      {stats.exams.examName} ·{" "}
+                      <span className="font-semibold text-indigo-700">
+                        {formatExamStatusLabel(stats.exams.examStatus ?? "")}
+                      </span>
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-0.5 text-base font-bold text-slate-800">
+                      No Active Exam Yet
+                    </p>
+                    <p className="text-xs text-slate-500">
+                      Create an exam to schedule papers and enter marks.
+                    </p>
+                  </>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              {stats?.exams.examId && stats.exams.totalScheduledPapers > 0 && (
+                <div className="flex items-center gap-2">
+                  <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-indigo-600 transition-all duration-300"
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          Math.round(
+                            (stats.exams.completedPapers /
+                              stats.exams.totalScheduledPapers) *
+                              100
+                          )
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                  <span className="font-mono text-xs font-semibold text-slate-600">
+                    {Math.round(
+                      (stats.exams.completedPapers /
+                        stats.exams.totalScheduledPapers) *
+                        100
+                    )}
+                    %
+                  </span>
+                </div>
+              )}
+              <Link
+                href={
+                  stats?.exams.examId
+                    ? `/dashboard/exams?examId=${encodeURIComponent(stats.exams.examId)}`
+                    : "/dashboard/exams"
+                }
+                className="inline-flex items-center gap-1 rounded-lg bg-[#0F172A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                <span>Open Exams &amp; Marks</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+          </div>
         </div>
       </section>
 
