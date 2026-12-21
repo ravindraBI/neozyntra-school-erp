@@ -6,16 +6,20 @@ import {
   BookOpen,
   CalendarClock,
   ClipboardCheck,
+  FileCheck2,
   FileSpreadsheet,
-  FileText,
+  FolderOpen,
   GraduationCap,
+  IdCard,
   IndianRupee,
   LayoutDashboard,
   Layers,
+  ScrollText,
   Settings,
   UserPlus,
   UserRoundCog,
   Users,
+  Wallet,
 } from "lucide-react";
 
 export interface NavItem {
@@ -39,12 +43,7 @@ export const DASHBOARD_NAV_GROUPS: NavGroup[] = [
     defaultOpen: true,
     items: [
       { label: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-      {
-        label: "Reports Hub",
-        href: "/dashboard/reports",
-        icon: BarChart3,
-        comingSoon: true,
-      },
+      { label: "Reports Hub", href: "/dashboard/reports", icon: BarChart3 },
     ],
   },
   {
@@ -85,6 +84,7 @@ export const DASHBOARD_NAV_GROUPS: NavGroup[] = [
     defaultOpen: true,
     items: [
       { label: "Fees & Receipts", href: "/dashboard/fees", icon: IndianRupee },
+      { label: "Daily Accounts", href: "/dashboard/accounts", icon: Wallet },
       { label: "Exams & Marks", href: "/dashboard/exams", icon: Award },
     ],
   },
@@ -93,12 +93,10 @@ export const DASHBOARD_NAV_GROUPS: NavGroup[] = [
     title: "Admin & Docs",
     defaultOpen: true,
     items: [
-      {
-        label: "TC & ID Cards",
-        href: "/dashboard/documents",
-        icon: FileText,
-        comingSoon: true,
-      },
+      { label: "TC & Certificates", href: "/dashboard/tc", icon: FileCheck2 },
+      { label: "ID Card Studio", href: "/dashboard/id-cards", icon: IdCard },
+      { label: "Document Vault", href: "/dashboard/documents", icon: FolderOpen },
+      { label: "Audit Logs", href: "/dashboard/logs", icon: ScrollText },
       {
         label: "Bulk Data Import",
         href: "/dashboard/import",
