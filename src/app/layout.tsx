@@ -1,5 +1,6 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { RegisterSW } from "@/components/pwa/RegisterSW";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import "./globals.css";
 
@@ -9,10 +10,31 @@ const inter = Inter({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  themeColor: "#0B1120",
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
   title: "NeoZyntra School ERP",
   description:
     "Multi-tenant School ERP SaaS platform for academic, administrative, and subscription management.",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "black-translucent",
+    title: "NeoZyntra",
+  },
+  icons: {
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
 };
 
 // Runs synchronously before hydration to avoid flash of wrong theme/accent
@@ -49,6 +71,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-[#F6F8FC] font-sans text-slate-900 antialiased dark:bg-[#090D16] dark:text-slate-100">
         <ThemeProvider>{children}</ThemeProvider>
+        <RegisterSW />
       </body>
     </html>
   );

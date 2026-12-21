@@ -39,9 +39,10 @@ export async function middleware(request: NextRequest) {
   const isLogin = matchesRoute(pathname, "/login");
   const isSuperAdminRoute = matchesRoute(pathname, "/super-admin");
   const isDashboardRoute = matchesRoute(pathname, "/dashboard");
+  const isTeacherRoute = matchesRoute(pathname, "/teacher");
   const isLockedRoute = matchesRoute(pathname, "/subscription-locked");
   const isProtectedRoute =
-    isSuperAdminRoute || isDashboardRoute || isLockedRoute;
+    isSuperAdminRoute || isDashboardRoute || isTeacherRoute || isLockedRoute;
 
   if (!isRoot && !isLogin && !isProtectedRoute) {
     return NextResponse.next();
@@ -120,6 +121,10 @@ export async function middleware(request: NextRequest) {
     return redirectWithCookies(request, destination, supabaseResponse);
   }
 
+  if (isTeacherRoute && destination !== "/teacher") {
+    return redirectWithCookies(request, destination, supabaseResponse);
+  }
+
   if (isLockedRoute && destination !== "/subscription-locked") {
     return redirectWithCookies(request, destination, supabaseResponse);
   }
@@ -127,9 +132,9 @@ export async function middleware(request: NextRequest) {
   return supabaseResponse;
 }
 
-// Exclude /api/*, static assets, and images so API routes skip redundant middleware queries.
+// Exclude /api/*, static assets, manifest/sw, and images so API routes skip redundant middleware queries.
 export const config = {
   matcher: [
-    "/((?!api/|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api/|_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

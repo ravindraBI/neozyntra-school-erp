@@ -7,6 +7,7 @@ import type {
 export type AppDestination =
   | "/super-admin"
   | "/dashboard"
+  | "/teacher"
   | "/subscription-locked";
 
 const ISO_DATE_PREFIX_RE = /^\d{4}-\d{2}-\d{2}/;
@@ -115,7 +116,11 @@ export function resolveHomePath(profile: UserProfile): AppDestination {
   }
 
   const subscription = evaluateSubscription(profile.school);
-  return subscription.isValid ? "/dashboard" : "/subscription-locked";
+  if (!subscription.isValid) {
+    return "/subscription-locked";
+  }
+
+  return profile.role === "teacher" ? "/teacher" : "/dashboard";
 }
 
 export function formatDisplayDate(value: string | null | undefined): string {

@@ -109,6 +109,10 @@ export const requireActiveSchoolContext = cache(
       redirect("/super-admin");
     }
 
+    if (profileRow.role === "teacher") {
+      redirect("/teacher");
+    }
+
     if (
       profileRow.is_active === false ||
       !profileRow.school_id ||
