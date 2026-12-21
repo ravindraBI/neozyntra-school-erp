@@ -5,6 +5,9 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { validateSchoolSettingsPatch } from "@/lib/school/validation";
 import type { SchoolDetails, SchoolSettingsRecord } from "@/types/school";
 
+const SETTINGS_SELECT =
+  "id, school_id, school_start_time, school_end_time, receipt_prefix, tc_prefix, tagline, principal_signature_url, school_stamp_url, ui_preferences, whatsapp_templates, whatsapp_config, updated_at";
+
 export async function PATCH(request: Request) {
   const auth = await requireSchoolUser(["school_admin"]);
   if (!auth.authorized) {
@@ -32,18 +35,16 @@ export async function PATCH(request: Request) {
 
   let updatedSchool: SchoolDetails = auth.school;
   let updatedSettings: SchoolSettingsRecord | null = null;
-  const before: Record<string, unknown> = {};
-  const after: Record<string, unknown> = {};
   const changedSchoolFields: string[] = [];
   const changedSettingsFields: string[] = [];
 
-  // Update allowed branding fields on schools strictly scoped to auth.school.id
   if (Object.keys(schoolUpdates).length > 0) {
     const { data: schoolRow, error: schoolUpdateError } = await supabaseAdmin
       .from("schools")
       .update({
         ...(schoolUpdates.name !== undefined ? { name: schoolUpdates.name } : {}),
         ...("phone" in schoolUpdates ? { phone: schoolUpdates.phone ?? null } : {}),
+        ...("email" in schoolUpdates ? { email: schoolUpdates.email ?? null } : {}),
         ...("address" in schoolUpdates
           ? { address: schoolUpdates.address ?? null }
           : {}),
@@ -71,22 +72,13 @@ export async function PATCH(request: Request) {
       valid_until: extractDateOnly(schoolRow.valid_until) ?? schoolRow.valid_until,
     };
 
-    for (const key of Object.keys(schoolUpdates) as (keyof typeof schoolUpdates)[]) {
-      if (auth.school[key] !== updatedSchool[key]) {
-        changedSchoolFields.push(key);
-        before[key] = auth.school[key];
-        after[key] = updatedSchool[key];
-      }
-    }
+    changedSchoolFields.push(...Object.keys(schoolUpdates));
   }
 
-  // Fetch current school_settings (or create if missing) scoped to auth.school.id
   const { data: existingSettings, error: existingSettingsError } =
     await supabaseAdmin
       .from("school_settings")
-      .select(
-        "id, school_id, school_start_time, school_end_time, receipt_prefix, tc_prefix, whatsapp_config, updated_at"
-      )
+      .select(SETTINGS_SELECT)
       .eq("school_id", schoolId)
       .maybeSingle<SchoolSettingsRecord>();
 
@@ -117,18 +109,27 @@ export async function PATCH(request: Request) {
     }
 
     if (existingSettings) {
+      const mergedUiPrefs = settingsUpdates.ui_preferences
+        ? {
+            ...(existingSettings.ui_preferences ?? {}),
+            ...settingsUpdates.ui_preferences,
+            ...(settingsUpdates.ui_preferences.rules
+              ? { rules: settingsUpdates.ui_preferences.rules }
+              : {}),
+          }
+        : undefined;
+
       const { data: settingsRow, error: settingsUpdateError } =
         await supabaseAdmin
           .from("school_settings")
           .update({
             ...settingsUpdates,
+            ...(mergedUiPrefs ? { ui_preferences: mergedUiPrefs } : {}),
             updated_at: new Date().toISOString(),
           })
           .eq("id", existingSettings.id)
           .eq("school_id", schoolId)
-          .select(
-            "id, school_id, school_start_time, school_end_time, receipt_prefix, tc_prefix, whatsapp_config, updated_at"
-          )
+          .select(SETTINGS_SELECT)
           .single<SchoolSettingsRecord>();
 
       if (settingsUpdateError || !settingsRow) {
@@ -143,16 +144,7 @@ export async function PATCH(request: Request) {
       }
 
       updatedSettings = settingsRow;
-
-      for (const key of Object.keys(
-        settingsUpdates
-      ) as (keyof typeof settingsUpdates)[]) {
-        if (existingSettings[key] !== settingsRow[key]) {
-          changedSettingsFields.push(key);
-          before[key] = existingSettings[key];
-          after[key] = settingsRow[key];
-        }
-      }
+      changedSettingsFields.push(...Object.keys(settingsUpdates));
     } else {
       const { data: insertedSettings, error: insertError } = await supabaseAdmin
         .from("school_settings")
@@ -162,12 +154,13 @@ export async function PATCH(request: Request) {
           school_end_time: effectiveEnd,
           receipt_prefix: settingsUpdates.receipt_prefix ?? "REC",
           tc_prefix: settingsUpdates.tc_prefix ?? "TC",
+          tagline: settingsUpdates.tagline ?? null,
+          ui_preferences: settingsUpdates.ui_preferences ?? {},
+          whatsapp_templates: settingsUpdates.whatsapp_templates ?? {},
           whatsapp_config: {},
           updated_at: new Date().toISOString(),
         })
-        .select(
-          "id, school_id, school_start_time, school_end_time, receipt_prefix, tc_prefix, whatsapp_config, updated_at"
-        )
+        .select(SETTINGS_SELECT)
         .single<SchoolSettingsRecord>();
 
       if (insertError || !insertedSettings) {
@@ -183,13 +176,12 @@ export async function PATCH(request: Request) {
 
       updatedSettings = insertedSettings;
       changedSettingsFields.push(...Object.keys(settingsUpdates));
-      Object.assign(after, settingsUpdates);
     }
   } else {
     updatedSettings = existingSettings;
   }
 
-  const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
+  await supabaseAdmin.from("audit_logs").insert({
     school_id: schoolId,
     user_id: auth.profile.id,
     action: "SCHOOL_SETTINGS_UPDATED",
@@ -198,8 +190,6 @@ export async function PATCH(request: Request) {
       school_code: updatedSchool.school_code,
       changed_school_fields: changedSchoolFields,
       changed_settings_fields: changedSettingsFields,
-      before,
-      after,
     },
   });
 
@@ -207,11 +197,6 @@ export async function PATCH(request: Request) {
     {
       school: updatedSchool,
       settings: updatedSettings,
-      ...(auditError
-        ? {
-            auditWarning: `Settings saved, but audit log write failed: ${auditError.message}`,
-          }
-        : {}),
     },
     { status: 200 }
   );

@@ -1,4 +1,5 @@
 import type { SchoolRole, SubscriptionCheckResult } from "@/types/auth";
+import type { UiPreferences, WhatsAppTemplates } from "@/types/preferences";
 
 export interface SchoolDetails {
   id: string;
@@ -23,6 +24,11 @@ export interface SchoolSettingsRecord {
   school_end_time: string;
   receipt_prefix: string;
   tc_prefix: string;
+  tagline?: string | null;
+  principal_signature_url?: string | null;
+  school_stamp_url?: string | null;
+  ui_preferences?: Partial<UiPreferences> | null;
+  whatsapp_templates?: Partial<WhatsAppTemplates> | null;
   whatsapp_config: Record<string, unknown>;
   updated_at: string;
 }

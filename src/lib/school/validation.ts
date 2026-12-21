@@ -1,7 +1,14 @@
 import { isValidIsoDate } from "@/lib/super-admin/validation";
+import {
+  normalizeUiPreferences,
+  normalizeWhatsAppTemplates,
+  type UiPreferences,
+  type WhatsAppTemplates,
+} from "@/types/preferences";
 
 const TIME_RE = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/;
 const PREFIX_RE = /^[A-Z0-9][A-Z0-9_-]{0,11}$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const FORBIDDEN_SCHOOL_BILLING_KEYS = [
   "plan_type",
@@ -15,13 +22,17 @@ export interface SchoolSettingsUpdateInput {
   schoolUpdates: {
     name?: string;
     phone?: string | null;
+    email?: string | null;
     address?: string | null;
   };
   settingsUpdates: {
+    tagline?: string | null;
     school_start_time?: string;
     school_end_time?: string;
     receipt_prefix?: string;
     tc_prefix?: string;
+    ui_preferences?: UiPreferences;
+    whatsapp_templates?: WhatsAppTemplates;
   };
 }
 
@@ -97,6 +108,33 @@ export function validateSchoolSettingsPatch(
       }
       schoolUpdates.phone = phone || null;
     }
+  }
+
+  if ("email" in body) {
+    if (body.email === null || body.email === "") {
+      schoolUpdates.email = null;
+    } else {
+      const email = String(body.email).trim().slice(0, 160);
+      if (email && !EMAIL_RE.test(email)) {
+        return { ok: false, error: "Please enter a valid school email address." };
+      }
+      schoolUpdates.email = email || null;
+    }
+  }
+
+  if ("tagline" in body) {
+    const tagline = String(body.tagline ?? "").trim().slice(0, 160);
+    settingsUpdates.tagline = tagline || null;
+  }
+
+  if ("ui_preferences" in body && body.ui_preferences !== undefined) {
+    settingsUpdates.ui_preferences = normalizeUiPreferences(body.ui_preferences);
+  }
+
+  if ("whatsapp_templates" in body && body.whatsapp_templates !== undefined) {
+    settingsUpdates.whatsapp_templates = normalizeWhatsAppTemplates(
+      body.whatsapp_templates
+    );
   }
 
   if ("address" in body) {

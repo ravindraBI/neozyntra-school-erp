@@ -1,83 +1,69 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
-  AlertTriangle,
   Building2,
   CalendarRange,
   CheckCircle2,
-  History,
+  FileSpreadsheet,
+  KeyRound,
   Loader2,
-  Lock,
+  MessageCircle,
+  Monitor,
+  Moon,
+  Palette,
   Plus,
-  RefreshCw,
+  RotateCcw,
   Save,
+  ScrollText,
+  ShieldCheck,
+  Sliders,
+  Sun,
   Upload,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
-import { formatShortDate, getPlanMeta } from "@/components/super-admin/helpers";
+import { formatShortDate } from "@/components/super-admin/helpers";
+import { useTheme } from "@/components/theme/ThemeProvider";
 import { formatTimeInput } from "@/lib/school/validation";
+import { createClient as createBrowserSupabase } from "@/lib/supabase/client";
+import { formatRoleLabel } from "@/types/auth";
+import {
+  ACCENT_SWATCHES,
+  DEFAULT_ACADEMIC_RULES,
+  DEFAULT_WHATSAPP_TEMPLATES,
+  normalizeUiPreferences,
+  normalizeWhatsAppTemplates,
+  type AccentPreset,
+  type ThemeMode,
+  type UiDensity,
+  type WhatsAppTemplates,
+} from "@/types/preferences";
 import type {
   AcademicSessionRecord,
-  SchoolAuditLogItem,
   SchoolDetails,
   SchoolSettingsRecord,
 } from "@/types/school";
 
-export type SettingsTabKey = "branding" | "sessions" | "audit";
+export type SettingsTabKey =
+  | "branding"
+  | "appearance"
+  | "rules"
+  | "whatsapp"
+  | "security";
 
 interface SchoolSettingsViewProps {
   initialTab?: SettingsTabKey;
 }
 
-interface NoticeState {
-  tone: "success" | "warning" | "error";
-  message: string;
-}
-
-function formatAuditTimestamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return new Intl.DateTimeFormat("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  }).format(date);
-}
-
-function summarizeDetails(details: Record<string, unknown>): string {
-  const changed = [
-    ...(Array.isArray(details.changed_school_fields)
-      ? details.changed_school_fields
-      : []),
-    ...(Array.isArray(details.changed_settings_fields)
-      ? details.changed_settings_fields
-      : []),
-    ...(Array.isArray(details.changed_fields) ? details.changed_fields : []),
-  ];
-  if (changed.length > 0) {
-    return `Changed: ${changed.join(", ")}`;
-  }
-  if (typeof details.session_name === "string") {
-    return `Session: ${details.session_name}`;
-  }
-  if (typeof details.storage_path === "string") {
-    return "School logo updated";
-  }
-  if (typeof details.target_email === "string") {
-    return `Target: ${details.target_email}`;
-  }
-  if (typeof details.school_code === "string") {
-    return `School: ${details.school_code}`;
-  }
-  const keys = Object.keys(details);
-  return keys.length > 0 ? keys.slice(0, 4).join(", ") : "—";
-}
+const VARIABLE_CHIPS = [
+  "{school_name}",
+  "{student_name}",
+  "{class_name}",
+  "{amount}",
+  "{date}",
+];
 
 export function SchoolSettingsView({
   initialTab = "branding",
@@ -87,19 +73,26 @@ export function SchoolSettingsView({
     settings,
     sessions,
     profile,
-    subscription,
     updateSchool,
     updateSettings,
     updateSessions,
   } = useSchoolContext();
+  const { prefs, setTheme, setAccent, setDensity, applyPreferences } =
+    useTheme();
 
   const isSchoolAdmin = profile.role === "school_admin";
   const [activeTab, setActiveTab] = useState<SettingsTabKey>(initialTab);
-  const [notice, setNotice] = useState<NoticeState | null>(null);
+  const [notice, setNotice] = useState<{
+    tone: "success" | "error";
+    message: string;
+  } | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
-  // Branding & Profile form state
+  // Tab 1: Profile & Branding
   const [name, setName] = useState(school.name);
+  const [tagline, setTagline] = useState(settings?.tagline ?? "");
   const [phone, setPhone] = useState(school.phone ?? "");
+  const [email, setEmail] = useState(school.email ?? "");
   const [address, setAddress] = useState(school.address ?? "");
   const [startTime, setStartTime] = useState(
     formatTimeInput(settings?.school_start_time)
@@ -107,676 +100,553 @@ export function SchoolSettingsView({
   const [endTime, setEndTime] = useState(
     formatTimeInput(settings?.school_end_time ?? "14:00:00")
   );
+  const [signatureUrl, setSignatureUrl] = useState(
+    settings?.principal_signature_url ?? ""
+  );
+  const [stampUrl, setStampUrl] = useState(settings?.school_stamp_url ?? "");
+  const [uploadingKind, setUploadingKind] = useState<
+    null | "logo" | "signature" | "stamp"
+  >(null);
+
+  const logoRef = useRef<HTMLInputElement | null>(null);
+  const sigRef = useRef<HTMLInputElement | null>(null);
+  const stampRef = useRef<HTMLInputElement | null>(null);
+
+  // Tab 3: Rules & Sessions
+  const initialPrefs = normalizeUiPreferences(settings?.ui_preferences);
   const [receiptPrefix, setReceiptPrefix] = useState(
     settings?.receipt_prefix ?? "REC"
   );
   const [tcPrefix, setTcPrefix] = useState(settings?.tc_prefix ?? "TC");
-  const [isSavingProfile, setIsSavingProfile] = useState(false);
-
-  // Logo upload state
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
-  const [logoPreviewFailed, setLogoPreviewFailed] = useState(false);
-
-  // Academic sessions state
-  const [newSessionName, setNewSessionName] = useState("");
-  const [newStartDate, setNewStartDate] = useState("2027-04-01");
-  const [newEndDate, setNewEndDate] = useState("2028-03-31");
-  const [makeCurrent, setMakeCurrent] = useState(false);
-  const [isCreatingSession, setIsCreatingSession] = useState(false);
-  const [switchingSessionId, setSwitchingSessionId] = useState<string | null>(
-    null
+  const [admissionPrefix, setAdmissionPrefix] = useState(
+    initialPrefs.rules?.admission_prefix ?? DEFAULT_ACADEMIC_RULES.admission_prefix
+  );
+  const [minAttendancePct, setMinAttendancePct] = useState(
+    initialPrefs.rules?.min_attendance_pct ??
+      DEFAULT_ACADEMIC_RULES.min_attendance_pct
+  );
+  const [workingDays, setWorkingDays] = useState<"mon_sat" | "mon_fri">(
+    initialPrefs.rules?.working_days ?? DEFAULT_ACADEMIC_RULES.working_days
+  );
+  const [feeDueDay, setFeeDueDay] = useState(
+    initialPrefs.rules?.fee_due_day ?? DEFAULT_ACADEMIC_RULES.fee_due_day
   );
 
-  // Audit logs state
-  const [auditLogs, setAuditLogs] = useState<SchoolAuditLogItem[]>([]);
-  const [isLoadingLogs, setIsLoadingLogs] = useState(false);
-  const [logsError, setLogsError] = useState<string | null>(null);
-  const [logsLoadedOnce, setLogsLoadedOnce] = useState(false);
+  // Inline Academic Session Creator
+  const [newSessionName, setNewSessionName] = useState("2027-2028");
+  const [newSessionStart, setNewSessionStart] = useState("2027-04-01");
+  const [newSessionEnd, setNewSessionEnd] = useState("2028-03-31");
+  const [isCreatingSession, setIsCreatingSession] = useState(false);
 
-  useEffect(() => {
-    setLogoPreviewFailed(false);
-  }, [school.logo_url]);
+  // Tab 4: WhatsApp Templates
+  const [templates, setTemplates] = useState<WhatsAppTemplates>(() =>
+    normalizeWhatsAppTemplates(settings?.whatsapp_templates)
+  );
+  const [focusedTemplate, setFocusedTemplate] =
+    useState<keyof WhatsAppTemplates>("fee_reminder");
 
-  const fetchAuditLogs = useCallback(async () => {
-    if (!isSchoolAdmin) return;
-    setIsLoadingLogs(true);
-    setLogsError(null);
-    try {
-      const response = await fetch("/api/school/audit-logs", {
-        cache: "no-store",
-      });
-      const payload = (await response.json().catch(() => ({}))) as {
-        logs?: SchoolAuditLogItem[];
-        error?: string;
-      };
-      if (!response.ok || !payload.logs) {
-        setLogsError(
-          payload.error ||
-            `Failed to load audit logs (HTTP ${response.status}).`
-        );
-        return;
-      }
-      setAuditLogs(payload.logs);
-      setLogsLoadedOnce(true);
-    } catch (err) {
-      setLogsError(
-        err instanceof Error ? err.message : "Network error loading audit logs."
-      );
-    } finally {
-      setIsLoadingLogs(false);
-    }
-  }, [isSchoolAdmin]);
+  // Tab 5: Change Password
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
-  useEffect(() => {
-    if (activeTab === "audit" && isSchoolAdmin && !logsLoadedOnce) {
-      void fetchAuditLogs();
-    }
-  }, [activeTab, isSchoolAdmin, logsLoadedOnce, fetchAuditLogs]);
-
-  async function handleLogoFileChange(
-    e: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  async function patchSettings(payload: Record<string, unknown>, okMsg: string) {
+    setIsSaving(true);
     setNotice(null);
-
-    if (!["image/png", "image/jpeg", "image/jpg", "image/webp"].includes(file.type)) {
-      setNotice({
-        tone: "error",
-        message: "Only PNG, JPG, and WEBP logo images are supported.",
-      });
-      e.target.value = "";
-      return;
-    }
-
-    if (file.size > 2 * 1024 * 1024) {
-      setNotice({
-        tone: "error",
-        message: "Logo image must be 2 MB or smaller.",
-      });
-      e.target.value = "";
-      return;
-    }
-
-    setIsUploadingLogo(true);
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const response = await fetch("/api/school/logo", {
-        method: "POST",
-        body: formData,
-      });
-
-      const payload = (await response.json().catch(() => ({}))) as {
-        logoUrl?: string;
-        error?: string;
-        auditWarning?: string;
-      };
-
-      if (!response.ok || !payload.logoUrl) {
-        setNotice({
-          tone: "error",
-          message:
-            payload.error || `Logo upload failed (HTTP ${response.status}).`,
-        });
-        return;
-      }
-
-      updateSchool({ ...school, logo_url: payload.logoUrl });
-      setLogsLoadedOnce(false);
-      setNotice({
-        tone: payload.auditWarning ? "warning" : "success",
-        message: payload.auditWarning
-          ? `School logo updated. ${payload.auditWarning}`
-          : "School logo uploaded and updated live across the ERP.",
-      });
-    } catch (err) {
-      setNotice({
-        tone: "error",
-        message:
-          err instanceof Error
-            ? err.message
-            : "Network error while uploading logo.",
-      });
-    } finally {
-      setIsUploadingLogo(false);
-      e.target.value = "";
-    }
-  }
-
-  async function handleSaveBranding(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setNotice(null);
-    setIsSavingProfile(true);
-
-    try {
-      const response = await fetch("/api/school/settings", {
+      const res = await fetch("/api/school/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          phone: phone.trim() || null,
-          address: address.trim() || null,
-          school_start_time: startTime,
-          school_end_time: endTime,
-          receipt_prefix: receiptPrefix.trim().toUpperCase(),
-          tc_prefix: tcPrefix.trim().toUpperCase(),
-        }),
+        body: JSON.stringify(payload),
       });
-
-      const payload = (await response.json().catch(() => ({}))) as {
+      const json = (await res.json().catch(() => ({}))) as {
         school?: SchoolDetails;
-        settings?: SchoolSettingsRecord | null;
+        settings?: SchoolSettingsRecord;
         error?: string;
-        auditWarning?: string;
       };
-
-      if (!response.ok || !payload.school) {
+      if (!res.ok) {
         setNotice({
           tone: "error",
-          message:
-            payload.error ||
-            `Failed to save settings (HTTP ${response.status}).`,
+          message: json.error || "Failed to save settings.",
         });
         return;
       }
-
-      updateSchool(payload.school);
-      if (payload.settings) {
-        updateSettings(payload.settings);
-        setStartTime(formatTimeInput(payload.settings.school_start_time));
-        setEndTime(formatTimeInput(payload.settings.school_end_time));
-        setReceiptPrefix(payload.settings.receipt_prefix);
-        setTcPrefix(payload.settings.tc_prefix);
-      }
-      setLogsLoadedOnce(false);
-      setNotice({
-        tone: payload.auditWarning ? "warning" : "success",
-        message: payload.auditWarning
-          ? `School settings saved. ${payload.auditWarning}`
-          : "School profile and settings saved successfully.",
-      });
-    } catch (err) {
-      setNotice({
-        tone: "error",
-        message:
-          err instanceof Error
-            ? err.message
-            : "Network error while saving settings.",
-      });
+      if (json.school) updateSchool(json.school);
+      if (json.settings) updateSettings(json.settings);
+      setNotice({ tone: "success", message: okMsg });
     } finally {
-      setIsSavingProfile(false);
+      setIsSaving(false);
     }
   }
 
-  async function handleCreateSession(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  async function handleUploadImage(
+    kind: "logo" | "signature" | "stamp",
+    file: File | undefined
+  ) {
+    if (!file) return;
+    setUploadingKind(kind);
     setNotice(null);
-    setIsCreatingSession(true);
-
     try {
-      const response = await fetch("/api/school/sessions", {
+      const fd = new FormData();
+      fd.append("file", file);
+      if (kind !== "logo") fd.append("kind", kind);
+
+      const url =
+        kind === "logo" ? "/api/school/logo" : "/api/school/branding-asset";
+      const res = await fetch(url, { method: "POST", body: fd });
+      const json = (await res.json().catch(() => ({}))) as {
+        logoUrl?: string;
+        logo_url?: string;
+        url?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setNotice({
+          tone: "error",
+          message: json.error || `Failed to upload ${kind}.`,
+        });
+        return;
+      }
+      const uploadedLogoUrl = json.logoUrl ?? json.logo_url;
+      if (kind === "logo" && uploadedLogoUrl) {
+        updateSchool({ ...school, logo_url: uploadedLogoUrl });
+      } else if (kind === "signature" && json.url) {
+        setSignatureUrl(json.url);
+        if (settings)
+          updateSettings({ ...settings, principal_signature_url: json.url });
+      } else if (kind === "stamp" && json.url) {
+        setStampUrl(json.url);
+        if (settings) updateSettings({ ...settings, school_stamp_url: json.url });
+      }
+      setNotice({
+        tone: "success",
+        message: `${
+          kind === "logo"
+            ? "School logo"
+            : kind === "signature"
+            ? "Principal signature"
+            : "School stamp"
+        } uploaded successfully.`,
+      });
+    } finally {
+      setUploadingKind(null);
+    }
+  }
+
+  async function handleCreateSession(e: React.FormEvent) {
+    e.preventDefault();
+    setIsCreatingSession(true);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/school/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: newSessionName.trim(),
-          start_date: newStartDate,
-          end_date: newEndDate,
-          is_current: makeCurrent,
+          start_date: newSessionStart,
+          end_date: newSessionEnd,
+          is_current: false,
         }),
       });
-
-      const payload = (await response.json().catch(() => ({}))) as {
-        session?: AcademicSessionRecord;
+      const json = (await res.json().catch(() => ({}))) as {
         sessions?: AcademicSessionRecord[];
         error?: string;
-        auditWarning?: string;
       };
-
-      if (!response.ok || !payload.session) {
+      if (!res.ok) {
         setNotice({
           tone: "error",
-          message:
-            payload.error ||
-            `Failed to create academic session (HTTP ${response.status}).`,
+          message: json.error || "Failed to create session.",
         });
         return;
       }
-
-      if (payload.sessions) {
-        updateSessions(payload.sessions);
-      } else {
-        updateSessions([
-          payload.session,
-          ...(makeCurrent
-            ? sessions.map((s) => ({ ...s, is_current: false }))
-            : sessions),
-        ]);
-      }
-
-      setNewSessionName("");
-      setMakeCurrent(false);
-      setLogsLoadedOnce(false);
+      if (json.sessions) updateSessions(json.sessions);
       setNotice({
-        tone: payload.auditWarning ? "warning" : "success",
-        message: payload.auditWarning
-          ? `Academic session "${payload.session.name}" created. ${payload.auditWarning}`
-          : `Academic session "${payload.session.name}" created.`,
-      });
-    } catch (err) {
-      setNotice({
-        tone: "error",
-        message:
-          err instanceof Error
-            ? err.message
-            : "Network error while creating session.",
+        tone: "success",
+        message: `Academic session ${newSessionName} created.`,
       });
     } finally {
       setIsCreatingSession(false);
     }
   }
 
-  async function handleSetCurrentSession(session: AcademicSessionRecord) {
+  async function handleSetCurrentSession(sessionId: string) {
     setNotice(null);
-    setSwitchingSessionId(session.id);
-
-    try {
-      const response = await fetch(`/api/school/sessions/${session.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ is_current: true }),
-      });
-
-      const payload = (await response.json().catch(() => ({}))) as {
-        sessions?: AcademicSessionRecord[];
-        error?: string;
-        auditWarning?: string;
-      };
-
-      if (!response.ok) {
-        setNotice({
-          tone: "error",
-          message:
-            payload.error ||
-            `Failed to set current session (HTTP ${response.status}).`,
-        });
-        return;
-      }
-
-      if (payload.sessions) {
-        updateSessions(payload.sessions);
-      } else {
-        updateSessions(
-          sessions.map((s) => ({
-            ...s,
-            is_current: s.id === session.id,
-          }))
-        );
-      }
-
-      setLogsLoadedOnce(false);
-      setNotice({
-        tone: payload.auditWarning ? "warning" : "success",
-        message: payload.auditWarning
-          ? `"${session.name}" is now the current session. ${payload.auditWarning}`
-          : `"${session.name}" is now set as the current academic session.`,
-      });
-    } catch (err) {
+    const res = await fetch(`/api/school/sessions/${sessionId}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_current: true }),
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      sessions?: AcademicSessionRecord[];
+      error?: string;
+    };
+    if (!res.ok) {
       setNotice({
         tone: "error",
-        message:
-          err instanceof Error
-            ? err.message
-            : "Network error while switching current session.",
+        message: json.error || "Failed to update session.",
+      });
+      return;
+    }
+    if (json.sessions) updateSessions(json.sessions);
+    setNotice({ tone: "success", message: "Current academic session updated." });
+  }
+
+  async function handleChangePassword(e: React.FormEvent) {
+    e.preventDefault();
+    setNotice(null);
+    if (newPassword.length < 8) {
+      setNotice({
+        tone: "error",
+        message: "New password must be at least 8 characters.",
+      });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setNotice({ tone: "error", message: "Passwords do not match." });
+      return;
+    }
+    setIsChangingPassword(true);
+    try {
+      const supabase = createBrowserSupabase();
+      const { error } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
+      if (error) {
+        setNotice({ tone: "error", message: error.message });
+        return;
+      }
+      setNewPassword("");
+      setConfirmPassword("");
+      setNotice({
+        tone: "success",
+        message: "Password updated successfully.",
       });
     } finally {
-      setSwitchingSessionId(null);
+      setIsChangingPassword(false);
     }
   }
 
-  const planMeta = getPlanMeta(school.plan_type);
+  function insertChip(chip: string) {
+    setTemplates((prev) => ({
+      ...prev,
+      [focusedTemplate]: `${prev[focusedTemplate]}${
+        prev[focusedTemplate].endsWith(" ") || !prev[focusedTemplate] ? "" : " "
+      }${chip}`,
+    }));
+  }
 
-  const tabs: {
-    key: SettingsTabKey;
-    label: string;
-    icon: typeof Building2;
-  }[] = [
-    { key: "branding", label: "School Profile & Branding", icon: Building2 },
-    { key: "sessions", label: "Academic Sessions", icon: CalendarRange },
-    { key: "audit", label: "Audit Logs", icon: History },
-  ];
+  const tabs: { key: SettingsTabKey; label: string; icon: typeof Building2 }[] =
+    [
+      { key: "branding", label: "Profile & Branding", icon: Building2 },
+      { key: "appearance", label: "Appearance & Theme", icon: Palette },
+      { key: "rules", label: "Academic & Rules", icon: Sliders },
+      { key: "whatsapp", label: "WhatsApp Templates", icon: MessageCircle },
+      { key: "security", label: "Account & Security", icon: ShieldCheck },
+    ];
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
+    <div className="mx-auto max-w-5xl space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
           School Settings
         </h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Manage branding, timings, document prefixes, academic sessions, and
-          activity logs for {school.name}.
+        <p className="mt-0.5 text-sm text-slate-500">
+          Branding, signature &amp; stamp, theme engine, document rules, WhatsApp templates &amp; account security.
         </p>
       </div>
 
-      {!isSchoolAdmin && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          <p>
-            Read-only view. Only users with the{" "}
-            <strong className="font-semibold">School Admin</strong> role can
-            update school settings, upload logos, manage academic sessions, or
-            view audit logs.
-          </p>
-        </div>
-      )}
-
-      {notice && (
-        <div
-          role={notice.tone === "error" ? "alert" : "status"}
-          className={`flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm ${
-            notice.tone === "error"
-              ? "border-red-200 bg-red-50 text-red-800"
-              : notice.tone === "warning"
-                ? "border-amber-200 bg-amber-50 text-amber-800"
-                : "border-emerald-200 bg-emerald-50 text-emerald-800"
-          }`}
-        >
-          {notice.tone === "error" ? (
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-          ) : notice.tone === "warning" ? (
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-          ) : (
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
-          )}
-          <p>{notice.message}</p>
-        </div>
-      )}
-
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
-        {tabs.map((tab) => {
-          const Icon = tab.icon;
-          const active = activeTab === tab.key;
+      {/* Scrollable Tabs */}
+      <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm">
+        {tabs.map((t) => {
+          const Icon = t.icon;
+          const active = activeTab === t.key;
           return (
             <button
-              key={tab.key}
+              key={t.key}
               type="button"
               onClick={() => {
-                setActiveTab(tab.key);
+                setActiveTab(t.key);
                 setNotice(null);
               }}
-              className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
                 active
-                  ? "bg-[#0F172A] text-white shadow-xs"
-                  : "bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                  ? "nz-accent-btn shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               }`}
             >
-              <Icon className="h-4 w-4" />
-              <span>{tab.label}</span>
+              <Icon className="h-3.5 w-3.5" />
+              {t.label}
             </button>
           );
         })}
       </div>
 
-      {/* Tab 1: School Profile & Branding */}
-      {activeTab === "branding" && (
-        <div className="space-y-6">
-          {/* Logo Card */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-            <h2 className="text-base font-semibold text-slate-900">
-              School Logo
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Displayed in the ERP sidebar header and future receipts/ID cards.
-              PNG, JPG, or WEBP up to 2 MB.
-            </p>
+      {notice && (
+        <div
+          className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium ${
+            notice.tone === "success"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              : "border-rose-200 bg-rose-50 text-rose-700"
+          }`}
+        >
+          {notice.tone === "success" ? (
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          ) : (
+            <AlertCircle className="h-4 w-4 shrink-0" />
+          )}
+          <span>{notice.message}</span>
+        </div>
+      )}
 
-            <div className="mt-5 flex flex-col gap-5 sm:flex-row sm:items-center">
-              <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-50">
-                {school.logo_url && !logoPreviewFailed ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img
-                    src={school.logo_url}
-                    alt={`${school.name} logo preview`}
-                    onError={() => setLogoPreviewFailed(true)}
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <Building2 className="h-9 w-9 text-slate-300" />
+      {/* TAB 1: Profile & Branding */}
+      {activeTab === "branding" && (
+        <div className="space-y-4">
+          {/* Asset Uploads */}
+          <div className="erp-card rounded-2xl p-5">
+            <h2 className="text-sm font-bold text-slate-900">
+              Brand Identity, Signature &amp; Stamp
+            </h2>
+            <p className="text-xs text-slate-500">
+              PNG/JPG/WEBP (max 2 MB) used across Fee Receipts, ID Cards, TC Certificates &amp; Report Cards.
+            </p>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              {/* Logo */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-center">
+                <p className="text-xs font-semibold text-slate-700">School Logo</p>
+                <div className="mx-auto my-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white">
+                  {school.logo_url ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={school.logo_url}
+                      alt="School logo"
+                      className="h-full w-full object-contain p-1"
+                    />
+                  ) : (
+                    <Building2 className="h-7 w-7 text-slate-300" />
+                  )}
+                </div>
+                <input
+                  ref={logoRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) =>
+                    void handleUploadImage("logo", e.target.files?.[0])
+                  }
+                />
+                {isSchoolAdmin && (
+                  <button
+                    type="button"
+                    disabled={uploadingKind === "logo"}
+                    onClick={() => logoRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    {uploadingKind === "logo" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    Upload Logo
+                  </button>
                 )}
               </div>
 
-              <div className="space-y-2.5">
+              {/* Principal Signature */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-center">
+                <p className="text-xs font-semibold text-slate-700">
+                  Principal Signature
+                </p>
+                <div className="mx-auto my-3 flex h-20 w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white">
+                  {signatureUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={signatureUrl}
+                      alt="Principal signature"
+                      className="max-h-16 max-w-full object-contain p-1"
+                    />
+                  ) : (
+                    <span className="text-[11px] text-slate-400">
+                      Transparent PNG recommended
+                    </span>
+                  )}
+                </div>
                 <input
-                  ref={fileInputRef}
+                  ref={sigRef}
                   type="file"
                   accept="image/png,image/jpeg,image/webp"
-                  onChange={handleLogoFileChange}
-                  disabled={!isSchoolAdmin || isUploadingLogo}
                   className="hidden"
+                  onChange={(e) =>
+                    void handleUploadImage("signature", e.target.files?.[0])
+                  }
                 />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={!isSchoolAdmin || isUploadingLogo}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isUploadingLogo ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Uploading...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="h-4 w-4" />
-                      <span>
-                        {school.logo_url ? "Replace Logo" : "Upload Logo"}
-                      </span>
-                    </>
-                  )}
-                </button>
-                <p className="text-xs text-slate-400">
-                  Recommended square image (256×256 px or larger).
+                {isSchoolAdmin && (
+                  <button
+                    type="button"
+                    disabled={uploadingKind === "signature"}
+                    onClick={() => sigRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    {uploadingKind === "signature" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    Upload Signature
+                  </button>
+                )}
+              </div>
+
+              {/* School Stamp */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-center">
+                <p className="text-xs font-semibold text-slate-700">
+                  Official School Stamp
                 </p>
-              </div>
-            </div>
-          </section>
-
-          {/* Read-only Subscription Summary */}
-          <section className="rounded-2xl border border-slate-200 bg-slate-100/70 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-4 text-xs">
-              <div>
-                <span className="text-slate-500">School Code:</span>{" "}
-                <span className="ml-1 rounded bg-slate-900 px-2 py-0.5 font-mono font-semibold text-white">
-                  {school.school_code}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500">Plan:</span>{" "}
-                <span className="font-semibold text-slate-900">
-                  {planMeta.label}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500">Max Students:</span>{" "}
-                <span className="font-semibold text-slate-900">
-                  {school.max_students.toLocaleString("en-IN")}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500">Valid Until:</span>{" "}
-                <span className="font-semibold text-slate-900">
-                  {formatShortDate(subscription.validUntilDate)}
-                </span>
-              </div>
-            </div>
-          </section>
-
-          {/* Profile & Operational Settings Form */}
-          <form
-            onSubmit={handleSaveBranding}
-            className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="settings-name"
-                  className="mb-1 block text-sm font-medium text-slate-700"
-                >
-                  School Name
-                </label>
+                <div className="mx-auto my-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-dashed border-slate-300 bg-white">
+                  {stampUrl ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={stampUrl}
+                      alt="School stamp"
+                      className="h-full w-full object-contain p-1"
+                    />
+                  ) : (
+                    <span className="text-[10px] text-slate-400">PNG</span>
+                  )}
+                </div>
                 <input
-                  id="settings-name"
-                  type="text"
+                  ref={stampRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  className="hidden"
+                  onChange={(e) =>
+                    void handleUploadImage("stamp", e.target.files?.[0])
+                  }
+                />
+                {isSchoolAdmin && (
+                  <button
+                    type="button"
+                    disabled={uploadingKind === "stamp"}
+                    onClick={() => stampRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    {uploadingKind === "stamp" ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Upload className="h-3.5 w-3.5" />
+                    )}
+                    Upload Stamp
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Profile Form */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void patchSettings(
+                {
+                  name,
+                  tagline,
+                  phone,
+                  email,
+                  address,
+                  school_start_time: startTime,
+                  school_end_time: endTime,
+                },
+                "School profile & branding saved."
+              );
+            }}
+            className="erp-card rounded-2xl p-5 space-y-4"
+          >
+            <h2 className="text-sm font-bold text-slate-900">
+              School Information &amp; Timings
+            </h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block text-xs font-semibold text-slate-700">
+                School Name *
+                <input
                   required
+                  disabled={!isSchoolAdmin}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  disabled={!isSchoolAdmin || isSavingProfile}
-                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
                 />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="settings-phone"
-                  className="mb-1 block text-sm font-medium text-slate-700"
-                >
-                  Official Phone Number
-                </label>
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                Tagline / Motto
                 <input
-                  id="settings-phone"
-                  type="tel"
+                  disabled={!isSchoolAdmin}
+                  value={tagline}
+                  onChange={(e) => setTagline(e.target.value)}
+                  placeholder="Excellence in Education & Character"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                Contact Phone
+                <input
+                  disabled={!isSchoolAdmin}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  disabled={!isSchoolAdmin || isSavingProfile}
-                  placeholder="+91 98765 43210"
-                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
                 />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="settings-address"
-                  className="mb-1 block text-sm font-medium text-slate-700"
-                >
-                  School Address
-                </label>
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                Official Email
                 <input
-                  id="settings-address"
-                  type="text"
+                  type="email"
+                  disabled={!isSchoolAdmin}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-slate-700 sm:col-span-2">
+                Full Address
+                <textarea
+                  rows={2}
+                  disabled={!isSchoolAdmin}
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  disabled={!isSchoolAdmin || isSavingProfile}
-                  placeholder="Street, Area, City, State - PIN"
-                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
                 />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="settings-start-time"
-                  className="mb-1 block text-sm font-medium text-slate-700"
-                >
-                  School Start Time
-                </label>
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                School Start Time
                 <input
-                  id="settings-start-time"
                   type="time"
-                  required
+                  disabled={!isSchoolAdmin}
                   value={startTime}
                   onChange={(e) => setStartTime(e.target.value)}
-                  disabled={!isSchoolAdmin || isSavingProfile}
-                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
                 />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="settings-end-time"
-                  className="mb-1 block text-sm font-medium text-slate-700"
-                >
-                  School End Time
-                </label>
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                School End Time
                 <input
-                  id="settings-end-time"
                   type="time"
-                  required
+                  disabled={!isSchoolAdmin}
                   value={endTime}
                   onChange={(e) => setEndTime(e.target.value)}
-                  disabled={!isSchoolAdmin || isSavingProfile}
-                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
                 />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="settings-receipt-prefix"
-                  className="mb-1 block text-sm font-medium text-slate-700"
-                >
-                  Fee Receipt Prefix
-                </label>
-                <input
-                  id="settings-receipt-prefix"
-                  type="text"
-                  required
-                  maxLength={12}
-                  value={receiptPrefix}
-                  onChange={(e) =>
-                    setReceiptPrefix(
-                      e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "")
-                    )
-                  }
-                  disabled={!isSchoolAdmin || isSavingProfile}
-                  placeholder="REC"
-                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="settings-tc-prefix"
-                  className="mb-1 block text-sm font-medium text-slate-700"
-                >
-                  Transfer Certificate (TC) Prefix
-                </label>
-                <input
-                  id="settings-tc-prefix"
-                  type="text"
-                  required
-                  maxLength={12}
-                  value={tcPrefix}
-                  onChange={(e) =>
-                    setTcPrefix(
-                      e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "")
-                    )
-                  }
-                  disabled={!isSchoolAdmin || isSavingProfile}
-                  placeholder="TC"
-                  className="block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
-                />
-              </div>
+              </label>
             </div>
-
             {isSchoolAdmin && (
-              <div className="flex justify-end border-t border-slate-100 pt-4">
+              <div className="flex justify-end pt-2">
                 <button
                   type="submit"
-                  disabled={isSavingProfile}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#0F172A] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-70"
+                  disabled={isSaving}
+                  className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm disabled:opacity-60"
                 >
-                  {isSavingProfile ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Saving...</span>
-                    </>
+                  {isSaving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
-                    <>
-                      <Save className="h-4 w-4" />
-                      <span>Save Profile &amp; Settings</span>
-                    </>
+                    <Save className="h-3.5 w-3.5" />
                   )}
+                  Save Profile
                 </button>
               </div>
             )}
@@ -784,260 +654,511 @@ export function SchoolSettingsView({
         </div>
       )}
 
-      {/* Tab 2: Academic Sessions */}
-      {activeTab === "sessions" && (
-        <div className="space-y-6">
-          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-            <div className="border-b border-slate-200 px-6 py-4">
-              <h2 className="text-base font-semibold text-slate-900">
-                Existing Academic Sessions
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                One session is marked as current by default across the school
-                portal.
-              </p>
-            </div>
-
-            {sessions.length === 0 ? (
-              <div className="px-6 py-10 text-center text-sm text-slate-500">
-                No academic sessions created yet.
-              </div>
-            ) : (
-              <ul className="divide-y divide-slate-100">
-                {sessions.map((session) => (
-                  <li
-                    key={session.id}
-                    className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between"
+      {/* TAB 2: Appearance & Theme */}
+      {activeTab === "appearance" && (
+        <div className="erp-card rounded-2xl p-5 space-y-6">
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">Theme Mode</h2>
+            <p className="text-xs text-slate-500">
+              Updates instantly on this device and syncs school defaults when saved.
+            </p>
+            <div className="mt-3 grid grid-cols-3 gap-3">
+              {(
+                [
+                  { id: "light", label: "Light", icon: Sun, desc: "Crisp white workspace" },
+                  { id: "dark", label: "Dark", icon: Moon, desc: "Midnight slate canvas" },
+                  { id: "system", label: "System", icon: Monitor, desc: "Matches OS theme" },
+                ] as { id: ThemeMode; label: string; icon: typeof Sun; desc: string }[]
+              ).map((m) => {
+                const Icon = m.icon;
+                const active = prefs.theme === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setTheme(m.id)}
+                    className={`flex flex-col items-start rounded-2xl border p-4 text-left transition ${
+                      active
+                        ? "border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/20"
+                        : "border-slate-200 bg-slate-50/60 hover:border-slate-300"
+                    }`}
                   >
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-semibold text-slate-900">
-                          {session.name}
-                        </span>
-                        {session.is_current && (
-                          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
-                            <CheckCircle2 className="h-3 w-3" />
-                            <span>Current Session</span>
-                          </span>
-                        )}
-                      </div>
-                      <p className="mt-0.5 text-xs text-slate-500">
-                        {formatShortDate(session.start_date)} to{" "}
-                        {formatShortDate(session.end_date)}
-                      </p>
-                    </div>
+                    <Icon
+                      className={`h-5 w-5 ${
+                        active ? "text-indigo-600" : "text-slate-500"
+                      }`}
+                    />
+                    <span className="mt-2 text-sm font-bold text-slate-900">
+                      {m.label}
+                    </span>
+                    <span className="text-[11px] text-slate-500">{m.desc}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
-                    {isSchoolAdmin && !session.is_current && (
-                      <button
-                        type="button"
-                        onClick={() => handleSetCurrentSession(session)}
-                        disabled={switchingSessionId === session.id}
-                        className="inline-flex items-center justify-center gap-1.5 self-start rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-60 sm:self-center"
-                      >
-                        {switchingSessionId === session.id ? (
-                          <>
-                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                            <span>Updating...</span>
-                          </>
-                        ) : (
-                          <span>Set as Current Session</span>
-                        )}
-                      </button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">
+              Brand Accent Color
+            </h2>
+            <div className="mt-3 flex flex-wrap gap-3">
+              {ACCENT_SWATCHES.map((s) => {
+                const active = prefs.accent === s.id;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setAccent(s.id as AccentPreset)}
+                    className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                      active
+                        ? `border-slate-900 bg-white ring-2 ${s.ring}`
+                        : "border-slate-200 bg-slate-50 hover:bg-white"
+                    }`}
+                  >
+                    <span
+                      className="h-4 w-4 rounded-full"
+                      style={{ backgroundColor: s.swatch }}
+                    />
+                    <span>{s.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <h2 className="text-sm font-bold text-slate-900">UI Density</h2>
+            <div className="mt-3 inline-flex rounded-xl bg-slate-100 p-1">
+              {(
+                [
+                  { id: "comfortable", label: "Comfortable" },
+                  { id: "compact", label: "Compact" },
+                ] as { id: UiDensity; label: string }[]
+              ).map((d) => (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => setDensity(d.id)}
+                  className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                    prefs.density === d.id
+                      ? "bg-white text-slate-900 shadow-sm"
+                      : "text-slate-600"
+                  }`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {isSchoolAdmin && (
-            <form
-              onSubmit={handleCreateSession}
-              className="space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs"
-            >
-              <div>
-                <h2 className="text-base font-semibold text-slate-900">
-                  Create New Academic Session
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
-                  Example: 2027-2028 (01 Apr 2027 to 31 Mar 2028).
-                </p>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div>
-                  <label
-                    htmlFor="session-name"
-                    className="mb-1 block text-sm font-medium text-slate-700"
-                  >
-                    Session Name
-                  </label>
-                  <input
-                    id="session-name"
-                    type="text"
-                    required
-                    value={newSessionName}
-                    onChange={(e) => setNewSessionName(e.target.value)}
-                    disabled={isCreatingSession}
-                    placeholder="2027-2028"
-                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="session-start"
-                    className="mb-1 block text-sm font-medium text-slate-700"
-                  >
-                    Start Date
-                  </label>
-                  <input
-                    id="session-start"
-                    type="date"
-                    required
-                    value={newStartDate}
-                    onChange={(e) => setNewStartDate(e.target.value)}
-                    disabled={isCreatingSession}
-                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="session-end"
-                    className="mb-1 block text-sm font-medium text-slate-700"
-                  >
-                    End Date
-                  </label>
-                  <input
-                    id="session-end"
-                    type="date"
-                    required
-                    value={newEndDate}
-                    onChange={(e) => setNewEndDate(e.target.value)}
-                    disabled={isCreatingSession}
-                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
-                  />
-                </div>
-              </div>
-
-              <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={makeCurrent}
-                  onChange={(e) => setMakeCurrent(e.target.checked)}
-                  disabled={isCreatingSession}
-                  className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-                />
-                <span>Set this as the current academic session immediately</span>
-              </label>
-
-              <div className="flex justify-end border-t border-slate-100 pt-4">
-                <button
-                  type="submit"
-                  disabled={isCreatingSession}
-                  className="inline-flex items-center gap-2 rounded-lg bg-[#0F172A] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-70"
-                >
-                  {isCreatingSession ? (
-                    <>
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Creating...</span>
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="h-4 w-4" />
-                      <span>Create Session</span>
-                    </>
-                  )}
-                </button>
-              </div>
-            </form>
+            <div className="flex justify-end border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() => {
+                  applyPreferences({
+                    theme: prefs.theme,
+                    accent: prefs.accent,
+                    density: prefs.density,
+                  });
+                  void patchSettings(
+                    { ui_preferences: prefs },
+                    "Appearance preferences synced to school settings."
+                  );
+                }}
+                className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm"
+              >
+                {isSaving ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Save className="h-3.5 w-3.5" />
+                )}
+                Save Theme to School Settings
+              </button>
+            </div>
           )}
         </div>
       )}
 
-      {/* Tab 3: Audit Logs */}
-      {activeTab === "audit" && (
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-          <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4">
-            <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                Recent Audit Logs
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Latest 50 recorded administrative actions for {school.name}.
-              </p>
+      {/* TAB 3: Academic & Document Rules + Sessions Manager */}
+      {activeTab === "rules" && (
+        <div className="space-y-4">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void patchSettings(
+                {
+                  receipt_prefix: receiptPrefix,
+                  tc_prefix: tcPrefix,
+                  ui_preferences: {
+                    ...prefs,
+                    rules: {
+                      admission_prefix: admissionPrefix,
+                      min_attendance_pct: Number(minAttendancePct) || 75,
+                      working_days: workingDays,
+                      fee_due_day: Number(feeDueDay) || 10,
+                    },
+                  },
+                },
+                "Academic & document rules saved."
+              );
+            }}
+            className="erp-card rounded-2xl p-5 space-y-4"
+          >
+            <h2 className="text-sm font-bold text-slate-900">
+              Document Prefixes &amp; Academic Policies
+            </h2>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="block text-xs font-semibold text-slate-700">
+                Receipt Prefix
+                <input
+                  disabled={!isSchoolAdmin}
+                  value={receiptPrefix}
+                  onChange={(e) => setReceiptPrefix(e.target.value.toUpperCase())}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal uppercase"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                TC Prefix
+                <input
+                  disabled={!isSchoolAdmin}
+                  value={tcPrefix}
+                  onChange={(e) => setTcPrefix(e.target.value.toUpperCase())}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal uppercase"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                Admission Prefix
+                <input
+                  disabled={!isSchoolAdmin}
+                  value={admissionPrefix}
+                  onChange={(e) =>
+                    setAdmissionPrefix(e.target.value.toUpperCase())
+                  }
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal uppercase"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                Min Attendance Warning (%)
+                <input
+                  type="number"
+                  min={30}
+                  max={100}
+                  disabled={!isSchoolAdmin}
+                  value={minAttendancePct}
+                  onChange={(e) => setMinAttendancePct(Number(e.target.value))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal tabular-nums"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                Working Days
+                <select
+                  disabled={!isSchoolAdmin}
+                  value={workingDays}
+                  onChange={(e) =>
+                    setWorkingDays(e.target.value as "mon_sat" | "mon_fri")
+                  }
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
+                >
+                  <option value="mon_sat">Monday – Saturday</option>
+                  <option value="mon_fri">Monday – Friday</option>
+                </select>
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                Monthly Fee Due Day
+                <input
+                  type="number"
+                  min={1}
+                  max={28}
+                  disabled={!isSchoolAdmin}
+                  value={feeDueDay}
+                  onChange={(e) => setFeeDueDay(Number(e.target.value))}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal tabular-nums"
+                />
+              </label>
             </div>
             {isSchoolAdmin && (
-              <button
-                type="button"
-                onClick={fetchAuditLogs}
-                disabled={isLoadingLogs}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+              <div className="flex justify-end pt-2">
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  Save Rules
+                </button>
+              </div>
+            )}
+          </form>
+
+          {/* Academic Sessions Manager */}
+          <div className="erp-card rounded-2xl p-5 space-y-4">
+            <div className="flex items-center gap-2">
+              <CalendarRange className="h-4 w-4 text-indigo-600" />
+              <h2 className="text-sm font-bold text-slate-900">
+                Academic Sessions
+              </h2>
+            </div>
+            <div className="divide-y divide-slate-100 rounded-xl border border-slate-200">
+              {sessions.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs"
+                >
+                  <div>
+                    <p className="font-bold text-slate-900">{s.name}</p>
+                    <p className="tabular-nums text-slate-500">
+                      {formatShortDate(s.start_date)} –{" "}
+                      {formatShortDate(s.end_date)}
+                    </p>
+                  </div>
+                  {s.is_current ? (
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                      Current Session
+                    </span>
+                  ) : (
+                    isSchoolAdmin && (
+                      <button
+                        type="button"
+                        onClick={() => void handleSetCurrentSession(s.id)}
+                        className="rounded-lg border border-slate-200 px-3 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+                      >
+                        Set as Current
+                      </button>
+                    )
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {isSchoolAdmin && (
+              <form
+                onSubmit={handleCreateSession}
+                className="grid grid-cols-1 gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-4 sm:items-end"
               >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${isLoadingLogs ? "animate-spin" : ""}`}
-                />
-                <span>Refresh</span>
-              </button>
+                <label className="text-xs font-semibold text-slate-700">
+                  Session Name
+                  <input
+                    required
+                    value={newSessionName}
+                    onChange={(e) => setNewSessionName(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-normal"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  Start Date
+                  <input
+                    required
+                    type="date"
+                    value={newSessionStart}
+                    onChange={(e) => setNewSessionStart(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-normal"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-slate-700">
+                  End Date
+                  <input
+                    required
+                    type="date"
+                    value={newSessionEnd}
+                    onChange={(e) => setNewSessionEnd(e.target.value)}
+                    className="mt-1 w-full rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-normal"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  disabled={isCreatingSession}
+                  className="inline-flex h-8 items-center justify-center gap-1 rounded-lg bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Create
+                </button>
+              </form>
             )}
           </div>
+        </div>
+      )}
 
-          {!isSchoolAdmin ? (
-            <div className="px-6 py-10 text-center text-sm text-slate-500">
-              Audit logs are restricted to School Admin users.
+      {/* TAB 4: WhatsApp Templates */}
+      {activeTab === "whatsapp" && (
+        <div className="erp-card rounded-2xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                WhatsApp Message Templates
+              </h2>
+              <p className="text-xs text-slate-500">
+                Click a variable chip to insert it into the currently selected template.
+              </p>
             </div>
-          ) : logsError ? (
-            <div className="m-6 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" />
-              <p>{logsError}</p>
-            </div>
-          ) : isLoadingLogs && !logsLoadedOnce ? (
-            <div className="flex items-center justify-center gap-2 px-6 py-12 text-sm text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              <span>Loading audit logs...</span>
-            </div>
-          ) : auditLogs.length === 0 ? (
-            <div className="px-6 py-12 text-center text-sm text-slate-500">
-              No audit log entries recorded yet.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3">Timestamp (IST)</th>
-                    <th className="px-4 py-3">Action</th>
-                    <th className="px-4 py-3">Entity</th>
-                    <th className="px-4 py-3">Actor</th>
-                    <th className="px-5 py-3">Details</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 bg-white">
-                  {auditLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/70">
-                      <td className="whitespace-nowrap px-5 py-3 text-xs text-slate-600">
-                        {formatAuditTimestamp(log.created_at)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className="inline-flex rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800">
-                          {log.action}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-xs capitalize text-slate-600">
-                        {log.entity_type ?? "—"}
-                      </td>
-                      <td className="px-4 py-3 text-xs font-medium text-slate-800">
-                        {log.actor_name ?? "System"}
-                      </td>
-                      <td className="px-5 py-3 text-xs text-slate-500">
-                        {summarizeDetails(log.details)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+            <button
+              type="button"
+              onClick={() => setTemplates(DEFAULT_WHATSAPP_TEMPLATES)}
+              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Reset to Default
+            </button>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {VARIABLE_CHIPS.map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => insertChip(chip)}
+                className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+              >
+                + {chip}
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            {(
+              [
+                { key: "fee_reminder", label: "Fee Reminder" },
+                { key: "absentee_alert", label: "Absentee Alert" },
+                { key: "exam_result", label: "Exam Result" },
+                { key: "ptm_slot_pass", label: "PTM Slot Pass" },
+              ] as { key: keyof WhatsAppTemplates; label: string }[]
+            ).map((tpl) => (
+              <label
+                key={tpl.key}
+                className="block text-xs font-semibold text-slate-700"
+              >
+                {tpl.label}
+                <textarea
+                  rows={4}
+                  disabled={!isSchoolAdmin}
+                  onFocus={() => setFocusedTemplate(tpl.key)}
+                  value={templates[tpl.key]}
+                  onChange={(e) =>
+                    setTemplates((prev) => ({
+                      ...prev,
+                      [tpl.key]: e.target.value,
+                    }))
+                  }
+                  className={`mt-1 w-full rounded-xl border px-3 py-2 text-xs font-normal leading-relaxed ${
+                    focusedTemplate === tpl.key
+                      ? "border-indigo-400 ring-2 ring-indigo-500/15"
+                      : "border-slate-200"
+                  }`}
+                />
+              </label>
+            ))}
+          </div>
+
+          {isSchoolAdmin && (
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={() =>
+                  void patchSettings(
+                    { whatsapp_templates: templates },
+                    "WhatsApp templates saved."
+                  )
+                }
+                className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm"
+              >
+                <Save className="h-3.5 w-3.5" />
+                Save Templates
+              </button>
             </div>
           )}
-        </section>
+        </div>
+      )}
+
+      {/* TAB 5: Account & Security */}
+      {activeTab === "security" && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <div className="erp-card rounded-2xl p-5 space-y-4">
+            <div className="flex items-center gap-2">
+              <KeyRound className="h-4 w-4 text-indigo-600" />
+              <h2 className="text-sm font-bold text-slate-900">
+                Change Password
+              </h2>
+            </div>
+            <form onSubmit={handleChangePassword} className="space-y-3">
+              <label className="block text-xs font-semibold text-slate-700">
+                New Password (min 8 chars)
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                Confirm New Password
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={isChangingPassword}
+                className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm disabled:opacity-60"
+              >
+                {isChangingPassword && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
+                Update Password
+              </button>
+            </form>
+          </div>
+
+          <div className="erp-card rounded-2xl p-5 space-y-4">
+            <h2 className="text-sm font-bold text-slate-900">
+              Account Profile &amp; Data Backup
+            </h2>
+            <div className="rounded-xl bg-slate-50 p-3.5 text-xs space-y-1">
+              <p className="font-bold text-slate-900">{profile.full_name}</p>
+              <p className="text-slate-600">{profile.email}</p>
+              <p className="text-indigo-700 font-semibold">
+                Role: {formatRoleLabel(profile.role)}
+              </p>
+              <p className="text-slate-500 font-mono">
+                School Code: {school.school_code}
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Link
+                href="/dashboard/reports"
+                className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+              >
+                <span className="inline-flex items-center gap-2">
+                  <FileSpreadsheet className="h-4 w-4 text-emerald-600" />
+                  Export Full Excel Data Backup (Reports Hub)
+                </span>
+                <span>→</span>
+              </Link>
+              {isSchoolAdmin && (
+                <Link
+                  href="/dashboard/logs"
+                  className="flex items-center justify-between rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <ScrollText className="h-4 w-4 text-indigo-600" />
+                    Inspect School Audit Logs
+                  </span>
+                  <span>→</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

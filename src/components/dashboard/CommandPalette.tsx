@@ -16,6 +16,7 @@ import {
   Headphones,
   Home,
   IndianRupee,
+  Info,
   LayoutDashboard,
   Loader2,
   Package,
@@ -217,10 +218,19 @@ const SHORTCUT_ITEMS: PaletteAction[] = [
     id: "nav-settings",
     group: "Quick Navigation",
     title: "School Settings",
-    subtitle: "Branding, logo, sessions & audit logs",
+    subtitle: "Branding, theme, rules & password",
     href: "/dashboard/settings",
     icon: Settings,
     iconColor: "text-slate-600 bg-slate-100",
+  },
+  {
+    id: "nav-about",
+    group: "Quick Navigation",
+    title: "About ERP & System Info",
+    subtitle: "Version, license quota & tech support",
+    href: "/dashboard/about",
+    icon: Info,
+    iconColor: "text-indigo-600 bg-indigo-50",
   },
 ];
 

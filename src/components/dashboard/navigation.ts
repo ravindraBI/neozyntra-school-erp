@@ -18,6 +18,7 @@ import {
   Home,
   IdCard,
   IndianRupee,
+  Info,
   LayoutDashboard,
   Layers,
   Package,
@@ -142,6 +143,7 @@ export const DASHBOARD_NAV_GROUPS: NavGroup[] = [
         icon: FileSpreadsheet,
       },
       { label: "School Settings", href: "/dashboard/settings", icon: Settings },
+      { label: "About ERP", href: "/dashboard/about", icon: Info },
     ],
   },
 ];

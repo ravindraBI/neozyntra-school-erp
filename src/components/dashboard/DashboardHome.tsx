@@ -7,6 +7,8 @@ import {
   ArrowRight,
   Award,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Circle,
   ClipboardCheck,
   Clock,
@@ -85,6 +87,7 @@ export function DashboardHome() {
     useState<DashboardAnalyticsResponse | null>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
   const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(true);
+  const [checklistExpanded, setChecklistExpanded] = useState(false);
 
   useEffect(() => {
     setClock(readIstClock());
@@ -420,169 +423,169 @@ export function DashboardHome() {
         </section>
       )}
 
-      {/* Compact 2x4 Bento KPI Grid */}
-      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Compact 2x4 Bento KPI Grid (2-col on mobile!) */}
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {/* 1. Active Students */}
         <Link
           href="/dashboard/students"
-          className="erp-card erp-card-interactive group rounded-2xl p-4"
+          className="erp-card erp-card-interactive group rounded-2xl p-3.5 sm:p-5"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px]">
               Active Students
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-200/70">
-              <GraduationCap className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-200/70 sm:h-8 sm:w-8">
+              <GraduationCap className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
           </div>
-          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
+          <p className="mt-2 font-display text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">
             {isLoadingStats ? (
               <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             ) : (
               activeStudents.toLocaleString("en-IN")
             )}
           </p>
-          <p className="mt-1 text-[11px] font-medium tabular-nums text-slate-500">
-            {quotaPct}% of {maxStudents} plan quota
+          <p className="mt-1 truncate text-[10px] font-medium tabular-nums text-slate-500 sm:text-[11px]">
+            {quotaPct}% of {maxStudents} quota
           </p>
         </Link>
 
         {/* 2. Active Teachers */}
         <Link
           href="/dashboard/teachers"
-          className="erp-card erp-card-interactive group rounded-2xl p-4"
+          className="erp-card erp-card-interactive group rounded-2xl p-3.5 sm:p-5"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px]">
               Active Teachers
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600 ring-1 ring-inset ring-sky-200/70">
-              <Users className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 ring-1 ring-inset ring-sky-200/70 sm:h-8 sm:w-8">
+              <Users className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
           </div>
-          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
+          <p className="mt-2 font-display text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">
             {isLoadingStats ? (
               <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             ) : (
               (stats?.teachersCount ?? 0).toLocaleString("en-IN")
             )}
           </p>
-          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 group-hover:underline">
-            Manage faculty <ArrowRight className="h-3 w-3" />
+          <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-sky-600 group-hover:underline sm:text-[11px]">
+            Faculty <ArrowRight className="h-3 w-3" />
           </p>
         </Link>
 
         {/* 3. Active Classes */}
         <Link
           href="/dashboard/classes"
-          className="erp-card erp-card-interactive group rounded-2xl p-4"
+          className="erp-card erp-card-interactive group rounded-2xl p-3.5 sm:p-5"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px]">
               Active Classes
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200/70">
-              <Layers className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200/70 sm:h-8 sm:w-8">
+              <Layers className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
           </div>
-          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
+          <p className="mt-2 font-display text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">
             {isLoadingStats ? (
               <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             ) : (
               (stats?.classesCount ?? 0).toLocaleString("en-IN")
             )}
           </p>
-          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 group-hover:underline">
-            View sections <ArrowRight className="h-3 w-3" />
+          <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 group-hover:underline sm:text-[11px]">
+            Sections <ArrowRight className="h-3 w-3" />
           </p>
         </Link>
 
         {/* 4. TC / Discontinued */}
         <Link
           href="/dashboard/students"
-          className="erp-card erp-card-interactive group rounded-2xl p-4"
+          className="erp-card erp-card-interactive group rounded-2xl p-3.5 sm:p-5"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              TC / Discontinued
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+              TC / Alumni
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">
-              <UserMinus className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200 sm:h-8 sm:w-8">
+              <UserMinus className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
           </div>
-          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
+          <p className="mt-2 font-display text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">
             {isLoadingStats ? (
               <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             ) : (
               (stats?.tcDiscontinuedCount ?? 0).toLocaleString("en-IN")
             )}
           </p>
-          <p className="mt-1 text-[11px] font-medium text-slate-500">
-            Historical alumni records
+          <p className="mt-1 truncate text-[10px] font-medium text-slate-500 sm:text-[11px]">
+            Discontinued / TC
           </p>
         </Link>
 
         {/* 5. Today's Collection */}
         <Link
           href="/dashboard/fees"
-          className="erp-card erp-card-interactive group rounded-2xl p-4"
+          className="erp-card erp-card-interactive group rounded-2xl p-3.5 sm:p-5"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Today&apos;s Collection
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+              Today&apos;s Fees
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200/70">
-              <IndianRupee className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200/70 sm:h-8 sm:w-8">
+              <IndianRupee className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
           </div>
-          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
+          <p className="mt-2 font-display text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">
             {isLoadingStats ? (
               <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             ) : (
               formatINR(stats?.fees.todayCollection ?? 0)
             )}
           </p>
-          <p className="mt-1 text-[11px] font-medium tabular-nums text-emerald-700">
-            Month: {formatINR(stats?.fees.monthCollection ?? 0)}
+          <p className="mt-1 truncate text-[10px] font-medium tabular-nums text-emerald-700 sm:text-[11px]">
+            Mo: {formatINR(stats?.fees.monthCollection ?? 0)}
           </p>
         </Link>
 
         {/* 6. Pending / Overdue Fees */}
         <Link
           href="/dashboard/fees?tab=defaulters"
-          className="erp-card erp-card-interactive group rounded-2xl p-4"
+          className="erp-card erp-card-interactive group rounded-2xl p-3.5 sm:p-5"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px]">
               Pending Fees
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200/70">
-              <IndianRupee className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200/70 sm:h-8 sm:w-8">
+              <IndianRupee className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
           </div>
-          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-rose-600">
+          <p className="mt-2 font-display text-xl font-bold tabular-nums text-rose-600 sm:text-2xl">
             {isLoadingStats ? (
               <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             ) : (
               formatINR(stats?.fees.pendingFees ?? 0)
             )}
           </p>
-          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 group-hover:underline">
-            Open defaulters <ArrowRight className="h-3 w-3" />
+          <p className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-rose-600 group-hover:underline sm:text-[11px]">
+            Defaulters <ArrowRight className="h-3 w-3" />
           </p>
         </Link>
 
         {/* 7. Today's Attendance */}
         <Link
           href="/dashboard/attendance"
-          className="erp-card erp-card-interactive group rounded-2xl p-4"
+          className="erp-card erp-card-interactive group rounded-2xl p-3.5 sm:p-5"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Student Attendance
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+              Attendance
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-200/70">
-              <ClipboardCheck className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-200/70 sm:h-8 sm:w-8">
+              <ClipboardCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
           </div>
           {isLoadingStats ? (
@@ -591,24 +594,21 @@ export function DashboardHome() {
             </p>
           ) : stats && stats.attendance.studentAttendancePct !== null ? (
             <>
-              <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
+              <p className="mt-2 font-display text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">
                 {stats.attendance.studentAttendancePct}%
               </p>
-              <p className="mt-1 text-[11px] font-medium tabular-nums text-slate-500">
-                {stats.attendance.presentStudents}P /{" "}
-                {stats.attendance.absentStudents}A ·{" "}
-                {stats.attendance.classesMarked}/{stats.attendance.totalClasses}{" "}
-                classes
+              <p className="mt-1 truncate text-[10px] font-medium tabular-nums text-slate-500 sm:text-[11px]">
+                {stats.attendance.presentStudents}P/{stats.attendance.absentStudents}A ·{" "}
+                {stats.attendance.classesMarked}/{stats.attendance.totalClasses}
               </p>
             </>
           ) : (
             <>
-              <p className="mt-2 font-display text-lg font-bold text-amber-600">
-                Not Marked
+              <p className="mt-2 font-display text-lg font-bold text-amber-600 sm:text-xl">
+                Unmarked
               </p>
-              <p className="mt-1 text-[11px] font-medium tabular-nums text-slate-500">
-                0/{stats?.attendance.totalClasses ?? stats?.classesCount ?? 0}{" "}
-                classes marked
+              <p className="mt-1 truncate text-[10px] font-medium tabular-nums text-slate-500 sm:text-[11px]">
+                0/{stats?.attendance.totalClasses ?? stats?.classesCount ?? 0} classes
               </p>
             </>
           )}
@@ -617,14 +617,14 @@ export function DashboardHome() {
         {/* 8. Teachers & Staff Today */}
         <Link
           href="/dashboard/attendance?tab=staff"
-          className="erp-card erp-card-interactive group rounded-2xl p-4"
+          className="erp-card erp-card-interactive group rounded-2xl p-3.5 sm:p-5"
         >
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              Staff Present Today
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+              Staff Today
             </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-600 ring-1 ring-inset ring-violet-200/70">
-              <UserCheck className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-violet-50 text-violet-600 ring-1 ring-inset ring-violet-200/70 sm:h-8 sm:w-8">
+              <UserCheck className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </span>
           </div>
           {isLoadingStats ? (
@@ -633,10 +633,10 @@ export function DashboardHome() {
             </p>
           ) : (
             <>
-              <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
+              <p className="mt-2 font-display text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">
                 {stats?.attendance.staffMarked
-                  ? `${stats.attendance.staffPresent} / ${stats.attendance.totalTeachers}`
-                  : `0 / ${stats?.teachersCount ?? 0}`}
+                  ? `${stats.attendance.staffPresent}/${stats.attendance.totalTeachers}`
+                  : `0/${stats?.teachersCount ?? 0}`}
               </p>
               {(stats?.attendance.staffAbsent ?? 0) +
                 (stats?.attendance.staffOnLeave ?? 0) >
@@ -645,14 +645,14 @@ export function DashboardHome() {
                   <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                     {(stats?.attendance.staffAbsent ?? 0) +
                       (stats?.attendance.staffOnLeave ?? 0)}{" "}
-                    Absent Today
+                    Absent
                   </span>
                 </p>
               ) : (
-                <p className="mt-1 text-[11px] font-medium text-slate-500">
+                <p className="mt-1 truncate text-[10px] font-medium text-slate-500 sm:text-[11px]">
                   {!stats?.attendance.staffMarked
-                    ? "Not marked yet"
-                    : "All marked staff present"}
+                    ? "Not marked"
+                    : "All present"}
                 </p>
               )}
             </>
@@ -719,80 +719,109 @@ export function DashboardHome() {
 
       {/* Bottom Row: Onboarding Checklist & Class Strength */}
       <div className="grid gap-4 lg:grid-cols-12">
-        <section className="erp-card rounded-2xl p-5 lg:col-span-7">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                School Readiness Checklist
-              </h2>
-              <p className="text-xs text-slate-500">
-                Live configuration status from your database
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold tabular-nums text-slate-700">
-                {completedCount}/{checklistItems.length}
+        <section className="erp-card rounded-2xl p-4 sm:p-5 lg:col-span-7">
+          {completedCount === checklistItems.length && !checklistExpanded ? (
+            <button
+              type="button"
+              onClick={() => setChecklistExpanded(true)}
+              className="flex w-full items-center justify-between gap-3 rounded-xl bg-emerald-50/90 px-3.5 py-2.5 text-left transition hover:bg-emerald-100/80"
+            >
+              <span className="inline-flex items-center gap-2 text-xs font-bold text-emerald-800">
+                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                School Setup Complete · {completedCount}/{checklistItems.length}
               </span>
-              <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
-                <div
-                  className="h-full rounded-full bg-emerald-500 transition-all duration-300"
-                  style={{ width: `${progressPercent}%` }}
-                />
-              </div>
-            </div>
-          </div>
-
-          <ul className="mt-3 divide-y divide-slate-100">
-            {checklistItems.map((item) => (
-              <li
-                key={item.id}
-                className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
-              >
-                <div className="flex min-w-0 items-start gap-2.5">
-                  {item.done ? (
-                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
-                  ) : (
-                    <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-semibold text-slate-900">
-                      {item.title}
-                    </p>
-                    <p className="truncate text-[11px] text-slate-500">
-                      {item.description}
-                    </p>
-                  </div>
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700">
+                Expand
+                <ChevronDown className="h-3.5 w-3.5" />
+              </span>
+            </button>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    School Readiness Checklist
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Live configuration status from your database
+                  </p>
                 </div>
-                <Link
-                  href={item.href}
-                  className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
-                    item.done
-                      ? "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-                      : "bg-indigo-600 text-white hover:bg-indigo-700"
-                  }`}
-                >
-                  {item.cta}
-                </Link>
-              </li>
-            ))}
-          </ul>
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-bold tabular-nums text-slate-700">
+                    {completedCount}/{checklistItems.length}
+                  </span>
+                  <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                      style={{ width: `${progressPercent}%` }}
+                    />
+                  </div>
+                  {completedCount === checklistItems.length && (
+                    <button
+                      type="button"
+                      onClick={() => setChecklistExpanded(false)}
+                      className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                      aria-label="Collapse checklist"
+                    >
+                      <ChevronUp className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              </div>
 
-          <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3.5">
-            <Link
-              href="/dashboard/settings"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-            >
-              <Settings className="h-3.5 w-3.5 text-slate-500" />
-              Settings
-            </Link>
-            <Link
-              href="/dashboard/import"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
-            >
-              <FileSpreadsheet className="h-3.5 w-3.5" />
-              Bulk Import
-            </Link>
-          </div>
+              <ul className="mt-3 divide-y divide-slate-100">
+                {checklistItems.map((item) => (
+                  <li
+                    key={item.id}
+                    className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      {item.done ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                      ) : (
+                        <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />
+                      )}
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-slate-900">
+                          {item.title}
+                        </p>
+                        <p className="truncate text-[11px] text-slate-500">
+                          {item.description}
+                        </p>
+                      </div>
+                    </div>
+                    <Link
+                      href={item.href}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                        item.done
+                          ? "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          : "bg-indigo-600 text-white hover:bg-indigo-700"
+                      }`}
+                    >
+                      {item.cta}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3.5">
+                <Link
+                  href="/dashboard/settings"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  <Settings className="h-3.5 w-3.5 text-slate-500" />
+                  Settings
+                </Link>
+                <Link
+                  href="/dashboard/import"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                  Bulk Import
+                </Link>
+              </div>
+            </>
+          )}
         </section>
 
         <section className="erp-card rounded-2xl p-5 lg:col-span-5">

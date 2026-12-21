@@ -31,6 +31,7 @@ export function LivePeriodGrid({ istTimeLabel }: LivePeriodGridProps) {
   const [dayOverride, setDayOverride] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<"all" | "running" | "absent">("all");
 
   const loadGrid = useCallback(
     async (periodIdVal: string, dayVal: number | null) => {
@@ -210,28 +211,64 @@ export function LivePeriodGrid({ istTimeLabel }: LivePeriodGridProps) {
           </div>
         ) : (
           <div className="space-y-5">
-            {/* Compact Status Counts */}
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="rounded-full bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-800">
-                Running: {data.stats.runningCount}
-              </span>
-              <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800">
-                Proxy Covered: {data.stats.substitutedCount}
-              </span>
-              {data.stats.teacherAbsentCount > 0 && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 font-bold text-rose-800">
-                  <AlertTriangle className="h-3 w-3" />
-                  Teacher Absent: {data.stats.teacherAbsentCount}
+            {/* Compact Status Counts & Quick Filters */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-800">
+                  Running: {data.stats.runningCount}
                 </span>
-              )}
-              <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600">
-                Free: {data.stats.freePeriodCount}
-              </span>
+                <span className="rounded-full bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-800">
+                  Proxy Covered: {data.stats.substitutedCount}
+                </span>
+                {data.stats.teacherAbsentCount > 0 && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 font-bold text-rose-800">
+                    <AlertTriangle className="h-3 w-3" />
+                    Absent: {data.stats.teacherAbsentCount}
+                  </span>
+                )}
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 font-semibold text-slate-600">
+                  Free: {data.stats.freePeriodCount}
+                </span>
+              </div>
+              <div className="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                {(
+                  [
+                    { id: "all", label: "All" },
+                    { id: "running", label: "Running" },
+                    { id: "absent", label: "Absent" },
+                  ] as const
+                ).map((pill) => (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setStatusFilter(pill.id)}
+                    className={`rounded-md px-2.5 py-1 text-[11px] font-semibold transition ${
+                      statusFilter === pill.id
+                        ? "bg-white text-slate-900 shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    {pill.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Class Cards Grid */}
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {data.grid.map((card) => {
+            {/* Class Cards Grid (2-col on mobile!) */}
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+              {data.grid
+                .filter((card) => {
+                  if (statusFilter === "running") {
+                    return (
+                      card.status === "running" || card.status === "substituted"
+                    );
+                  }
+                  if (statusFilter === "absent") {
+                    return card.status === "teacher_absent";
+                  }
+                  return true;
+                })
+                .map((card) => {
                 if (card.status === "teacher_absent") {
                   return (
                     <div
