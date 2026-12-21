@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
   ArrowRight,
   Award,
-  CalendarCheck2,
   CheckCircle2,
   Circle,
   ClipboardCheck,
@@ -16,15 +16,17 @@ import {
   Layers,
   Loader2,
   Settings,
-  AlertTriangle,
   UserCheck,
   UserMinus,
   Users,
 } from "lucide-react";
+import type { DashboardAnalyticsResponse } from "@/types/analytics";
 import { formatShortDate, getPlanMeta } from "@/components/super-admin/helpers";
-import { formatExamStatusLabel } from "@/types/exams";
 import { formatINR } from "@/lib/fees/calc";
+import { getFirstNameTitleCase, toTitleCase } from "@/lib/format/text";
+import { formatExamStatusLabel } from "@/types/exams";
 import type { DashboardStatsResponse } from "@/types/students";
+import { DashboardCharts } from "./DashboardCharts";
 import { LivePeriodGrid } from "./LivePeriodGrid";
 import { useSchoolContext } from "./SchoolContextProvider";
 
@@ -79,7 +81,10 @@ export function DashboardHome() {
 
   const [clock, setClock] = useState<IstClockState | null>(null);
   const [stats, setStats] = useState<DashboardStatsResponse | null>(null);
+  const [analytics, setAnalytics] =
+    useState<DashboardAnalyticsResponse | null>(null);
   const [isLoadingStats, setIsLoadingStats] = useState(true);
+  const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(true);
 
   useEffect(() => {
     setClock(readIstClock());
@@ -89,32 +94,48 @@ export function DashboardHome() {
 
   useEffect(() => {
     let cancelled = false;
-    async function loadStats() {
+    async function loadDashboard() {
       setIsLoadingStats(true);
+      setIsLoadingAnalytics(true);
+      const qs = activeSessionId
+        ? `?sessionId=${encodeURIComponent(activeSessionId)}`
+        : "";
       try {
-        const qs = activeSessionId
-          ? `?sessionId=${encodeURIComponent(activeSessionId)}`
-          : "";
-        const res = await fetch(`/api/school/dashboard-stats${qs}`, {
-          cache: "no-store",
-        });
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as DashboardStatsResponse;
-        if (!cancelled) setStats(data);
+        const [statsRes, analyticsRes] = await Promise.all([
+          fetch(`/api/school/dashboard-stats${qs}`, { cache: "no-store" }),
+          fetch(`/api/school/dashboard-analytics${qs}`, { cache: "no-store" }),
+        ]);
+
+        if (!cancelled && statsRes.ok) {
+          const data = (await statsRes.json()) as DashboardStatsResponse;
+          setStats(data);
+        }
+        if (!cancelled && analyticsRes.ok) {
+          const data =
+            (await analyticsRes.json()) as DashboardAnalyticsResponse;
+          setAnalytics(data);
+        }
       } finally {
-        if (!cancelled) setIsLoadingStats(false);
+        if (!cancelled) {
+          setIsLoadingStats(false);
+          setIsLoadingAnalytics(false);
+        }
       }
     }
-    void loadStats();
+    void loadDashboard();
     return () => {
       cancelled = true;
     };
   }, [activeSessionId]);
 
   const planMeta = getPlanMeta(school.plan_type);
-  const firstName =
-    (profile.full_name || profile.email || "Admin").trim().split(/\s+/)[0] ||
-    "Admin";
+  const firstName = getFirstNameTitleCase(profile.full_name || profile.email);
+  const displaySchoolName = toTitleCase(school.name) || school.name;
+
+  const canFees =
+    profile.role === "school_admin" || profile.role === "accountant";
+  const canAttendance =
+    profile.role === "school_admin" || profile.role === "teacher";
 
   const activeStudents = stats?.activeStudents ?? 0;
   const maxStudents = stats?.maxStudents ?? school.max_students;
@@ -139,11 +160,11 @@ export function DashboardHome() {
       id: "logo",
       title: "School Logo Uploaded",
       description: logoUploaded
-        ? "Your logo is live in the ERP sidebar."
-        : "Upload a PNG/JPG/WEBP logo (max 2 MB).",
+        ? "Logo is active across sidebar and PDF documents."
+        : "Upload PNG/JPG/WEBP logo (max 2 MB).",
       done: logoUploaded,
       href: "/dashboard/settings?tab=branding",
-      cta: logoUploaded ? "Change Logo" : "Upload Logo",
+      cta: logoUploaded ? "Change" : "Upload",
     },
     {
       id: "timings",
@@ -157,43 +178,43 @@ export function DashboardHome() {
     },
     {
       id: "session",
-      title: "Current Academic Session Active",
+      title: "Current Academic Session",
       description: currentSessionActive
         ? `Current: ${sessions.find((s) => s.is_current)?.name}`
         : "Mark an academic session as current.",
       done: currentSessionActive,
       href: "/dashboard/settings?tab=sessions",
-      cta: currentSessionActive ? "Manage" : "Set Session",
+      cta: currentSessionActive ? "Manage" : "Set",
     },
     {
       id: "classes",
       title: "Classes Added",
       description: classesAdded
-        ? `${stats?.classesCount ?? 0} active class section(s) ready.`
+        ? `${stats?.classesCount ?? 0} active section(s) ready.`
         : "Create or bulk-import classes and sections.",
       done: classesAdded,
       href: "/dashboard/classes",
-      cta: classesAdded ? "Manage" : "Add Classes",
+      cta: classesAdded ? "Manage" : "Add",
     },
     {
       id: "teachers",
       title: "Teachers Added",
       description: teachersAdded
-        ? `${stats?.teachersCount ?? 0} active teacher(s) on board.`
-        : "Add faculty profiles or bulk import from Excel.",
+        ? `${stats?.teachersCount ?? 0} active staff on board.`
+        : "Add faculty profiles or bulk import Excel.",
       done: teachersAdded,
       href: "/dashboard/teachers",
-      cta: teachersAdded ? "Manage" : "Add Teachers",
+      cta: teachersAdded ? "Manage" : "Add",
     },
     {
       id: "students",
-      title: "Students Imported / Admitted",
+      title: "Students Admitted",
       description: studentsAdded
         ? `${activeStudents} active student(s) enrolled.`
-        : "Admit your first student or bulk import from Excel.",
+        : "Admit or bulk import students.",
       done: studentsAdded,
       href: "/dashboard/admissions",
-      cta: studentsAdded ? "Directory" : "Admit Student",
+      cta: studentsAdded ? "Directory" : "Admit",
     },
   ];
 
@@ -207,378 +228,412 @@ export function DashboardHome() {
     ...(stats?.classStrength.map((c) => c.enrolled_count) ?? [1])
   );
 
+  const examPct =
+    stats?.exams.examId && stats.exams.totalScheduledPapers > 0
+      ? Math.min(
+          100,
+          Math.round(
+            (stats.exams.completedPapers / stats.exams.totalScheduledPapers) *
+              100
+          )
+        )
+      : 0;
+
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
-      {/* Greeting & Live IST Clock */}
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+    <div className="mx-auto max-w-[1400px] space-y-5">
+      {/* Compact Hero Command Banner */}
+      <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0B1120] via-[#0F172A] to-[#1E1B4B] px-5 py-5 text-white shadow-lg shadow-slate-900/15 sm:px-6">
+        {/* Ambient radial violet glow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-indigo-500/25 blur-3xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-24 left-1/3 h-48 w-72 rounded-full bg-violet-600/15 blur-3xl"
+        />
+
+        <div className="relative flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-xs font-semibold text-indigo-700">
-                <CalendarCheck2 className="h-3.5 w-3.5" />
-                <span>
-                  Session: {activeSession ? activeSession.name : "Not Set"}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-600">
-                <Clock className="h-3.5 w-3.5 text-slate-400" />
+            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 font-medium text-indigo-200 ring-1 ring-inset ring-white/15 backdrop-blur">
+                <Clock className="h-3 w-3" />
                 <span className="tabular-nums">
                   {clock
                     ? `${clock.dateLabel} · ${clock.timeLabel} IST`
-                    : "Loading IST time..."}
+                    : "Syncing IST clock..."}
                 </span>
               </span>
-            </div>
-
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-              {clock ? clock.greeting : "Welcome"}, {firstName}
-            </h1>
-            <p className="text-sm text-slate-500">
-              {school.name}{" "}
-              <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
+              <span className="rounded-full bg-white/[0.08] px-2.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-slate-200 ring-1 ring-inset ring-white/10">
                 {school.school_code}
               </span>
-            </p>
+            </div>
+
+            <div>
+              <h1 className="text-2xl font-bold tracking-tight text-white sm:text-[26px]">
+                {clock ? clock.greeting : "Welcome"}, {firstName}
+              </h1>
+              <p className="mt-0.5 text-xs font-medium text-slate-300 sm:text-sm">
+                {displaySchoolName}
+                {activeSession ? ` · Session ${activeSession.name}` : ""}
+              </p>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-xs">
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                Plan
-              </p>
-              <p className="mt-0.5 font-semibold text-slate-900">
-                {planMeta.label}
-                {subscription.normalizedStatus === "trial" ? " (Trial)" : ""}
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Compact Glass Plan Chip */}
+            <div className="min-w-[195px] rounded-xl bg-white/[0.07] px-3.5 py-2.5 ring-1 ring-inset ring-white/15 backdrop-blur">
+              <div className="flex items-center justify-between gap-3 text-[11px]">
+                <span className="font-semibold text-white">
+                  {planMeta.label}
+                  {subscription.normalizedStatus === "trial" ? " Trial" : ""}
+                </span>
+                <span className="font-medium tabular-nums text-indigo-200">
+                  {activeStudents}/{maxStudents} students
+                </span>
+              </div>
+              <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    quotaPct >= 95
+                      ? "bg-rose-400"
+                      : quotaPct >= 80
+                        ? "bg-amber-400"
+                        : "bg-gradient-to-r from-indigo-400 to-emerald-400"
+                  }`}
+                  style={{ width: `${quotaPct}%` }}
+                />
+              </div>
+              <p className="mt-1 text-[10px] text-slate-400">
+                Valid until {formatShortDate(subscription.validUntilDate)}
               </p>
             </div>
-            <div className="h-7 w-px bg-slate-200" />
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                Valid Until
-              </p>
-              <p className="mt-0.5 font-semibold text-slate-900">
-                {formatShortDate(subscription.validUntilDate)}
-              </p>
-            </div>
-            <div className="h-7 w-px bg-slate-200" />
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">
-                Max Students
-              </p>
-              <p className="mt-0.5 font-semibold text-slate-900">
-                {maxStudents.toLocaleString("en-IN")}
-              </p>
+
+            {/* Quick CTAs */}
+            <div className="flex flex-wrap items-center gap-2">
+              {canFees && (
+                <Link
+                  href="/dashboard/fees"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-slate-900 shadow-sm transition hover:bg-indigo-50"
+                >
+                  <IndianRupee className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Collect Fee</span>
+                </Link>
+              )}
+              {canAttendance && (
+                <Link
+                  href="/dashboard/attendance"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-500 px-3.5 py-2 text-xs font-bold text-white shadow-sm shadow-indigo-950/50 transition hover:bg-indigo-400"
+                >
+                  <ClipboardCheck className="h-3.5 w-3.5" />
+                  <span>Mark Attendance</span>
+                </Link>
+              )}
             </div>
           </div>
         </div>
       </section>
 
-      {/* Daily Red-Flag Command Strip */}
+      {/* Smart Alert Strip */}
       {stats && (
-        <section className="grid gap-3 sm:grid-cols-3">
+        <section className="grid gap-2.5 sm:grid-cols-3">
           <Link
             href="/dashboard/substitutes"
-            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs font-semibold transition ${
+            className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
               stats.redFlags.uncoveredAbsentPeriods > 0
-                ? "border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100"
-                : "border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50"
+                ? "border-rose-300 bg-rose-50 text-rose-900 shadow-xs hover:bg-rose-100"
+                : "border-emerald-200/70 bg-white text-slate-600 hover:border-emerald-300"
             }`}
           >
             <span className="inline-flex items-center gap-2">
               {stats.redFlags.uncoveredAbsentPeriods > 0 ? (
-                <AlertTriangle className="h-4 w-4 text-rose-600" />
+                <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
               ) : (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
               )}
               <span>Uncovered Absent Periods</span>
             </span>
-            <span className="font-mono text-sm font-bold">
+            <span
+              className={`rounded-full px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                stats.redFlags.uncoveredAbsentPeriods > 0
+                  ? "bg-rose-600 text-white"
+                  : "bg-emerald-50 text-emerald-700"
+              }`}
+            >
               {stats.redFlags.uncoveredAbsentPeriods}
             </span>
           </Link>
 
           <Link
             href="/dashboard/attendance"
-            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs font-semibold transition ${
+            className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
               stats.redFlags.unmarkedAttendanceClasses > 0
-                ? "border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
-                : "border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50"
+                ? "border-amber-300 bg-amber-50 text-amber-900 shadow-xs hover:bg-amber-100"
+                : "border-emerald-200/70 bg-white text-slate-600 hover:border-emerald-300"
             }`}
           >
             <span className="inline-flex items-center gap-2">
               {stats.redFlags.unmarkedAttendanceClasses > 0 ? (
-                <AlertTriangle className="h-4 w-4 text-amber-600" />
+                <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
               ) : (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
               )}
-              <span>Unmarked Attendance Classes</span>
+              <span>Unmarked Classes Today</span>
             </span>
-            <span className="font-mono text-sm font-bold">
+            <span
+              className={`rounded-full px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                stats.redFlags.unmarkedAttendanceClasses > 0
+                  ? "bg-amber-500 text-white"
+                  : "bg-emerald-50 text-emerald-700"
+              }`}
+            >
               {stats.redFlags.unmarkedAttendanceClasses}
             </span>
           </Link>
 
           <Link
             href="/dashboard/fees?tab=defaulters"
-            className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs font-semibold transition ${
+            className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-xs font-semibold transition ${
               stats.redFlags.overdueDefaultersCount > 0
-                ? "border-rose-300 bg-rose-50 text-rose-900 hover:bg-rose-100"
-                : "border-emerald-200 bg-emerald-50/70 text-emerald-800 hover:bg-emerald-50"
+                ? "border-rose-300 bg-rose-50 text-rose-900 shadow-xs hover:bg-rose-100"
+                : "border-emerald-200/70 bg-white text-slate-600 hover:border-emerald-300"
             }`}
           >
             <span className="inline-flex items-center gap-2">
               {stats.redFlags.overdueDefaultersCount > 0 ? (
-                <AlertTriangle className="h-4 w-4 text-rose-600" />
+                <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
               ) : (
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
               )}
               <span>Overdue Fee Defaulters</span>
             </span>
-            <span className="font-mono text-sm font-bold">
+            <span
+              className={`rounded-full px-2 py-0.5 font-mono text-xs font-bold tabular-nums ${
+                stats.redFlags.overdueDefaultersCount > 0
+                  ? "bg-rose-600 text-white"
+                  : "bg-emerald-50 text-emerald-700"
+              }`}
+            >
               {stats.redFlags.overdueDefaultersCount}
             </span>
           </Link>
         </section>
       )}
 
-      {/* Live KPI Row */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {/* Active Students + Plan Usage Progress Bar */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+      {/* Compact 2x4 Bento KPI Grid */}
+      <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 1. Active Students */}
+        <Link
+          href="/dashboard/students"
+          className="erp-card erp-card-interactive group rounded-2xl p-4"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               Active Students
             </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-200">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-200/70">
               <GraduationCap className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
             {isLoadingStats ? (
-              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             ) : (
               activeStudents.toLocaleString("en-IN")
             )}
           </p>
-          <div className="mt-3 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-medium text-slate-500">
-              <span>Plan Usage</span>
-              <span className="tabular-nums">
-                {activeStudents} / {maxStudents} ({quotaPct}%)
-              </span>
-            </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-              <div
-                className={`h-full rounded-full transition-all duration-300 ${
-                  quotaPct >= 95
-                    ? "bg-red-500"
-                    : quotaPct >= 80
-                      ? "bg-amber-500"
-                      : "bg-indigo-600"
-                }`}
-                style={{ width: `${quotaPct}%` }}
-              />
-            </div>
-          </div>
-        </div>
+          <p className="mt-1 text-[11px] font-medium tabular-nums text-slate-500">
+            {quotaPct}% of {maxStudents} plan quota
+          </p>
+        </Link>
 
-        {/* Teachers */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        {/* 2. Active Teachers */}
+        <Link
+          href="/dashboard/teachers"
+          className="erp-card erp-card-interactive group rounded-2xl p-4"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               Active Teachers
             </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600 ring-1 ring-inset ring-sky-200">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-sky-50 text-sky-600 ring-1 ring-inset ring-sky-200/70">
               <Users className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
             {isLoadingStats ? (
-              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             ) : (
               (stats?.teachersCount ?? 0).toLocaleString("en-IN")
             )}
           </p>
-          <Link
-            href="/dashboard/teachers"
-            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline"
-          >
-            <span>Manage staff</span>
-            <ArrowRight className="h-3 w-3" />
-          </Link>
-        </div>
+          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-sky-600 group-hover:underline">
+            Manage faculty <ArrowRight className="h-3 w-3" />
+          </p>
+        </Link>
 
-        {/* Classes */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        {/* 3. Active Classes */}
+        <Link
+          href="/dashboard/classes"
+          className="erp-card erp-card-interactive group rounded-2xl p-4"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               Active Classes
             </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200/70">
               <Layers className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
             {isLoadingStats ? (
-              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             ) : (
               (stats?.classesCount ?? 0).toLocaleString("en-IN")
             )}
           </p>
-          <Link
-            href="/dashboard/classes"
-            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline"
-          >
-            <span>Manage sections</span>
-            <ArrowRight className="h-3 w-3" />
-          </Link>
-        </div>
+          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 group-hover:underline">
+            View sections <ArrowRight className="h-3 w-3" />
+          </p>
+        </Link>
 
-        {/* TC / Discontinued */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        {/* 4. TC / Discontinued */}
+        <Link
+          href="/dashboard/students"
+          className="erp-card erp-card-interactive group rounded-2xl p-4"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               TC / Discontinued
             </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-100 text-slate-600 ring-1 ring-inset ring-slate-200">
               <UserMinus className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
+          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
             {isLoadingStats ? (
-              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             ) : (
               (stats?.tcDiscontinuedCount ?? 0).toLocaleString("en-IN")
             )}
           </p>
-          <Link
-            href="/dashboard/students"
-            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-slate-600 hover:underline"
-          >
-            <span>View directory</span>
-            <ArrowRight className="h-3 w-3" />
-          </Link>
-        </div>
+          <p className="mt-1 text-[11px] font-medium text-slate-500">
+            Historical alumni records
+          </p>
+        </Link>
 
-        {/* Today's Collection — Live Fee KPI */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        {/* 5. Today's Collection */}
+        <Link
+          href="/dashboard/fees"
+          className="erp-card erp-card-interactive group rounded-2xl p-4"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
               Today&apos;s Collection
             </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200/70">
               <IndianRupee className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-3 font-mono text-3xl font-bold tracking-tight text-slate-900">
+          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
             {isLoadingStats ? (
-              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             ) : (
               formatINR(stats?.fees.todayCollection ?? 0)
             )}
           </p>
-          <p className="mt-2 text-[11px] font-medium text-emerald-700">
-            This month:{" "}
-            <span className="font-mono font-semibold">
-              {formatINR(stats?.fees.monthCollection ?? 0)}
-            </span>
+          <p className="mt-1 text-[11px] font-medium tabular-nums text-emerald-700">
+            Month: {formatINR(stats?.fees.monthCollection ?? 0)}
           </p>
-        </div>
+        </Link>
 
-        {/* Pending / Overdue Fees — Live Fee KPI */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        {/* 6. Pending / Overdue Fees */}
+        <Link
+          href="/dashboard/fees?tab=defaulters"
+          className="erp-card erp-card-interactive group rounded-2xl p-4"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Pending / Overdue Fees
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Pending Fees
             </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-50 text-rose-600 ring-1 ring-inset ring-rose-200/70">
               <IndianRupee className="h-4 w-4" />
             </span>
           </div>
-          <p className="mt-3 font-mono text-3xl font-bold tracking-tight text-rose-700">
+          <p className="mt-2 font-display text-2xl font-bold tabular-nums text-rose-600">
             {isLoadingStats ? (
-              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             ) : (
               formatINR(stats?.fees.pendingFees ?? 0)
             )}
           </p>
-          <Link
-            href="/dashboard/fees?tab=defaulters"
-            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-rose-700 hover:underline"
-          >
-            <span>Open Defaulters list</span>
-            <ArrowRight className="h-3 w-3" />
-          </Link>
-        </div>
+          <p className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-rose-600 group-hover:underline">
+            Open defaulters <ArrowRight className="h-3 w-3" />
+          </p>
+        </Link>
 
-        {/* Today's Student Attendance — Live KPI */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        {/* 7. Today's Attendance */}
+        <Link
+          href="/dashboard/attendance"
+          className="erp-card erp-card-interactive group rounded-2xl p-4"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Today&apos;s Attendance
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Student Attendance
             </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-200">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-200/70">
               <ClipboardCheck className="h-4 w-4" />
             </span>
           </div>
           {isLoadingStats ? (
-            <p className="mt-3">
-              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            <p className="mt-2">
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             </p>
           ) : stats && stats.attendance.studentAttendancePct !== null ? (
             <>
-              <p className="mt-3 font-mono text-3xl font-bold tracking-tight text-slate-900">
+              <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
                 {stats.attendance.studentAttendancePct}%
               </p>
-              <p className="mt-1.5 text-[11px] font-medium text-slate-600">
-                <span className="font-semibold text-emerald-700">
-                  {stats.attendance.presentStudents} Present
-                </span>{" "}
-                /{" "}
-                <span className="font-semibold text-rose-700">
-                  {stats.attendance.absentStudents} Absent
-                </span>{" "}
-                · {stats.attendance.classesMarked}/
-                {stats.attendance.totalClasses} Classes Marked
+              <p className="mt-1 text-[11px] font-medium tabular-nums text-slate-500">
+                {stats.attendance.presentStudents}P /{" "}
+                {stats.attendance.absentStudents}A ·{" "}
+                {stats.attendance.classesMarked}/{stats.attendance.totalClasses}{" "}
+                classes
               </p>
             </>
           ) : (
             <>
-              <p className="mt-3 text-lg font-bold tracking-tight text-amber-700">
-                Not Marked Yet
+              <p className="mt-2 font-display text-lg font-bold text-amber-600">
+                Not Marked
               </p>
-              <p className="mt-1 text-[11px] font-medium text-slate-500">
+              <p className="mt-1 text-[11px] font-medium tabular-nums text-slate-500">
                 0/{stats?.attendance.totalClasses ?? stats?.classesCount ?? 0}{" "}
-                Classes Marked today
+                classes marked
               </p>
             </>
           )}
-          <Link
-            href="/dashboard/attendance"
-            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-indigo-700 hover:underline"
-          >
-            <span>Open Attendance</span>
-            <ArrowRight className="h-3 w-3" />
-          </Link>
-        </div>
+        </Link>
 
-        {/* Teachers & Staff Today — Live KPI */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        {/* 8. Teachers & Staff Today */}
+        <Link
+          href="/dashboard/attendance?tab=staff"
+          className="erp-card erp-card-interactive group rounded-2xl p-4"
+        >
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Teachers &amp; Staff Today
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              Staff Present Today
             </span>
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-50 text-sky-600 ring-1 ring-inset ring-sky-200">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-violet-50 text-violet-600 ring-1 ring-inset ring-violet-200/70">
               <UserCheck className="h-4 w-4" />
             </span>
           </div>
           {isLoadingStats ? (
-            <p className="mt-3">
-              <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
+            <p className="mt-2">
+              <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
             </p>
           ) : (
             <>
-              <p className="mt-3 font-mono text-3xl font-bold tracking-tight text-slate-900">
+              <p className="mt-2 font-display text-2xl font-bold tabular-nums text-slate-900">
                 {stats?.attendance.staffMarked
                   ? `${stats.attendance.staffPresent} / ${stats.attendance.totalTeachers}`
                   : `0 / ${stats?.teachersCount ?? 0}`}
@@ -586,139 +641,99 @@ export function DashboardHome() {
               {(stats?.attendance.staffAbsent ?? 0) +
                 (stats?.attendance.staffOnLeave ?? 0) >
               0 ? (
-                <p className="mt-1.5">
-                  <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800">
+                <p className="mt-1">
+                  <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
                     {(stats?.attendance.staffAbsent ?? 0) +
                       (stats?.attendance.staffOnLeave ?? 0)}{" "}
                     Absent Today
                   </span>
                 </p>
               ) : (
-                <p className="mt-1.5 text-[11px] font-medium text-slate-500">
+                <p className="mt-1 text-[11px] font-medium text-slate-500">
                   {!stats?.attendance.staffMarked
-                    ? "Staff attendance not marked yet"
-                    : stats.attendance.staffMarked ===
-                        stats.attendance.staffPresent
-                      ? "All marked staff present"
-                      : `${stats.attendance.staffMarked} of ${stats.attendance.totalTeachers} marked today`}
+                    ? "Not marked yet"
+                    : "All marked staff present"}
                 </p>
               )}
             </>
           )}
+        </Link>
+      </section>
+
+      {/* Interactive Charts Row */}
+      <DashboardCharts analytics={analytics} isLoading={isLoadingAnalytics} />
+
+      {/* Exams & Marks Compact Bar */}
+      <section className="erp-card flex flex-col gap-3 rounded-2xl px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 ring-1 ring-inset ring-amber-200/80">
+            <Award className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs font-bold text-slate-900">
+              Exams &amp; Marks Progress{" "}
+              {stats?.exams.examId ? (
+                <span className="ml-1.5 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700">
+                  {formatExamStatusLabel(stats.exams.examStatus ?? "")}
+                </span>
+              ) : null}
+            </p>
+            <p className="truncate text-[11px] text-slate-500 tabular-nums">
+              {stats?.exams.examId
+                ? `${stats.exams.examName} · ${stats.exams.completedPapers} / ${stats.exams.totalScheduledPapers} subject papers entered`
+                : "No active exam in this session yet."}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {stats?.exams.examId && stats.exams.totalScheduledPapers > 0 && (
+            <div className="flex items-center gap-2">
+              <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-300"
+                  style={{ width: `${examPct}%` }}
+                />
+              </div>
+              <span className="font-mono text-xs font-bold tabular-nums text-slate-700">
+                {examPct}%
+              </span>
+            </div>
+          )}
           <Link
-            href="/dashboard/attendance?tab=staff"
-            className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-sky-700 hover:underline"
+            href={
+              stats?.exams.examId
+                ? `/dashboard/exams?examId=${encodeURIComponent(stats.exams.examId)}`
+                : "/dashboard/exams"
+            }
+            className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#0B1120] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800"
           >
-            <span>Mark / view staff</span>
+            <span>Open Exams</span>
             <ArrowRight className="h-3 w-3" />
           </Link>
         </div>
-
-        {/* Exams & Marks Progress — Live KPI */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:col-span-2 lg:col-span-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200">
-                <Award className="h-5 w-5" />
-              </span>
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Exams &amp; Marks Progress
-                </span>
-                {isLoadingStats ? (
-                  <p className="mt-1">
-                    <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
-                  </p>
-                ) : stats?.exams.examId ? (
-                  <>
-                    <p className="mt-0.5 font-mono text-2xl font-bold tracking-tight text-slate-900">
-                      {stats.exams.completedPapers} /{" "}
-                      {stats.exams.totalScheduledPapers} Papers
-                    </p>
-                    <p className="text-xs font-medium text-slate-500">
-                      {stats.exams.examName} ·{" "}
-                      <span className="font-semibold text-indigo-700">
-                        {formatExamStatusLabel(stats.exams.examStatus ?? "")}
-                      </span>
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="mt-0.5 text-base font-bold text-slate-800">
-                      No Active Exam Yet
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      Create an exam to schedule papers and enter marks.
-                    </p>
-                  </>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              {stats?.exams.examId && stats.exams.totalScheduledPapers > 0 && (
-                <div className="flex items-center gap-2">
-                  <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-100">
-                    <div
-                      className="h-full rounded-full bg-indigo-600 transition-all duration-300"
-                      style={{
-                        width: `${Math.min(
-                          100,
-                          Math.round(
-                            (stats.exams.completedPapers /
-                              stats.exams.totalScheduledPapers) *
-                              100
-                          )
-                        )}%`,
-                      }}
-                    />
-                  </div>
-                  <span className="font-mono text-xs font-semibold text-slate-600">
-                    {Math.round(
-                      (stats.exams.completedPapers /
-                        stats.exams.totalScheduledPapers) *
-                        100
-                    )}
-                    %
-                  </span>
-                </div>
-              )}
-              <Link
-                href={
-                  stats?.exams.examId
-                    ? `/dashboard/exams?examId=${encodeURIComponent(stats.exams.examId)}`
-                    : "/dashboard/exams"
-                }
-                className="inline-flex items-center gap-1 rounded-lg bg-[#0F172A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
-              >
-                <span>Open Exams &amp; Marks</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          </div>
-        </div>
       </section>
 
-      {/* Live Period Command Grid */}
+      {/* Elevated Live Period Command Grid */}
       <LivePeriodGrid istTimeLabel={clock?.timeLabel ?? null} />
 
-      <div className="grid gap-6 lg:grid-cols-12">
-        {/* School Onboarding Checklist */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-7">
-          <div className="flex flex-col gap-2 border-b border-slate-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Bottom Row: Onboarding Checklist & Class Strength */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        <section className="erp-card rounded-2xl p-5 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
-                School Onboarding Checklist
+              <h2 className="text-sm font-bold text-slate-900">
+                School Readiness Checklist
               </h2>
               <p className="text-xs text-slate-500">
-                Live readiness tracked from your database.
+                Live configuration status from your database
               </p>
             </div>
-            <div className="flex items-center gap-2.5">
-              <span className="text-xs font-semibold text-slate-700">
-                {completedCount} / {checklistItems.length}
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-bold tabular-nums text-slate-700">
+                {completedCount}/{checklistItems.length}
               </span>
-              <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-200">
+              <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
                 <div
                   className="h-full rounded-full bg-emerald-500 transition-all duration-300"
                   style={{ width: `${progressPercent}%` }}
@@ -727,96 +742,94 @@ export function DashboardHome() {
             </div>
           </div>
 
-          <ul className="mt-4 divide-y divide-slate-100">
+          <ul className="mt-3 divide-y divide-slate-100">
             {checklistItems.map((item) => (
               <li
                 key={item.id}
-                className="flex flex-col gap-2.5 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
+                className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
               >
-                <div className="flex items-start gap-2.5">
+                <div className="flex min-w-0 items-start gap-2.5">
                   {item.done ? (
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
                   ) : (
                     <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />
                   )}
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-slate-900">
                       {item.title}
                     </p>
-                    <p className="text-xs text-slate-500">{item.description}</p>
+                    <p className="truncate text-[11px] text-slate-500">
+                      {item.description}
+                    </p>
                   </div>
                 </div>
-
                 <Link
                   href={item.href}
-                  className={`inline-flex shrink-0 items-center justify-center gap-1 self-start rounded-lg px-3 py-1 text-xs font-semibold transition sm:self-center ${
+                  className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
                     item.done
-                      ? "border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                      : "bg-[#0F172A] text-white hover:bg-slate-800"
+                      ? "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                      : "bg-indigo-600 text-white hover:bg-indigo-700"
                   }`}
                 >
-                  <span>{item.cta}</span>
-                  <ArrowRight className="h-3 w-3" />
+                  {item.cta}
                 </Link>
               </li>
             ))}
           </ul>
 
-          <div className="mt-5 flex flex-wrap gap-2.5 border-t border-slate-100 pt-4">
+          <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-3.5">
             <Link
               href="/dashboard/settings"
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
             >
               <Settings className="h-3.5 w-3.5 text-slate-500" />
-              <span>School Settings</span>
+              Settings
             </Link>
             <Link
               href="/dashboard/import"
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-indigo-700"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
             >
               <FileSpreadsheet className="h-3.5 w-3.5" />
-              <span>Bulk Data Import</span>
+              Bulk Import
             </Link>
           </div>
         </section>
 
-        {/* Class-wise Strength Overview */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <section className="erp-card rounded-2xl p-5 lg:col-span-5">
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
             <div>
-              <h2 className="text-base font-semibold text-slate-900">
+              <h2 className="text-sm font-bold text-slate-900">
                 Class-wise Strength
               </h2>
               <p className="text-xs text-slate-500">
-                Active enrollments ({stats?.activeSessionName ?? activeSession?.name ?? "Session"})
+                Active enrollments ({activeSession?.name ?? "Session"})
               </p>
             </div>
             <Link
               href="/dashboard/students"
-              className="text-xs font-semibold text-indigo-700 hover:underline"
+              className="text-xs font-semibold text-indigo-600 hover:underline"
             >
               View All
             </Link>
           </div>
 
           {isLoadingStats ? (
-            <div className="flex items-center justify-center py-12 text-xs text-slate-500">
+            <div className="flex items-center justify-center py-10 text-xs text-slate-400">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Loading class strength...
+              Loading strength...
             </div>
           ) : !stats || stats.classStrength.length === 0 ? (
             <div className="py-10 text-center text-xs text-slate-500">
               No active classes yet.{" "}
               <Link
                 href="/dashboard/classes"
-                className="font-semibold text-indigo-700 hover:underline"
+                className="font-semibold text-indigo-600 hover:underline"
               >
                 Add classes
-              </Link>{" "}
-              to track enrollment strength.
+              </Link>
             </div>
           ) : (
-            <ul className="mt-4 max-h-80 space-y-3 overflow-y-auto pr-1">
+            <ul className="mt-3 max-h-64 space-y-2.5 overflow-y-auto pr-1">
               {stats.classStrength.map((cls) => {
                 const pct = Math.round(
                   (cls.enrolled_count / maxClassCount) * 100
@@ -827,13 +840,13 @@ export function DashboardHome() {
                       <span className="font-semibold text-slate-800">
                         {cls.name} - {cls.section}
                       </span>
-                      <span className="font-mono font-semibold text-slate-600">
+                      <span className="font-mono font-bold tabular-nums text-slate-600">
                         {cls.enrolled_count}
                       </span>
                     </div>
-                    <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
                       <div
-                        className="h-full rounded-full bg-indigo-500 transition-all duration-300"
+                        className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-300"
                         style={{
                           width: `${cls.enrolled_count > 0 ? Math.max(pct, 6) : 0}%`,
                         }}

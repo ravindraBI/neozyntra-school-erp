@@ -70,17 +70,17 @@ export function LivePeriodGrid({ istTimeLabel }: LivePeriodGridProps) {
   }, [selectedPeriodId, dayOverride, loadGrid]);
 
   return (
-    <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+    <section className="erp-card overflow-hidden rounded-2xl">
       {/* Header Bar */}
-      <div className="flex flex-col gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-1">
+      <div className="flex flex-col gap-3 border-b border-slate-100 bg-gradient-to-r from-slate-50 to-indigo-50/30 px-5 py-3.5 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-0.5">
           <div className="flex flex-wrap items-center gap-2">
             <CalendarClock className="h-4 w-4 text-indigo-600" />
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-sm font-bold text-slate-900">
               Live Period Command Grid
             </h2>
             {data?.isLiveNow ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-emerald-800">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-700 ring-1 ring-inset ring-emerald-500/30">
                 <span className="relative flex h-2 w-2">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
                   <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-600" />
@@ -88,13 +88,13 @@ export function LivePeriodGrid({ istTimeLabel }: LivePeriodGridProps) {
                 LIVE NOW
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-700">
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-900/5 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-slate-600 ring-1 ring-inset ring-slate-300/70">
                 <Radio className="h-3 w-3" />
-                Preview Mode
+                PREVIEW
               </span>
             )}
             {istTimeLabel && (
-              <span className="font-mono text-xs font-medium text-slate-500">
+              <span className="font-mono text-[11px] font-medium tabular-nums text-slate-500">
                 {istTimeLabel} IST
               </span>
             )}

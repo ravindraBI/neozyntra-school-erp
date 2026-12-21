@@ -2,12 +2,20 @@
 
 @theme inline {
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-canvas: #f6f8fc;
+  --color-obsidian: #0b1120;
+  --color-accent: #4f46e5;
+  --color-accent-light: #6366f1;
 }
 
 :root {
-  --surface-canvas: #f8fafc;
+  --surface-canvas: #f6f8fc;
   --surface-card: #ffffff;
-  --brand-navy: #0f172a;
+  --brand-obsidian: #0b1120;
+  --brand-accent: #4f46e5;
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 20px -12px rgba(15, 23, 42, 0.08);
+  --shadow-card-hover: 0 4px 10px -2px rgba(15, 23, 42, 0.06), 0 14px 28px -14px rgba(79, 70, 229, 0.14);
 }
 
 html,
@@ -17,11 +25,50 @@ body {
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
+h1,
+h2,
+h3 {
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  letter-spacing: -0.025em;
+}
+
+.erp-card {
+  background-color: #ffffff;
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  box-shadow: var(--shadow-card);
+  transition: box-shadow 180ms ease, transform 180ms ease, border-color 180ms ease;
+}
+
+.erp-card-interactive:hover {
+  box-shadow: var(--shadow-card-hover);
+  transform: translateY(-1px);
+  border-color: rgba(199, 210, 254, 0.9);
+}
+
+/* Subtle custom scrollbars for dark sidebar */
+.sidebar-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.sidebar-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.2);
+  border-radius: 9999px;
+}
+.sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(148, 163, 184, 0.38);
+}
+
 @media print {
   html,
   body {
     background-color: #ffffff !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+
+  .erp-card {
+    box-shadow: none !important;
   }
 }
