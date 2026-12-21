@@ -19,6 +19,7 @@ import {
   Phone,
   ShieldAlert,
   ShieldCheck,
+  Smartphone,
   Sparkles,
   Wallet,
 } from "lucide-react";
@@ -178,6 +179,14 @@ export function AboutErpView({ activeStudentsCount }: AboutErpViewProps) {
               </div>
             </div>
           </div>
+
+          <Link
+            href="/download"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-bold text-slate-900 shadow-lg transition hover:bg-indigo-50"
+          >
+            <Smartphone className="h-4 w-4 text-indigo-600" />
+            <span>Download Android App</span>
+          </Link>
         </div>
       </section>
 

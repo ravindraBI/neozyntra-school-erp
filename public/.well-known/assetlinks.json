@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.neozyntra.schoolerp",
+        "sha256_cert_fingerprints": ["3C:60:74:92:96:0F:30:9F:C4:0D:A1:28:1E:F9:D2:4E:A8:0E:BA:39:7E:4A:D4:2E:B2:C3:48:1F:7E:70:C1:EC"]
+      }
+    }]

@@ -35,6 +35,18 @@ function redirectWithCookies(
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // Explicitly allow public download & Android TWA / PWA verification endpoints
+  if (
+    matchesRoute(pathname, "/download") ||
+    pathname.startsWith("/.well-known/") ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/manifest.json" ||
+    pathname === "/sw.js" ||
+    pathname.startsWith("/icons/")
+  ) {
+    return NextResponse.next();
+  }
+
   const isRoot = pathname === "/";
   const isLogin = matchesRoute(pathname, "/login");
   const isSuperAdminRoute = matchesRoute(pathname, "/super-admin");
@@ -132,9 +144,9 @@ export async function middleware(request: NextRequest) {
   return supabaseResponse;
 }
 
-// Exclude /api/*, static assets, manifest/sw, and images so API routes skip redundant middleware queries.
+// Exclude /api/*, /.well-known/*, /download, static assets, manifest/sw, and images.
 export const config = {
   matcher: [
-    "/((?!api/|_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!api/|\\.well-known/|download(?:/|$)|_next/static|_next/image|favicon.ico|sw\\.js|manifest\\.webmanifest|manifest\\.json|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };
