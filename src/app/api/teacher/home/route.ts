@@ -283,5 +283,10 @@ export async function GET(request: Request) {
     recentNotices: visibleNotices.slice(0, 5),
   };
 
-  return NextResponse.json(response, { status: 200 });
+  return NextResponse.json(response, {
+    status: 200,
+    headers: {
+      "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+    },
+  });
 }

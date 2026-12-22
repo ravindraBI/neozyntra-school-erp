@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import useSWR from "swr";
 import {
   AlertCircle,
   CheckCircle2,
@@ -99,45 +100,47 @@ export function StudentsView() {
     return () => window.clearTimeout(t);
   }, [searchInput]);
 
-  const fetchStudents = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams();
-      if (activeSessionId) params.set("sessionId", activeSessionId);
-      if (searchQuery) params.set("search", searchQuery);
-      if (classFilter !== "all") params.set("classId", classFilter);
-      params.set("status", statusTab);
-      params.set("page", String(page));
-      params.set("pageSize", String(pageSize));
+  const swrKey = useMemo(() => {
+    const params = new URLSearchParams();
+    if (activeSessionId) params.set("sessionId", activeSessionId);
+    if (searchQuery) params.set("search", searchQuery);
+    if (classFilter !== "all") params.set("classId", classFilter);
+    params.set("status", statusTab);
+    params.set("page", String(page));
+    params.set("pageSize", String(pageSize));
+    return `/api/school/students?${params.toString()}`;
+  }, [activeSessionId, searchQuery, classFilter, statusTab, page]);
 
-      const res = await fetch(`/api/school/students?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const data = (await res.json().catch(() => ({}))) as Partial<
-        StudentsListResponse & { error?: string }
-      >;
-      if (!res.ok || !data.students) {
-        setError(data.error || `Failed to load students (HTTP ${res.status}).`);
-        return;
-      }
-      setStudents(data.students);
-      setTotal(data.total ?? 0);
-      setClasses(data.classes ?? []);
-      setSessionLabel(data.activeSessionName ?? activeSession?.name ?? null);
-      if (data.statusCounts) setStatusCounts(data.statusCounts);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Network error loading students."
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [activeSessionId, activeSession?.name, searchQuery, classFilter, statusTab, page]);
+  const {
+    data: swrData,
+    error: swrError,
+    isLoading: swrLoading,
+    mutate: mutateStudents,
+  } = useSWR<StudentsListResponse>(swrKey);
 
   useEffect(() => {
-    void fetchStudents();
-  }, [fetchStudents]);
+    setIsLoading(swrLoading && !swrData);
+  }, [swrLoading, swrData]);
+
+  useEffect(() => {
+    if (swrError) {
+      setError(swrError instanceof Error ? swrError.message : "Failed to load students.");
+    }
+  }, [swrError]);
+
+  useEffect(() => {
+    if (!swrData?.students) return;
+    setError(null);
+    setStudents(swrData.students);
+    setTotal(swrData.total ?? 0);
+    setClasses(swrData.classes ?? []);
+    setSessionLabel(swrData.activeSessionName ?? activeSession?.name ?? null);
+    if (swrData.statusCounts) setStatusCounts(swrData.statusCounts);
+  }, [swrData, activeSession?.name]);
+
+  const fetchStudents = useCallback(async () => {
+    await mutateStudents();
+  }, [mutateStudents]);
 
   async function handleExportExcel() {
     setIsExporting(true);

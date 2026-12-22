@@ -27,6 +27,7 @@ import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import { formatTimeInput } from "@/lib/school/validation";
+import { compressImageFile } from "@/lib/utils/compress-image";
 import { createClient as createBrowserSupabase } from "@/lib/supabase/client";
 import { formatRoleLabel } from "@/types/auth";
 import {
@@ -187,8 +188,9 @@ export function SchoolSettingsView({
     setUploadingKind(kind);
     setNotice(null);
     try {
+      const compressed = await compressImageFile(file, "branding");
       const fd = new FormData();
-      fd.append("file", file);
+      fd.append("file", compressed);
       if (kind !== "logo") fd.append("kind", kind);
 
       const url =

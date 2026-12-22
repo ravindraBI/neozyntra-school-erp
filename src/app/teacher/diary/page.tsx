@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import useSWR from "swr";
 import { AlertCircle, CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { getTodayIstString } from "@/lib/attendance/format";
@@ -89,53 +90,59 @@ export default function TeacherDiaryPage() {
     priority: "normal",
   });
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      if (tab === "logbook") {
-        const res = await fetch(
-          `/api/teacher/logbook?date=${encodeURIComponent(date)}`,
-          { cache: "no-store" }
-        );
-        const json = await res.json();
-        setLogs(json.entries ?? []);
-        setClasses(json.classes ?? []);
-        setSubjects(json.subjects ?? []);
-        setLogForm((f) => ({
-          ...f,
-          class_id: f.class_id || json.classes?.[0]?.id || "",
-          subject_id: f.subject_id || json.subjects?.[0]?.id || "",
-        }));
-      } else if (tab === "plans") {
-        const res = await fetch("/api/teacher/lesson-plans", { cache: "no-store" });
-        const json = await res.json();
-        setPlans(json.plans ?? []);
-        setClasses(json.classes ?? []);
-        setSubjects(json.subjects ?? []);
-        setPlanForm((f) => ({
-          ...f,
-          class_id: f.class_id || json.classes?.[0]?.id || "",
-          subject_id: f.subject_id || json.subjects?.[0]?.id || "",
-        }));
-      } else {
-        const res = await fetch("/api/teacher/notices", { cache: "no-store" });
-        const json = await res.json();
-        setNotices(json.notices ?? []);
-        setClasses(json.classes ?? []);
-        setNoticeForm((f) => ({
-          ...f,
-          class_id: f.class_id || json.classes?.[0]?.id || "",
-        }));
-      }
-    } finally {
-      setLoading(false);
-    }
-  }, [tab, date]);
+  const diaryKey =
+    tab === "logbook"
+      ? `/api/teacher/logbook?date=${encodeURIComponent(date)}`
+      : tab === "plans"
+      ? "/api/teacher/lesson-plans"
+      : "/api/teacher/notices";
+
+  const {
+    data: swrDiary,
+    isLoading: swrLoading,
+    mutate: mutateDiary,
+  } = useSWR<{
+    entries?: LogEntry[];
+    plans?: PlanItem[];
+    notices?: NoticeItem[];
+    classes?: Opt[];
+    subjects?: Opt[];
+  }>(diaryKey);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    setLoading(swrLoading && !swrDiary);
+  }, [swrLoading, swrDiary]);
+
+  useEffect(() => {
+    if (!swrDiary) return;
+    if (swrDiary.classes) setClasses(swrDiary.classes);
+    if (swrDiary.subjects) setSubjects(swrDiary.subjects);
+    if (tab === "logbook") {
+      setLogs(swrDiary.entries ?? []);
+      setLogForm((f) => ({
+        ...f,
+        class_id: f.class_id || swrDiary.classes?.[0]?.id || "",
+        subject_id: f.subject_id || swrDiary.subjects?.[0]?.id || "",
+      }));
+    } else if (tab === "plans") {
+      setPlans(swrDiary.plans ?? []);
+      setPlanForm((f) => ({
+        ...f,
+        class_id: f.class_id || swrDiary.classes?.[0]?.id || "",
+        subject_id: f.subject_id || swrDiary.subjects?.[0]?.id || "",
+      }));
+    } else {
+      setNotices(swrDiary.notices ?? []);
+      setNoticeForm((f) => ({
+        ...f,
+        class_id: f.class_id || swrDiary.classes?.[0]?.id || "",
+      }));
+    }
+  }, [swrDiary, tab]);
+
+  const loadData = async () => {
+    await mutateDiary();
+  };
 
   async function saveLog(e: React.FormEvent) {
     e.preventDefault();

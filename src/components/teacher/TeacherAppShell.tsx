@@ -8,20 +8,20 @@ import {
 } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useSWRConfig } from "swr";
 import {
   Award,
+  Bell,
   BookOpenText,
   ClipboardCheck,
+  ClipboardList,
   Home,
-  LayoutGrid,
-  Moon,
-  RefreshCw,
-  Sun,
+  Plus,
+  User,
+  X,
 } from "lucide-react";
-import { LogoutButton } from "@/components/auth/LogoutButton";
-import { useTheme } from "@/components/theme/ThemeProvider";
 import type { TeacherContextPayload } from "@/lib/auth/require-teacher";
-import { toTitleCase } from "@/lib/format/text";
+import { getFirstNameTitleCase, toTitleCase } from "@/lib/format/text";
 
 interface TeacherClientCtx extends TeacherContextPayload {
   refreshTick: number;
@@ -38,18 +38,45 @@ export function useTeacherContext(): TeacherClientCtx {
   return v;
 }
 
-const TABS = [
-  { href: "/teacher", label: "Home", icon: Home, exact: true },
+const FAB_ITEMS = [
   {
+    label: "Take Attendance",
     href: "/teacher/attendance",
-    label: "Attendance",
     icon: ClipboardCheck,
-    exact: false,
+    color: "bg-sky-50 text-sky-600",
   },
-  { href: "/teacher/marks", label: "Marks", icon: Award, exact: false },
-  { href: "/teacher/diary", label: "Diary", icon: BookOpenText, exact: false },
-  { href: "/teacher/more", label: "More", icon: LayoutGrid, exact: false },
-] as const;
+  {
+    label: "Add Daily Logbook",
+    href: "/teacher/diary?tab=logbook",
+    icon: ClipboardList,
+    color: "bg-emerald-50 text-emerald-600",
+  },
+  {
+    label: "Enter Exam Marks",
+    href: "/teacher/marks",
+    icon: Award,
+    color: "bg-amber-50 text-amber-600",
+  },
+  {
+    label: "Post Class Notice",
+    href: "/teacher/diary?tab=notices",
+    icon: Bell,
+    color: "bg-rose-50 text-rose-600",
+  },
+];
+
+function getIstGreeting(): string {
+  const h = Number(
+    new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      hour12: false,
+    }).format(new Date())
+  );
+  if (h < 12) return "Good Morning";
+  if (h < 17) return "Good Afternoon";
+  return "Good Evening";
+}
 
 export function TeacherAppShell({
   initialContext,
@@ -59,110 +86,183 @@ export function TeacherAppShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const { resolvedTheme, toggleLightDark } = useTheme();
+  const { mutate } = useSWRConfig();
   const [refreshTick, setRefreshTick] = useState(0);
-  const [spinning, setSpinning] = useState(false);
+  const [fabOpen, setFabOpen] = useState(false);
 
   const { school, teacher } = initialContext;
-  const displayTeacher = toTitleCase(teacher.full_name) || teacher.full_name;
+  const firstName = getFirstNameTitleCase(teacher.full_name);
   const displaySchool = toTitleCase(school.name) || school.name;
+  const initials = (teacher.full_name || "T").slice(0, 1).toUpperCase();
 
   function triggerRefresh() {
-    setSpinning(true);
     setRefreshTick((t) => t + 1);
-    window.setTimeout(() => setSpinning(false), 600);
+    void mutate((key) => typeof key === "string" && key.startsWith("/api/teacher"));
   }
+
+  const isActive = (href: string, exact = false) =>
+    exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
   return (
     <TeacherCtx.Provider
       value={{ ...initialContext, refreshTick, triggerRefresh }}
     >
-      <div className="min-h-screen bg-[#F6F8FC] dark:bg-[#090D16]">
-        {/* Mobile App Centered Frame on Desktop, Full-width on Phone */}
-        <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col bg-[#F6F8FC] shadow-2xl shadow-slate-950/10 dark:bg-[#090D16]">
-          {/* Sticky Top App Bar */}
-          <header className="sticky top-0 z-20 flex items-center justify-between gap-2 border-b border-slate-200/80 bg-white/90 px-3.5 py-2.5 backdrop-blur-lg dark:border-slate-800 dark:bg-[#0B1120]/90">
-            <div className="flex min-w-0 items-center gap-2.5">
-              {school.logo_url ? (
-                /* eslint-disable-next-line @next/next/no-img-element */
-                <img
-                  src={school.logo_url}
-                  alt={displaySchool}
-                  className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain ring-1 ring-slate-200"
-                />
-              ) : (
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-xs font-black text-white">
-                  {displaySchool.slice(0, 2).toUpperCase()}
-                </div>
-              )}
-              <div className="min-w-0">
-                <p className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
-                  {displayTeacher}
-                </p>
-                <p className="truncate text-[10px] font-medium text-slate-500 dark:text-slate-400">
-                  {teacher.specialization || teacher.designation} ·{" "}
-                  <span className="font-mono">{teacher.emp_code}</span>
-                </p>
-              </div>
+      <div className="min-h-screen bg-[#F5F7FF] dark:bg-[#0B1120]">
+        <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col bg-[#F5F7FF] dark:bg-[#0B1120] sm:shadow-2xl sm:shadow-slate-950/10">
+          {/* Clean Airy Native Header */}
+          <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-[#F5F7FF]/90 px-4 pb-2.5 pt-3.5 backdrop-blur-lg dark:bg-[#0B1120]/90">
+            <div className="min-w-0">
+              <p className="truncate text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+                {getIstGreeting()}, {firstName} 👋
+              </p>
+              <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                {teacher.specialization || teacher.designation} · {displaySchool}
+              </p>
             </div>
 
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                onClick={triggerRefresh}
-                aria-label="Refresh data"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+            <div className="flex shrink-0 items-center gap-2">
+              <Link
+                href="/teacher/diary?tab=notices"
+                aria-label="View notices"
+                className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-200/80 bg-white text-slate-600 shadow-xs transition hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
               >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${spinning ? "animate-spin" : ""}`}
-                />
-              </button>
-              <button
-                type="button"
-                onClick={toggleLightDark}
-                aria-label="Toggle theme"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                <Bell className="h-4 w-4" />
+                <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white dark:ring-slate-900" />
+              </Link>
+              <Link
+                href="/teacher/more"
+                aria-label="Teacher profile"
+                className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#3B5BFD] to-[#5B4DF7] text-sm font-extrabold text-white shadow-md shadow-indigo-500/25 ring-2 ring-white dark:ring-slate-800"
               >
-                {resolvedTheme === "dark" ? (
-                  <Sun className="h-3.5 w-3.5 text-amber-400" />
+                {teacher.photo_url ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={teacher.photo_url}
+                    alt={firstName}
+                    className="h-full w-full object-cover"
+                  />
                 ) : (
-                  <Moon className="h-3.5 w-3.5" />
+                  initials
                 )}
-              </button>
-              <div className="hidden sm:block">
-                <LogoutButton variant="light" />
-              </div>
+              </Link>
             </div>
           </header>
 
-          {/* Main Scrollable Content */}
-          <main className="flex-1 px-3.5 py-4 pb-24">{children}</main>
+          {/* Main Content */}
+          <main className="flex-1 px-4 py-3 pb-28">{children}</main>
 
-          {/* Persistent 5-Tab Mobile Bottom Navigation */}
+          {/* Quick Action Bottom Sheet */}
+          {fabOpen && (
+            <div
+              className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/45 p-3 pb-24 backdrop-blur-[2px]"
+              onClick={() => setFabOpen(false)}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-4 shadow-2xl dark:border-slate-800 dark:bg-[#111827]"
+              >
+                <div className="mb-3 flex items-center justify-between px-1">
+                  <p className="text-sm font-bold text-slate-900 dark:text-white">
+                    Teacher Quick Actions
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setFabOpen(false)}
+                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {FAB_ITEMS.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <Link
+                        key={item.label}
+                        href={item.href}
+                        onClick={() => setFabOpen(false)}
+                        className="flex items-center gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-xs font-bold text-slate-800 transition hover:bg-indigo-50 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-100"
+                      >
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${item.color}`}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <span>{item.label}</span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Floating Rounded Bottom Navigation with Center Elevated Indigo + FAB */}
           <nav
             aria-label="Teacher App Navigation"
-            className="fixed bottom-0 left-1/2 z-30 flex w-full max-w-lg -translate-x-1/2 items-center justify-around border-t border-slate-200/80 bg-white/95 px-1 py-1.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-lg dark:border-slate-800 dark:bg-[#0B1120]/95"
+            className="fixed bottom-[max(0.625rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[calc(100%-1.5rem)] max-w-[calc(32rem-1.5rem)] -translate-x-1/2 items-center justify-around rounded-3xl border border-slate-200/80 bg-white/95 px-2 py-2 shadow-xl shadow-slate-900/10 backdrop-blur-xl dark:border-slate-800 dark:bg-[#0F172A]/95"
           >
-            {TABS.map((t) => {
-              const Icon = t.icon;
-              const active = t.exact
-                ? pathname === t.href
-                : pathname === t.href || pathname.startsWith(`${t.href}/`);
-              return (
-                <Link
-                  key={t.href}
-                  href={t.href}
-                  className={`flex flex-1 flex-col items-center gap-0.5 rounded-xl py-1 text-[10px] font-semibold transition ${
-                    active
-                      ? "text-indigo-600 dark:text-indigo-400"
-                      : "text-slate-500 dark:text-slate-400"
-                  }`}
-                >
-                  <Icon className="h-5 w-5" />
-                  <span>{t.label}</span>
-                </Link>
-              );
-            })}
+            <Link
+              href="/teacher"
+              className={`flex flex-1 flex-col items-center gap-0.5 py-0.5 text-[10px] font-bold transition ${
+                isActive("/teacher", true)
+                  ? "text-[#3B5BFD] dark:text-indigo-400"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              <Home className="h-5 w-5" />
+              <span>Home</span>
+            </Link>
+
+            <Link
+              href="/teacher/attendance"
+              className={`flex flex-1 flex-col items-center gap-0.5 py-0.5 text-[10px] font-bold transition ${
+                isActive("/teacher/attendance")
+                  ? "text-[#3B5BFD] dark:text-indigo-400"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              <ClipboardCheck className="h-5 w-5" />
+              <span>Attendance</span>
+            </Link>
+
+            {/* Elevated Center Indigo + FAB */}
+            <button
+              type="button"
+              onClick={() => setFabOpen((v) => !v)}
+              aria-label="Quick actions"
+              className="-mt-7 flex h-13 w-13 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#3B5BFD] to-[#5B4DF7] text-white shadow-lg shadow-indigo-500/40 ring-4 ring-[#F5F7FF] transition active:scale-95 dark:ring-[#0B1120]"
+            >
+              <Plus
+                className={`h-6 w-6 transition-transform duration-200 ${
+                  fabOpen ? "rotate-45" : ""
+                }`}
+              />
+            </button>
+
+            <Link
+              href="/teacher/diary"
+              className={`flex flex-1 flex-col items-center gap-0.5 py-0.5 text-[10px] font-bold transition ${
+                isActive("/teacher/diary")
+                  ? "text-[#3B5BFD] dark:text-indigo-400"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              <BookOpenText className="h-5 w-5" />
+              <span>Diary</span>
+            </Link>
+
+            <Link
+              href="/teacher/more"
+              className={`flex flex-1 flex-col items-center gap-0.5 py-0.5 text-[10px] font-bold transition ${
+                isActive("/teacher/more")
+                  ? "text-[#3B5BFD] dark:text-indigo-400"
+                  : "text-slate-500 dark:text-slate-400"
+              }`}
+            >
+              <User className="h-5 w-5" />
+              <span>Profile</span>
+            </Link>
           </nav>
         </div>
       </div>

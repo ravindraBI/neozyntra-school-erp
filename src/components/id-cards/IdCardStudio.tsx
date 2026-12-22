@@ -24,6 +24,7 @@ import {
   type IdCardPerson,
 } from "@/types/sprint4b";
 import { IdCardRenderer } from "./IdCardRenderer";
+import { compressImageFile } from "@/lib/utils/compress-image";
 
 type StudioTab = "students" | "teachers" | "template";
 
@@ -154,8 +155,12 @@ export function IdCardStudio() {
     setNotice(null);
     setUploadingId(targetId || "logo");
     try {
+      const compressed = await compressImageFile(
+        file,
+        targetType === "logo" ? "branding" : "photo"
+      );
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", compressed);
       form.append("targetType", targetType);
       form.append("targetId", targetId);
 

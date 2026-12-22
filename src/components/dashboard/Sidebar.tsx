@@ -4,11 +4,20 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Sparkles } from "lucide-react";
+import { getPlanMeta } from "@/components/super-admin/helpers";
 import { toTitleCase } from "@/lib/format/text";
 import { DASHBOARD_NAV_GROUPS } from "./navigation";
 import { useSchoolContext } from "./SchoolContextProvider";
 
 const STORAGE_KEY = "nz_sidebar_groups_v1";
+
+const GROUP_DISPLAY_TITLE: Record<string, string> = {
+  overview: "MENU",
+  academics: "ACADEMICS",
+  "daily-ops": "DAILY OPS",
+  "finance-exams": "FINANCE & EXAMS",
+  "admin-docs": "ADMIN & DOCS",
+};
 
 function getSchoolInitials(name: string): string {
   const words = name
@@ -33,7 +42,7 @@ interface SidebarProps {
 
 export function Sidebar({ onNavigate }: SidebarProps) {
   const pathname = usePathname();
-  const { school, activeSession } = useSchoolContext();
+  const { school, activeSession, subscription } = useSchoolContext();
   const [logoFailed, setLogoFailed] = useState(false);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
@@ -44,7 +53,6 @@ export function Sidebar({ onNavigate }: SidebarProps) {
     return defaults;
   });
 
-  // Restore saved accordion states on mount (client-only to avoid hydration mismatch)
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(STORAGE_KEY);
@@ -57,7 +65,6 @@ export function Sidebar({ onNavigate }: SidebarProps) {
     }
   }, []);
 
-  // Always keep the active route's group expanded
   useEffect(() => {
     const activeGroup = DASHBOARD_NAV_GROUPS.find((g) =>
       g.items.some((item) => isNavItemActive(pathname, item.href))
@@ -87,17 +94,12 @@ export function Sidebar({ onNavigate }: SidebarProps) {
 
   const showLogo = Boolean(school.logo_url) && !logoFailed;
   const displaySchoolName = toTitleCase(school.name) || school.name;
+  const planMeta = getPlanMeta(school.plan_type);
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-[#0B1120] text-slate-200">
-      {/* Subtle Top Indigo Ambient Glow */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -top-20 left-1/2 h-48 w-64 -translate-x-1/2 rounded-full bg-indigo-500/20 blur-3xl"
-      />
-
-      {/* Dynamic School Brand Header */}
-      <div className="relative border-b border-white/10 px-4 py-4">
+    <div className="relative flex h-full flex-col overflow-hidden border-r border-slate-200/70 bg-white text-slate-700 dark:border-slate-800 dark:bg-[#0F172A] dark:text-slate-200">
+      {/* Minimalist School Brand Header */}
+      <div className="border-b border-slate-100 px-4 py-4 dark:border-slate-800">
         <Link
           href="/dashboard"
           onClick={onNavigate}
@@ -109,19 +111,19 @@ export function Sidebar({ onNavigate }: SidebarProps) {
               src={school.logo_url!}
               alt={`${displaySchoolName} logo`}
               onError={() => setLogoFailed(true)}
-              className="h-10 w-10 shrink-0 rounded-xl bg-white object-cover ring-2 ring-white/15 transition group-hover:ring-indigo-400/50"
+              className="h-10 w-10 shrink-0 rounded-2xl bg-white object-contain p-0.5 shadow-sm ring-1 ring-slate-200/80 dark:ring-slate-700"
             />
           ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-sm font-bold text-white shadow-lg shadow-indigo-500/25 ring-1 ring-white/15">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3B5BFD] to-[#4F46E5] text-sm font-bold text-white shadow-md shadow-indigo-500/25">
               {getSchoolInitials(displaySchoolName)}
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-sm font-semibold leading-snug text-white">
+            <p className="truncate text-sm font-bold leading-snug text-slate-900 dark:text-white">
               {displaySchoolName}
             </p>
-            <div className="mt-1 flex items-center gap-1.5">
-              <span className="inline-flex items-center rounded-md bg-white/[0.07] px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-indigo-300 ring-1 ring-inset ring-white/10">
+            <div className="mt-0.5 flex items-center gap-1.5">
+              <span className="inline-flex items-center rounded-md bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
                 {school.school_code}
               </span>
             </div>
@@ -132,7 +134,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       {/* Collapsible Grouped Navigation */}
       <nav
         aria-label="School ERP Navigation"
-        className="sidebar-scroll relative flex-1 space-y-2.5 overflow-y-auto px-3 py-4"
+        className="sidebar-scroll relative flex-1 space-y-3 overflow-y-auto px-3 py-4"
       >
         {DASHBOARD_NAV_GROUPS.map((group) => {
           const isOpen = openGroups[group.id] ?? true;
@@ -146,13 +148,13 @@ export function Sidebar({ onNavigate }: SidebarProps) {
                 type="button"
                 onClick={() => toggleGroup(group.id)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-[0.09em] text-slate-400 transition hover:bg-white/[0.04] hover:text-slate-200"
+                className="flex w-full items-center justify-between rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400 transition hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300"
               >
-                <span className={groupHasActive ? "text-indigo-300" : ""}>
-                  {group.title}
+                <span className={groupHasActive ? "text-indigo-600 dark:text-indigo-400" : ""}>
+                  {GROUP_DISPLAY_TITLE[group.id] ?? group.title}
                 </span>
                 <ChevronDown
-                  className={`h-3 w-3 text-slate-500 transition-transform duration-200 ${
+                  className={`h-3 w-3 transition-transform duration-200 ${
                     isOpen ? "rotate-0" : "-rotate-90"
                   }`}
                 />
@@ -169,28 +171,17 @@ export function Sidebar({ onNavigate }: SidebarProps) {
                         <Link
                           href={item.href}
                           onClick={onNavigate}
-                          title={item.comingSoon ? "Coming soon" : undefined}
-                          className={`group relative flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium transition-all duration-150 ${
+                          className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold transition-all duration-150 ${
                             active
-                              ? "bg-gradient-to-r from-indigo-600/90 to-indigo-500/40 text-white shadow-sm shadow-indigo-950/50 ring-1 ring-inset ring-indigo-400/30"
-                              : item.comingSoon
-                                ? "text-slate-500 hover:bg-white/[0.04] hover:text-slate-300"
-                                : "text-slate-300 hover:bg-white/[0.06] hover:text-white"
+                              ? "bg-gradient-to-r from-[#3B5BFD] to-[#4F46E5] text-white shadow-md shadow-indigo-500/25"
+                              : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
                           }`}
                         >
-                          {active && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-indigo-300 shadow-[0_0_8px_rgba(165,180,252,0.8)]"
-                            />
-                          )}
                           <Icon
                             className={`h-4 w-4 shrink-0 transition-colors ${
                               active
                                 ? "text-white"
-                                : item.comingSoon
-                                  ? "text-slate-600 group-hover:text-slate-400"
-                                  : "text-slate-400 group-hover:text-indigo-300"
+                                : "text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300"
                             }`}
                           />
                           <span className="truncate">{item.label}</span>
@@ -205,21 +196,40 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         })}
       </nav>
 
-      {/* Compact Footer */}
-      <div className="relative border-t border-white/10 bg-black/20 px-3.5 py-3">
-        <div className="flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <p className="text-[10px] font-medium uppercase tracking-wider text-slate-500">
-              Active Session
-            </p>
-            <p className="truncate font-mono text-xs font-semibold tabular-nums text-slate-200">
-              {activeSession?.name ?? "Not Set"}
-            </p>
+      {/* Compact Dark Navy Plan & Session Card */}
+      <div className="p-3">
+        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0F172A] to-[#1E1B4B] p-3.5 text-white shadow-lg">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-indigo-500/30 blur-2xl"
+          />
+          <div className="relative flex items-center justify-between gap-2">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-indigo-300">
+                {planMeta.label}
+                {subscription.normalizedStatus === "trial" ? " Trial" : ""}
+              </p>
+              <p className="font-mono text-xs font-bold tabular-nums text-white">
+                {activeSession?.name ?? "No Session"}
+              </p>
+            </div>
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-white/10 text-indigo-200">
+              <Sparkles className="h-3.5 w-3.5" />
+            </span>
           </div>
-          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-500/15 px-2 py-1 text-[10px] font-semibold text-indigo-300 ring-1 ring-inset ring-indigo-400/25">
-            <Sparkles className="h-2.5 w-2.5" />
-            NeoZyntra
-          </span>
+          <div className="relative mt-2.5 flex items-center justify-between text-[10px] text-slate-300">
+            <span>Max Quota</span>
+            <span className="font-mono font-bold tabular-nums text-white">
+              {school.max_students} students
+            </span>
+          </div>
+          <Link
+            href="/dashboard/about"
+            onClick={onNavigate}
+            className="relative mt-2.5 block rounded-xl bg-white/10 py-1.5 text-center text-[11px] font-semibold text-white transition hover:bg-white/20"
+          >
+            License &amp; Support
+          </Link>
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import useSWR from "swr";
 import {
   AlertCircle,
   CheckCircle2,
@@ -45,30 +46,33 @@ export function BellScheduleTab({ onPeriodsChanged }: BellScheduleTabProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const loadPeriods = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/school/periods", { cache: "no-store" });
-      const data = (await res.json().catch(() => ({}))) as {
-        periods?: SchoolPeriodRecord[];
-        error?: string;
-      };
-      if (!res.ok || !data.periods) {
-        setError(data.error || "Failed to load bell schedule.");
-        return;
-      }
-      setPeriods(data.periods);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const {
+    data: swrPeriods,
+    error: swrError,
+    isLoading: swrLoading,
+    mutate: mutatePeriods,
+  } = useSWR<{ periods?: SchoolPeriodRecord[] }>("/api/school/periods");
 
   useEffect(() => {
-    void loadPeriods();
-  }, [loadPeriods]);
+    setIsLoading(swrLoading && !swrPeriods);
+  }, [swrLoading, swrPeriods]);
+
+  useEffect(() => {
+    if (swrError) {
+      setError(swrError instanceof Error ? swrError.message : "Failed to load bell schedule.");
+    }
+  }, [swrError]);
+
+  useEffect(() => {
+    if (swrPeriods?.periods) {
+      setError(null);
+      setPeriods(swrPeriods.periods);
+    }
+  }, [swrPeriods]);
+
+  const loadPeriods = useCallback(async () => {
+    await mutatePeriods();
+  }, [mutatePeriods]);
 
   function openCreate() {
     const nextNum =

@@ -20,6 +20,7 @@
     "react-dom": "^19.2.9",
     "recharts": "^3.11.3",
     "server-only": "^0.0.1",
+    "swr": "^2.5.1",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {

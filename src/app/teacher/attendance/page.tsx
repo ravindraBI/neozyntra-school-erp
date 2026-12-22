@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
+import useSWR from "swr";
 import {
   AlertCircle,
   CheckCircle2,
@@ -33,9 +34,8 @@ interface StudentRow {
 
 export default function TeacherAttendancePage() {
   const searchParams = useSearchParams();
-  const { session, school, refreshTick } = useTeacherContext();
+  const { session, school } = useTeacherContext();
 
-  const [classes, setClasses] = useState<TeacherAssignedClass[]>([]);
   const [classId, setClassId] = useState(searchParams.get("classId") ?? "");
   const [date, setDate] = useState(getTodayIstString());
   const [rows, setRows] = useState<StudentRow[]>([]);
@@ -45,71 +45,68 @@ export default function TeacherAttendancePage() {
   const [error, setError] = useState<string | null>(null);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
-  useEffect(() => {
-    let cancelled = false;
-    async function init() {
-      const res = await fetch("/api/teacher/home", { cache: "no-store" });
-      const json = (await res.json().catch(() => ({}))) as {
-        assignedClasses?: TeacherAssignedClass[];
-      };
-      if (cancelled || !res.ok) return;
-      const list = json.assignedClasses ?? [];
-      setClasses(list);
-      setClassId((prev) =>
-        prev && list.some((c) => c.id === prev) ? prev : list[0]?.id ?? ""
-      );
-    }
-    void init();
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshTick]);
-
-  const loadRoster = useCallback(async () => {
-    if (!classId) {
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    setSavedMsg(null);
-    try {
-      const res = await fetch(
-        `/api/school/attendance/students?classId=${encodeURIComponent(
-          classId
-        )}&date=${encodeURIComponent(date)}&sessionId=${encodeURIComponent(
-          session.id
-        )}`,
-        { cache: "no-store" }
-      );
-      const json = (await res.json().catch(() => ({}))) as {
-        students?: StudentRow[];
-        error?: string;
-      };
-      if (!res.ok || !json.students) {
-        setError(json.error || "Failed to load class roster.");
-        return;
-      }
-      setRows(json.students);
-      const next: Record<string, AttStatus> = {};
-      for (const s of json.students) {
-        if (
-          s.status === "present" ||
-          s.status === "absent" ||
-          s.status === "late"
-        ) {
-          next[s.student_id] = s.status;
-        }
-      }
-      setDraft(next);
-    } finally {
-      setLoading(false);
-    }
-  }, [classId, date, session.id]);
+  const { data: homeData } = useSWR<{
+    assignedClasses?: TeacherAssignedClass[];
+  }>("/api/teacher/home");
+  const classes = useMemo(
+    () => homeData?.assignedClasses ?? [],
+    [homeData?.assignedClasses]
+  );
 
   useEffect(() => {
-    void loadRoster();
-  }, [loadRoster]);
+    setClassId((prev) =>
+      prev && classes.some((c) => c.id === prev) ? prev : classes[0]?.id ?? ""
+    );
+  }, [classes]);
+
+  const rosterKey = classId
+    ? `/api/school/attendance/students?classId=${encodeURIComponent(
+        classId
+      )}&date=${encodeURIComponent(date)}&sessionId=${encodeURIComponent(
+        session.id
+      )}`
+    : null;
+
+  const {
+    data: rosterData,
+    error: rosterErr,
+    isLoading: rosterLoading,
+    mutate: mutateRoster,
+  } = useSWR<{ students?: StudentRow[] }>(rosterKey);
+
+  useEffect(() => {
+    setLoading(rosterLoading && !rosterData);
+  }, [rosterLoading, rosterData]);
+
+  useEffect(() => {
+    if (rosterErr) {
+      setError(
+        rosterErr instanceof Error
+          ? rosterErr.message
+          : "Failed to load class roster."
+      );
+    }
+  }, [rosterErr]);
+
+  useEffect(() => {
+    if (!rosterData?.students) return;
+    setRows(rosterData.students);
+    const next: Record<string, AttStatus> = {};
+    for (const s of rosterData.students) {
+      if (
+        s.status === "present" ||
+        s.status === "absent" ||
+        s.status === "late"
+      ) {
+        next[s.student_id] = s.status;
+      }
+    }
+    setDraft(next);
+  }, [rosterData]);
+
+  const loadRoster = async () => {
+    await mutateRoster();
+  };
 
   function markAllPresent() {
     const next: Record<string, AttStatus> = {};

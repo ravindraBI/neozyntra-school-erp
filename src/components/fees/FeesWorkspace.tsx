@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
+import useSWR from "swr";
 import {
   IndianRupee,
   Layers,
@@ -56,7 +57,16 @@ export function FeesWorkspace({
   );
   const [selectedStudentForCollection, setSelectedStudentForCollection] =
     useState<string | null>(initialStudentId);
-  const [summary, setSummary] = useState<FeesSummaryStats | null>(null);
+
+  const summaryKey = canAccess
+    ? `/api/school/fees/dues?summaryOnly=true${
+        activeSessionId ? `&sessionId=${encodeURIComponent(activeSessionId)}` : ""
+      }`
+    : null;
+  const { data: summaryRes, mutate: mutateSummary } = useSWR<{
+    summary?: FeesSummaryStats;
+  }>(summaryKey);
+  const summary = summaryRes?.summary ?? null;
 
   const selectTab = useCallback((tab: FeesTabKey) => {
     setActiveTab(tab);
@@ -70,19 +80,8 @@ export function FeesWorkspace({
 
   const loadSummary = useCallback(async () => {
     if (!canAccess) return;
-    const params = new URLSearchParams({ summaryOnly: "true" });
-    if (activeSessionId) params.set("sessionId", activeSessionId);
-    const res = await fetch(`/api/school/fees/dues?${params.toString()}`, {
-      cache: "no-store",
-    });
-    if (!res.ok) return;
-    const data = (await res.json()) as { summary?: FeesSummaryStats };
-    if (data.summary) setSummary(data.summary);
-  }, [activeSessionId, canAccess]);
-
-  useEffect(() => {
-    void loadSummary();
-  }, [loadSummary]);
+    await mutateSummary();
+  }, [canAccess, mutateSummary]);
 
   if (!canAccess) {
     return (

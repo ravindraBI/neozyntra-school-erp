@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import { RegisterSW } from "@/components/pwa/RegisterSW";
+import { SWRProvider } from "@/components/providers/SWRProvider";
 import { ThemeProvider } from "@/components/theme/ThemeProvider";
 import "./globals.css";
 
@@ -69,8 +70,10 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }}
         />
       </head>
-      <body className="min-h-screen bg-[#F6F8FC] font-sans text-slate-900 antialiased dark:bg-[#090D16] dark:text-slate-100">
-        <ThemeProvider>{children}</ThemeProvider>
+      <body className="min-h-screen bg-[#F4F6FB] font-sans text-slate-900 antialiased dark:bg-[#090D16] dark:text-slate-100">
+        <ThemeProvider>
+          <SWRProvider>{children}</SWRProvider>
+        </ThemeProvider>
         <RegisterSW />
       </body>
     </html>

@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import useSWR from "swr";
 import { AlertCircle, CheckCircle2, Loader2, Lock, Save } from "lucide-react";
-import { useTeacherContext } from "@/components/teacher/TeacherAppShell";
 import { getGradeFromPercentage } from "@/lib/exams/grading";
 import { toTitleCase } from "@/lib/format/text";
 
@@ -34,43 +34,32 @@ interface MarksRow {
 }
 
 export default function TeacherMarksPage() {
-  const { refreshTick } = useTeacherContext();
-  const [exams, setExams] = useState<ExamOpt[]>([]);
-  const [schedules, setSchedules] = useState<SchedOpt[]>([]);
   const [examId, setExamId] = useState("");
   const [scheduleId, setScheduleId] = useState("");
   const [rows, setRows] = useState<MarksRow[]>([]);
   const [draft, setDraft] = useState<
     Record<string, { theory: string; practical: string; is_absent: boolean }>
   >({});
-  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
 
+  const { data: examsMeta, isLoading: metaLoading } = useSWR<{
+    exams?: ExamOpt[];
+    schedules?: SchedOpt[];
+  }>("/api/teacher/exams");
+  const exams = useMemo(() => examsMeta?.exams ?? [], [examsMeta?.exams]);
+  const schedules = useMemo(
+    () => examsMeta?.schedules ?? [],
+    [examsMeta?.schedules]
+  );
+
   useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      setLoading(true);
-      const res = await fetch("/api/teacher/exams", { cache: "no-store" });
-      const json = (await res.json().catch(() => ({}))) as {
-        exams?: ExamOpt[];
-        schedules?: SchedOpt[];
-      };
-      if (cancelled) return;
-      const ex = json.exams ?? [];
-      const sc = json.schedules ?? [];
-      setExams(ex);
-      setSchedules(sc);
-      const firstExam = ex[0]?.id ?? "";
-      setExamId((prev) => (prev && ex.some((e) => e.id === prev) ? prev : firstExam));
-      setLoading(false);
-    }
-    void load();
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshTick]);
+    const firstExam = exams[0]?.id ?? "";
+    setExamId((prev) =>
+      prev && exams.some((e) => e.id === prev) ? prev : firstExam
+    );
+  }, [exams]);
 
   const examSchedules = useMemo(
     () => schedules.filter((s) => s.exam_id === examId),
@@ -89,48 +78,52 @@ export default function TeacherMarksPage() {
   const activeSched = examSchedules.find((s) => s.id === scheduleId);
   const isLocked = activeExam?.status === "published";
 
-  const loadMarks = useCallback(async () => {
-    if (!scheduleId) {
-      setRows([]);
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    setMsg(null);
-    try {
-      const res = await fetch(
-        `/api/school/exams/marks?examScheduleId=${encodeURIComponent(scheduleId)}`,
-        { cache: "no-store" }
-      );
-      const json = (await res.json().catch(() => ({}))) as {
-        students?: MarksRow[];
-        error?: string;
-      };
-      if (!res.ok || !json.students) {
-        setError(json.error || "Failed to load marks sheet.");
-        return;
-      }
-      setRows(json.students);
-      const next: Record<
-        string,
-        { theory: string; practical: string; is_absent: boolean }
-      > = {};
-      for (const s of json.students) {
-        next[s.student_id] = {
-          theory: s.theory_marks !== null ? String(s.theory_marks) : "",
-          practical: s.practical_marks !== null ? String(s.practical_marks) : "",
-          is_absent: s.is_absent,
-        };
-      }
-      setDraft(next);
-    } finally {
-      setLoading(false);
-    }
-  }, [scheduleId]);
+  const {
+    data: marksData,
+    error: marksErr,
+    isLoading: marksLoading,
+    mutate: mutateMarks,
+  } = useSWR<{ students?: MarksRow[] }>(
+    scheduleId
+      ? `/api/school/exams/marks?examScheduleId=${encodeURIComponent(scheduleId)}`
+      : null
+  );
+
+  const loading = (metaLoading && !examsMeta) || (marksLoading && !marksData);
 
   useEffect(() => {
-    void loadMarks();
-  }, [loadMarks]);
+    if (marksErr) {
+      setError(
+        marksErr instanceof Error
+          ? marksErr.message
+          : "Failed to load marks sheet."
+      );
+    }
+  }, [marksErr]);
+
+  useEffect(() => {
+    if (!marksData?.students) {
+      if (!scheduleId) setRows([]);
+      return;
+    }
+    setRows(marksData.students);
+    const next: Record<
+      string,
+      { theory: string; practical: string; is_absent: boolean }
+    > = {};
+    for (const s of marksData.students) {
+      next[s.student_id] = {
+        theory: s.theory_marks !== null ? String(s.theory_marks) : "",
+        practical: s.practical_marks !== null ? String(s.practical_marks) : "",
+        is_absent: s.is_absent,
+      };
+    }
+    setDraft(next);
+  }, [marksData, scheduleId]);
+
+  const loadMarks = async () => {
+    await mutateMarks();
+  };
 
   async function handleSave() {
     if (!activeSched || isLocked) return;
