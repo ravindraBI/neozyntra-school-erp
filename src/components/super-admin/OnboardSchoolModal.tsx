@@ -15,6 +15,10 @@ import {
   X,
 } from "lucide-react";
 import {
+  DEFAULT_PLAN_CATALOG,
+  type PlanCatalogItem,
+} from "@/types/platform";
+import {
   PLAN_TYPES,
   type OnboardSchoolResponse,
   type PlanType,
@@ -33,6 +37,7 @@ import {
 interface OnboardSchoolModalProps {
   open: boolean;
   today: string;
+  planCatalog?: PlanCatalogItem[];
   onClose: () => void;
   onSuccess: (school: SchoolDirectoryItem, auditWarning?: string) => void;
 }
@@ -51,9 +56,12 @@ interface SuccessCredentials {
 export function OnboardSchoolModal({
   open,
   today,
+  planCatalog,
   onClose,
   onSuccess,
 }: OnboardSchoolModalProps) {
+  const catalog =
+    planCatalog && planCatalog.length > 0 ? planCatalog : DEFAULT_PLAN_CATALOG;
   const [schoolName, setSchoolName] = useState("");
   const [schoolCode, setSchoolCode] = useState("");
   const [phone, setPhone] = useState("");
@@ -114,9 +122,14 @@ export function OnboardSchoolModal({
 
   function handlePlanChange(nextPlan: PlanType) {
     setPlanType(nextPlan);
-    setMaxStudents(String(PLAN_META[nextPlan].defaultStudents));
+    const matched = catalog.find((item) => item.key === nextPlan);
+    setMaxStudents(
+      String(matched?.max_students ?? PLAN_META[nextPlan].defaultStudents)
+    );
     if (nextPlan === "trial") {
       setValidUntil(addDaysIso(today, 14));
+    } else {
+      setValidUntil(addDaysIso(today, 365));
     }
   }
 
@@ -491,11 +504,14 @@ export function OnboardSchoolModal({
                       disabled={isSubmitting}
                       className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:bg-slate-100"
                     >
-                      {PLAN_TYPES.map((plan) => (
-                        <option key={plan} value={plan}>
-                          {PLAN_META[plan].label}
-                        </option>
-                      ))}
+                      {PLAN_TYPES.map((plan) => {
+                        const cat = catalog.find((c) => c.key === plan);
+                        return (
+                          <option key={plan} value={plan}>
+                            {cat ? `${cat.name} (₹${cat.price_yearly.toLocaleString("en-IN")}/yr · ${cat.max_students} max)` : PLAN_META[plan].label}
+                          </option>
+                        );
+                      })}
                     </select>
                   </div>
 

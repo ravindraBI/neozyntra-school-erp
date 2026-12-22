@@ -168,14 +168,27 @@ html.dark main .text-slate-500 {
 html.dark main input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
 html.dark main select,
 html.dark main textarea,
+html.dark div[role="dialog"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]),
+html.dark div[role="dialog"] select,
+html.dark div[role="dialog"] textarea,
 html.dark header select {
   background-color: #0f172a !important;
   border-color: #334155 !important;
   color: #f1f5f9 !important;
 }
 html.dark main input::placeholder,
-html.dark main textarea::placeholder {
+html.dark main textarea::placeholder,
+html.dark div[role="dialog"] input::placeholder,
+html.dark div[role="dialog"] textarea::placeholder {
   color: #64748b !important;
+}
+html.dark div[role="dialog"] label,
+html.dark div[role="dialog"] legend,
+html.dark div[role="dialog"] dt {
+  color: #cbd5e1 !important;
+}
+html.dark div[role="dialog"] .bg-white {
+  background-color: #111827 !important;
 }
 html.dark main tbody tr:hover {
   background-color: rgba(30, 41, 59, 0.55) !important;

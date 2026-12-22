@@ -44,6 +44,8 @@ export interface SchoolDirectoryItem {
   updated_at: string;
   current_session: AcademicSessionSummary | null;
   primary_admin: PrimaryAdminSummary | null;
+  student_count: number;
+  teacher_count: number;
 }
 
 export interface SchoolsSummaryCounts {
@@ -54,6 +56,11 @@ export interface SchoolsSummaryCounts {
   locked: number;
   suspended: number;
   expired: number;
+  totalStudents: number;
+  totalTeachers: number;
+  revenueAllTime: number;
+  revenueThisMonth: number;
+  totalPaymentsCount: number;
 }
 
 export interface SchoolsListResponse {

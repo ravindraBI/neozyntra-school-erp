@@ -16,11 +16,13 @@ import {
   X,
 } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
+import { PlatformAnnouncementBanner } from "./PlatformAnnouncementBanner";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
 
 interface DashboardShellProps {
   children: ReactNode;
+  announcementBanner?: string | null;
 }
 
 const FAB_ACTIONS = [
@@ -56,7 +58,10 @@ const FAB_ACTIONS = [
   },
 ];
 
-export function DashboardShell({ children }: DashboardShellProps) {
+export function DashboardShell({
+  children,
+  announcementBanner,
+}: DashboardShellProps) {
   const pathname = usePathname();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -122,6 +127,10 @@ export function DashboardShell({ children }: DashboardShellProps) {
           onOpenMobileMenu={() => setDrawerOpen(true)}
           onOpenSearch={() => setSearchOpen(true)}
         />
+
+        {announcementBanner && (
+          <PlatformAnnouncementBanner message={announcementBanner} />
+        )}
 
         <main className="flex-1 px-4 py-5 pb-28 print:p-0 sm:px-6 md:pb-8 lg:px-7">
           {children}

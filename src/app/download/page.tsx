@@ -11,15 +11,20 @@ import {
   Download,
   ExternalLink,
   IndianRupee,
+  MessageCircle,
   ShieldCheck,
   Smartphone,
   Sparkles,
 } from "lucide-react";
+import { getPublicPlatformSettings } from "@/lib/super-admin/platform-settings";
+import {
+  DEFAULT_APK_DOWNLOAD_URL,
+  DOWNLOAD_PAGE_URL,
+  normalizeWhatsAppDigits,
+  sanitizeHttpUrl,
+} from "@/types/platform";
 
-const APK_DOWNLOAD_URL =
-  "https://github.com/ravindraBI/neozyntra-school-releases/releases/download/v1.0.0/NeoZyntra-School-v1.0.apk";
-const DOWNLOAD_PAGE_URL = "https://neozyntra-school-erp.vercel.app/download";
-const APP_VERSION = "v1.0 · Android APK";
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Download NeoZyntra School App (Android APK)",
@@ -43,33 +48,41 @@ const TEACHER_FEATURES = [
   "My Students directory (Call/WhatsApp) & class notices",
 ];
 
-const INSTALL_STEPS = [
-  {
-    step: "1",
-    title: "Tap Download APK",
-    desc: "Download the verified NeoZyntra-School-v1.0.apk file directly to your Android phone.",
-  },
-  {
-    step: "2",
-    title: "Allow Unknown Sources (if prompted)",
-    desc: "Open the downloaded file and allow 'Install from this source' in Android Settings.",
-  },
-  {
-    step: "3",
-    title: "Login with School Credentials",
-    desc: "Sign in using your registered email & password. Principals and Teachers land on their own workspace automatically.",
-  },
-];
-
 export default async function DownloadPage() {
-  const qrDataUrl = await QRCode.toDataURL(DOWNLOAD_PAGE_URL, {
-    width: 240,
-    margin: 2,
-    color: {
-      dark: "#0B1120",
-      light: "#FFFFFF",
+  const [platform, qrDataUrl] = await Promise.all([
+    getPublicPlatformSettings(),
+    QRCode.toDataURL(DOWNLOAD_PAGE_URL, {
+      width: 240,
+      margin: 2,
+      color: {
+        dark: "#0B1120",
+        light: "#FFFFFF",
+      },
+    }),
+  ]);
+
+  const apkUrl =
+    sanitizeHttpUrl(platform.apk_download_url) || DEFAULT_APK_DOWNLOAD_URL;
+  const apkBadge = `${platform.apk_version} · Android APK`;
+  const waDigits = normalizeWhatsAppDigits(platform.support_whatsapp);
+
+  const installSteps = [
+    {
+      step: "1",
+      title: "Tap Download APK",
+      desc: `Download the verified ${platform.apk_version} APK file directly to your Android phone.`,
     },
-  });
+    {
+      step: "2",
+      title: "Allow Unknown Sources (if prompted)",
+      desc: "Open the downloaded file and allow 'Install from this source' in Android Settings.",
+    },
+    {
+      step: "3",
+      title: "Login with School Credentials",
+      desc: "Sign in using your registered email & password. Principals and Teachers land on their own workspace automatically.",
+    },
+  ];
 
   return (
     <div className="min-h-screen bg-[#070B14] text-slate-100">
@@ -91,15 +104,15 @@ export default async function DownloadPage() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/icons/icon-192.png"
-                alt="NeoZyntra School ERP logo"
+                alt={`${platform.brand_name} logo`}
                 className="h-9 w-9 rounded-xl shadow-lg ring-1 ring-white/15"
               />
               <div>
                 <p className="text-sm font-bold tracking-tight text-white">
-                  NeoZyntra
+                  {platform.brand_name}
                 </p>
                 <p className="text-[10px] font-medium uppercase tracking-wider text-indigo-300">
-                  School ERP
+                  {platform.company_name}
                 </p>
               </div>
             </div>
@@ -120,7 +133,7 @@ export default async function DownloadPage() {
                 <div className="flex flex-wrap items-center gap-2.5">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 font-mono text-[11px] font-bold text-emerald-300 ring-1 ring-inset ring-emerald-400/30">
                     <Sparkles className="h-3 w-3" />
-                    {APP_VERSION}
+                    {apkBadge}
                   </span>
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-3 py-1 text-[11px] font-semibold text-indigo-200 ring-1 ring-inset ring-indigo-400/25">
                     <ShieldCheck className="h-3.5 w-3.5" />
@@ -132,12 +145,12 @@ export default async function DownloadPage() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src="/icons/icon-192.png"
-                    alt="NeoZyntra School App icon"
+                    alt={`${platform.brand_name} icon`}
                     className="hidden h-16 w-16 shrink-0 rounded-2xl shadow-xl ring-2 ring-indigo-400/30 sm:block"
                   />
                   <div>
                     <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-                      NeoZyntra School ERP
+                      {platform.brand_name}
                     </h1>
                     <p className="mt-1.5 text-sm font-medium text-indigo-200 sm:text-base">
                       One App for Principals, Admins &amp; Teachers
@@ -146,15 +159,15 @@ export default async function DownloadPage() {
                 </div>
 
                 <p className="max-w-xl text-sm leading-relaxed text-slate-300">
-                  Run your entire school from your pocket — live period command
-                  grid, instant fee collection, 1-tap attendance with WhatsApp
-                  alerts, marks entry, CW/HW diary, and real-time sync with your
-                  cloud ERP.
+                  {platform.tagline}. Run your entire school from your pocket —
+                  live period command grid, instant fee collection, 1-tap
+                  attendance with WhatsApp alerts, marks entry, CW/HW diary, and
+                  real-time cloud sync.
                 </p>
 
-                <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center">
+                <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:flex-wrap sm:items-center">
                   <a
-                    href={APK_DOWNLOAD_URL}
+                    href={apkUrl}
                     className="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-indigo-500 to-violet-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-indigo-600/30 transition hover:from-indigo-400 hover:to-violet-500 active:scale-[0.98]"
                   >
                     <Download className="h-4 w-4" />
@@ -168,11 +181,25 @@ export default async function DownloadPage() {
                     <ExternalLink className="h-4 w-4 text-indigo-300" />
                     <span>Open Web App</span>
                   </Link>
+
+                  {waDigits && (
+                    <a
+                      href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
+                        `Hello ${platform.company_name}, I need help installing the ${platform.brand_name} Android App.`
+                      )}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/15 px-5 py-3.5 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                    >
+                      <MessageCircle className="h-4 w-4" />
+                      <span>Install Help</span>
+                    </a>
+                  )}
                 </div>
 
                 <p className="text-[11px] text-slate-400">
-                  Android 8.0+ recommended · Signed APK hosted on GitHub Releases
-                  · Always syncs live with your school database.
+                  Android 8.0+ recommended · Signed APK · Always syncs live with
+                  your school database.
                 </p>
               </div>
 
@@ -182,7 +209,7 @@ export default async function DownloadPage() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={qrDataUrl}
-                    alt="Scan to open NeoZyntra School App download page"
+                    alt={`Scan to open ${platform.brand_name} download page`}
                     className="h-40 w-40"
                   />
                 </div>
@@ -277,7 +304,7 @@ export default async function DownloadPage() {
               Takes under 60 seconds on any Android smartphone.
             </p>
             <div className="mt-5 grid gap-4 md:grid-cols-3">
-              {INSTALL_STEPS.map((item) => (
+              {installSteps.map((item) => (
                 <div
                   key={item.step}
                   className="rounded-2xl border border-white/10 bg-white/[0.03] p-4"
@@ -299,17 +326,14 @@ export default async function DownloadPage() {
           {/* Footer */}
           <footer className="mt-10 flex flex-col items-center justify-between gap-2 border-t border-white/10 pt-6 text-center text-xs text-slate-500 sm:flex-row sm:text-left">
             <p>
-              &copy; {new Date().getFullYear()} NeoZyntra School ERP · Powered by
-              NeoZyntra Tech Solution
+              &copy; {new Date().getFullYear()} {platform.brand_name} · Powered
+              by {platform.company_name}
             </p>
             <div className="flex items-center gap-4">
               <Link href="/login" className="hover:text-indigo-300">
                 Sign In
               </Link>
-              <a
-                href={APK_DOWNLOAD_URL}
-                className="hover:text-indigo-300"
-              >
+              <a href={apkUrl} className="hover:text-indigo-300">
                 Direct APK Link
               </a>
             </div>

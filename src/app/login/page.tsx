@@ -7,6 +7,7 @@ import {
 import { LoginForm } from "@/components/auth/LoginForm";
 import { getAuthErrorMessage } from "@/lib/auth/routing";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { getPublicPlatformSettings } from "@/lib/super-admin/platform-settings";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const rawError = Array.isArray(params.error) ? params.error[0] : params.error;
   const initialError = getAuthErrorMessage(rawError);
   const configured = isSupabaseConfigured();
+  const platform = await getPublicPlatformSettings();
 
   return (
     <main className="grid min-h-screen bg-slate-50 lg:grid-cols-12">
@@ -59,9 +61,9 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </div>
           <div>
             <p className="text-base font-semibold tracking-tight text-white">
-              NeoZyntra School ERP
+              {platform.brand_name}
             </p>
-            <p className="text-xs text-slate-400">Multi-Tenant SaaS Platform</p>
+            <p className="text-xs text-slate-400">{platform.company_name}</p>
           </div>
         </div>
 
@@ -71,8 +73,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               Unified school operations, built for reliability.
             </h1>
             <p className="max-w-md text-sm leading-relaxed text-slate-300">
-              Sign in with your school or platform credentials to access your
-              dedicated workspace with real-time security enforcement.
+              {platform.tagline}. Sign in with your school or platform
+              credentials to access your dedicated workspace.
             </p>
           </div>
 
@@ -94,8 +96,8 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         </div>
 
         <p className="relative z-10 text-xs text-slate-500">
-          &copy; {new Date().getFullYear()} NeoZyntra School ERP. All rights
-          reserved.
+          &copy; {new Date().getFullYear()} {platform.brand_name} ·{" "}
+          {platform.company_name}
         </p>
       </section>
 

@@ -48,6 +48,11 @@ interface RawAdminRecord {
   created_at: string;
 }
 
+interface RawPaymentSummaryRow {
+  amount: number | string;
+  created_at: string;
+}
+
 export function deriveEffectiveStatus(
   rawStatus: string,
   validUntilDate: string,
@@ -76,7 +81,9 @@ export function toSchoolDirectoryItem(
   row: RawSchoolRecord,
   currentSession: AcademicSessionSummary | null,
   primaryAdmin: PrimaryAdminSummary | null,
-  todayDate: string
+  todayDate: string,
+  studentCount = 0,
+  teacherCount = 0
 ): SchoolDirectoryItem {
   const validUntilDate = extractDateOnly(row.valid_until) ?? row.valid_until;
   const effectiveStatus = deriveEffectiveStatus(
@@ -104,19 +111,29 @@ export function toSchoolDirectoryItem(
     updated_at: row.updated_at,
     current_session: currentSession,
     primary_admin: primaryAdmin,
+    student_count: studentCount,
+    teacher_count: teacherCount,
   };
 }
 
 export function computeSchoolsSummary(
-  schools: SchoolDirectoryItem[]
+  schools: SchoolDirectoryItem[],
+  revenueAllTime = 0,
+  revenueThisMonth = 0,
+  totalPaymentsCount = 0
 ): SchoolsSummaryCounts {
   let active = 0;
   let trial = 0;
   let expiringSoon = 0;
   let suspended = 0;
   let expired = 0;
+  let totalStudents = 0;
+  let totalTeachers = 0;
 
   for (const school of schools) {
+    totalStudents += school.student_count;
+    totalTeachers += school.teacher_count;
+
     if (school.effective_status === "suspended") {
       suspended += 1;
     } else if (school.effective_status === "expired") {
@@ -142,42 +159,81 @@ export function computeSchoolsSummary(
     locked: suspended + expired,
     suspended,
     expired,
+    totalStudents,
+    totalTeachers,
+    revenueAllTime,
+    revenueThisMonth,
+    totalPaymentsCount,
   };
 }
 
+function getIstMonthPrefix(isoTimestamp: string): string {
+  const date = new Date(isoTimestamp);
+  if (Number.isNaN(date.getTime())) return isoTimestamp.slice(0, 7);
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+  }).format(date);
+}
+
 /**
- * Fetches all schools with their current academic session and primary school_admin profile.
+ * Fetches all schools with their current academic session, primary admin,
+ * active student/teacher counts, and platform revenue aggregates.
  * Caller MUST verify `super_admin` role BEFORE passing the admin Supabase client here.
  */
 export async function getSchoolsDirectory(
   supabaseAdmin: SupabaseClient
 ): Promise<SchoolsListResponse> {
   const today = getTodayDateString();
+  const currentMonthPrefix = today.slice(0, 7);
 
-  const { data: schoolRows, error: schoolsError } = await supabaseAdmin
-    .from("schools")
-    .select(
-      "id, school_code, name, logo_url, address, phone, email, plan_type, max_students, subscription_status, valid_until, created_at, updated_at"
-    )
-    .order("created_at", { ascending: false })
-    .returns<RawSchoolRecord[]>();
+  const [schoolsRes, paymentsRes] = await Promise.all([
+    supabaseAdmin
+      .from("schools")
+      .select(
+        "id, school_code, name, logo_url, address, phone, email, plan_type, max_students, subscription_status, valid_until, created_at, updated_at"
+      )
+      .order("created_at", { ascending: false })
+      .returns<RawSchoolRecord[]>(),
+    supabaseAdmin
+      .from("platform_payments")
+      .select("amount, created_at")
+      .returns<RawPaymentSummaryRow[]>(),
+  ]);
 
-  if (schoolsError) {
-    throw new Error(`Failed to fetch schools: ${schoolsError.message}`);
+  if (schoolsRes.error) {
+    throw new Error(`Failed to fetch schools: ${schoolsRes.error.message}`);
   }
 
-  const schoolsList = schoolRows ?? [];
+  let revenueAllTime = 0;
+  let revenueThisMonth = 0;
+  const paymentRows = paymentsRes.data ?? [];
+  for (const row of paymentRows) {
+    const amt = Number(row.amount) || 0;
+    revenueAllTime += amt;
+    if (getIstMonthPrefix(row.created_at) === currentMonthPrefix) {
+      revenueThisMonth += amt;
+    }
+  }
+
+  const schoolsList = schoolsRes.data ?? [];
   if (schoolsList.length === 0) {
     return {
       schools: [],
-      summary: computeSchoolsSummary([]),
+      summary: computeSchoolsSummary(
+        [],
+        revenueAllTime,
+        revenueThisMonth,
+        paymentRows.length
+      ),
       today,
     };
   }
 
   const schoolIds = schoolsList.map((s) => s.id);
 
-  const [sessionsRes, adminsRes] = await Promise.all([
+  const [sessionsRes, adminsRes, studentsRes, teachersRes] = await Promise.all([
     supabaseAdmin
       .from("academic_sessions")
       .select("id, school_id, name, start_date, end_date, is_current, created_at")
@@ -192,6 +248,18 @@ export async function getSchoolsDirectory(
       .eq("role", "school_admin")
       .order("created_at", { ascending: true })
       .returns<RawAdminRecord[]>(),
+    supabaseAdmin
+      .from("students")
+      .select("school_id")
+      .in("school_id", schoolIds)
+      .eq("status", "active")
+      .returns<{ school_id: string }[]>(),
+    supabaseAdmin
+      .from("teachers")
+      .select("school_id")
+      .in("school_id", schoolIds)
+      .eq("is_active", true)
+      .returns<{ school_id: string }[]>(),
   ]);
 
   if (sessionsRes.error) {
@@ -231,18 +299,35 @@ export async function getSchoolsDirectory(
     }
   }
 
+  const studentCounts = new Map<string, number>();
+  for (const s of studentsRes.data ?? []) {
+    studentCounts.set(s.school_id, (studentCounts.get(s.school_id) ?? 0) + 1);
+  }
+
+  const teacherCounts = new Map<string, number>();
+  for (const t of teachersRes.data ?? []) {
+    teacherCounts.set(t.school_id, (teacherCounts.get(t.school_id) ?? 0) + 1);
+  }
+
   const items = schoolsList.map((row) =>
     toSchoolDirectoryItem(
       row,
       sessionMap.get(row.id) ?? null,
       adminMap.get(row.id) ?? null,
-      today
+      today,
+      studentCounts.get(row.id) ?? 0,
+      teacherCounts.get(row.id) ?? 0
     )
   );
 
   return {
     schools: items,
-    summary: computeSchoolsSummary(items),
+    summary: computeSchoolsSummary(
+      items,
+      revenueAllTime,
+      revenueThisMonth,
+      paymentRows.length
+    ),
     today,
   };
 }
