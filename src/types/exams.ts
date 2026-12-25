@@ -1,3 +1,5 @@
+import type { GradingScaleTier } from "@/lib/exams/grading";
+
 export const EXAM_TYPES = [
   "unit_test",
   "term",
@@ -55,6 +57,68 @@ export function formatExamStatusLabel(status: string): string {
   return EXAM_STATUS_LABELS[status as ExamStatus] ?? status;
 }
 
+export interface HallTicketConfig {
+  layout: "2up" | "4up";
+  accentColor: string;
+  showPhoto: boolean;
+  showScholarNo: boolean;
+  showQR: boolean;
+  instructions: string[];
+}
+
+export const DEFAULT_HALL_TICKET_CONFIG: HallTicketConfig = {
+  layout: "4up",
+  accentColor: "#0F172A",
+  showPhoto: true,
+  showScholarNo: true,
+  showQR: true,
+  instructions: [
+    "Bring this Admit Card daily to the examination hall.",
+    "Report 15 minutes before the scheduled start time.",
+    "Electronic gadgets and unfair means are strictly prohibited.",
+  ],
+};
+
+const HEX_COLOR_RE = /^#[0-9A-Fa-f]{6}$/;
+
+export function normalizeHallTicketConfig(raw: unknown): HallTicketConfig {
+  const src =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const layout: "2up" | "4up" = src.layout === "2up" ? "2up" : "4up";
+  const accentRaw = String(src.accentColor ?? "").trim();
+  const accentColor = HEX_COLOR_RE.test(accentRaw)
+    ? accentRaw
+    : DEFAULT_HALL_TICKET_CONFIG.accentColor;
+
+  const instructionsRaw = Array.isArray(src.instructions)
+    ? src.instructions
+        .map((line) => String(line ?? "").trim().slice(0, 180))
+        .filter(Boolean)
+        .slice(0, 8)
+    : [];
+
+  return {
+    layout,
+    accentColor,
+    showPhoto:
+      typeof src.showPhoto === "boolean"
+        ? src.showPhoto
+        : DEFAULT_HALL_TICKET_CONFIG.showPhoto,
+    showScholarNo:
+      typeof src.showScholarNo === "boolean"
+        ? src.showScholarNo
+        : DEFAULT_HALL_TICKET_CONFIG.showScholarNo,
+    showQR:
+      typeof src.showQR === "boolean"
+        ? src.showQR
+        : DEFAULT_HALL_TICKET_CONFIG.showQR,
+    instructions:
+      instructionsRaw.length > 0
+        ? instructionsRaw
+        : [...DEFAULT_HALL_TICKET_CONFIG.instructions],
+  };
+}
+
 export interface ExamRecord {
   id: string;
   school_id: string;
@@ -64,6 +128,7 @@ export interface ExamRecord {
   start_date: string | null;
   end_date: string | null;
   status: ExamStatus | string;
+  passing_percentage?: number | null;
   created_at: string;
   updated_at: string;
 }
@@ -94,6 +159,9 @@ export interface ExamScheduleItem {
   max_practical_marks: number;
   max_total_marks: number;
   passing_marks: number;
+  include_in_total: boolean;
+  include_in_percentage: boolean;
+  include_in_result: boolean;
   class_name: string;
   class_section: string;
   subject_name: string;
@@ -106,12 +174,21 @@ export interface ExamScheduleItem {
 export interface ExamSchedulesResponse {
   schedules: ExamScheduleItem[];
   classes: { id: string; name: string; section: string }[];
-  subjects: { id: string; name: string; code: string | null; has_practical: boolean }[];
+  subjects: {
+    id: string;
+    name: string;
+    code: string | null;
+    has_practical: boolean;
+    include_in_total: boolean;
+    include_in_percentage: boolean;
+    include_in_result: boolean;
+  }[];
 }
 
 export interface MarksEntryRow {
   student_id: string;
   admission_no: string;
+  scholar_no: string | null;
   roll_no: string | null;
   full_name: string;
   father_name: string;
@@ -120,6 +197,11 @@ export interface MarksEntryRow {
   total_marks: number | null;
   is_absent: boolean;
   remarks: string | null;
+  original_marks: number | null;
+  is_moderated: boolean;
+  moderated_by: string | null;
+  moderated_by_name: string | null;
+  moderated_at: string | null;
 }
 
 export interface MarksEntryGetResponse {
@@ -141,9 +223,13 @@ export interface MarksEntryGetResponse {
     max_practical_marks: number;
     max_total_marks: number;
     passing_marks: number;
+    include_in_total: boolean;
+    include_in_percentage: boolean;
+    include_in_result: boolean;
     academic_session_id: string;
   };
   students: MarksEntryRow[];
+  gradingScale: GradingScaleTier[];
   summary: {
     totalStudents: number;
     enteredCount: number;
@@ -155,7 +241,7 @@ export interface MarksEntryGetResponse {
   };
 }
 
-export type StudentExamResultStatus = "PASS" | "FAIL" | "PENDING";
+export type StudentExamResultStatus = "PASS" | "FAIL" | "INCOMPLETE" | "PENDING";
 
 export interface StudentSubjectResult {
   schedule_id: string;
@@ -166,6 +252,9 @@ export interface StudentSubjectResult {
   max_practical: number;
   max_total: number;
   passing_marks: number;
+  include_in_total: boolean;
+  include_in_percentage: boolean;
+  include_in_result: boolean;
   entered: boolean;
   theory_marks: number | null;
   practical_marks: number | null;
@@ -179,6 +268,7 @@ export interface StudentSubjectResult {
 export interface ClassResultStudentRow {
   student_id: string;
   admission_no: string;
+  scholar_no: string | null;
   roll_no: string | null;
   full_name: string;
   father_name: string;
@@ -203,12 +293,20 @@ export interface ClassResultStudentRow {
   };
 }
 
+export interface GradeDistributionBucket {
+  grade: string;
+  count: number;
+}
+
 export interface ClassResultsResponse {
   school: {
+    school_code: string;
     name: string;
     logo_url: string | null;
     address: string | null;
     phone: string | null;
+    principal_signature_url: string | null;
+    school_stamp_url: string | null;
   };
   session: { id: string; name: string };
   exam: {
@@ -218,8 +316,10 @@ export interface ClassResultsResponse {
     start_date: string | null;
     end_date: string | null;
     status: string;
+    passing_percentage: number;
   };
   classItem: { id: string; name: string; section: string };
+  gradingScale: GradingScaleTier[];
   schedules: {
     id: string;
     subject_id: string;
@@ -232,35 +332,57 @@ export interface ClassResultsResponse {
     max_practical_marks: number;
     max_total_marks: number;
     passing_marks: number;
+    include_in_total: boolean;
+    include_in_percentage: boolean;
+    include_in_result: boolean;
   }[];
   students: ClassResultStudentRow[];
   summary: {
     totalStudents: number;
+    appearedCount: number;
     passedCount: number;
     failedCount: number;
+    incompleteCount: number;
     pendingCount: number;
     passPercentage: number | null;
     classAverage: number | null;
+    highestTotal: number | null;
+    highestMax: number;
+    highestPercentage: number | null;
     topper: { full_name: string; percentage: number } | null;
+    gradeDistribution: GradeDistributionBucket[];
   };
+}
+
+export interface AllClassesResultsResponse {
+  school: ClassResultsResponse["school"];
+  session: ClassResultsResponse["session"];
+  exam: ClassResultsResponse["exam"];
+  gradingScale: GradingScaleTier[];
+  classes: ClassResultsResponse[];
 }
 
 export interface HallTicketStudentRow {
   student_id: string;
   admission_no: string;
+  scholar_no: string | null;
   roll_no: string | null;
   full_name: string;
   father_name: string;
   phone: string;
+  photo_url: string | null;
   pendingFeeAmount: number | null;
 }
 
 export interface HallTicketsResponse {
   school: {
+    school_code: string;
     name: string;
     logo_url: string | null;
     address: string | null;
     phone: string | null;
+    principal_signature_url: string | null;
+    school_stamp_url: string | null;
   };
   session: { id: string; name: string };
   exam: {
@@ -272,6 +394,7 @@ export interface HallTicketsResponse {
     status: string;
   };
   classItem: { id: string; name: string; section: string };
+  hallTicketConfig: HallTicketConfig;
   dateSheet: {
     id: string;
     subject_name: string;

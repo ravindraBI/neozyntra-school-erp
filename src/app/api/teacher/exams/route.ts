@@ -14,7 +14,7 @@ export async function GET() {
     getTeacherAssignedClassIds(supabase, school.id, session.id, teacher.id),
     supabase
       .from("exams")
-      .select("id, name, exam_type, start_date, end_date, status")
+      .select("id, name, exam_type, start_date, end_date, status, passing_percentage")
       .eq("school_id", school.id)
       .eq("academic_session_id", session.id)
       .in("status", ["scheduled", "marks_entry", "published"])
@@ -27,6 +27,7 @@ export async function GET() {
           start_date: string | null;
           end_date: string | null;
           status: string;
+          passing_percentage: number | null;
         }[]
       >(),
     supabase
@@ -50,7 +51,7 @@ export async function GET() {
   const { data: schedRows } = await supabase
     .from("exam_schedules")
     .select(
-      "id, exam_id, class_id, subject_id, exam_date, max_theory_marks, max_practical_marks, passing_marks"
+      "id, exam_id, class_id, subject_id, exam_date, max_theory_marks, max_practical_marks, passing_marks, include_in_total, include_in_percentage, include_in_result"
     )
     .eq("school_id", school.id)
     .in("exam_id", examIds)
@@ -66,6 +67,9 @@ export async function GET() {
         max_theory_marks: number;
         max_practical_marks: number;
         passing_marks: number;
+        include_in_total: boolean | null;
+        include_in_percentage: boolean | null;
+        include_in_result: boolean | null;
       }[]
     >();
 
@@ -95,5 +99,12 @@ export async function GET() {
     subject_name: subjectMap.get(s.subject_id) ?? "Subject",
   }));
 
-  return NextResponse.json({ exams, schedules }, { status: 200 });
+  return NextResponse.json(
+    {
+      exams,
+      schedules,
+      classTeacherClassIds: assigned.classTeacherClassIds,
+    },
+    { status: 200 }
+  );
 }

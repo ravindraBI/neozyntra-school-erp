@@ -200,6 +200,9 @@ export interface SubjectWriteInput {
   code: string | null;
   has_practical: boolean;
   is_active: boolean;
+  include_in_total: boolean;
+  include_in_percentage: boolean;
+  include_in_result: boolean;
 }
 
 export function validateSubjectCreate(raw: unknown): Result<SubjectWriteInput> {
@@ -224,6 +227,16 @@ export function validateSubjectCreate(raw: unknown): Result<SubjectWriteInput> {
       code: rawCode || null,
       has_practical: Boolean(body.has_practical),
       is_active: body.is_active === undefined ? true : Boolean(body.is_active),
+      include_in_total:
+        body.include_in_total === undefined ? true : Boolean(body.include_in_total),
+      include_in_percentage:
+        body.include_in_percentage === undefined
+          ? true
+          : Boolean(body.include_in_percentage),
+      include_in_result:
+        body.include_in_result === undefined
+          ? true
+          : Boolean(body.include_in_result),
     },
   };
 }
@@ -259,6 +272,18 @@ export function validateSubjectPatch(
 
   if ("is_active" in body && body.is_active !== undefined) {
     updates.is_active = Boolean(body.is_active);
+  }
+
+  if ("include_in_total" in body && body.include_in_total !== undefined) {
+    updates.include_in_total = Boolean(body.include_in_total);
+  }
+
+  if ("include_in_percentage" in body && body.include_in_percentage !== undefined) {
+    updates.include_in_percentage = Boolean(body.include_in_percentage);
+  }
+
+  if ("include_in_result" in body && body.include_in_result !== undefined) {
+    updates.include_in_result = Boolean(body.include_in_result);
   }
 
   if (Object.keys(updates).length === 0) {

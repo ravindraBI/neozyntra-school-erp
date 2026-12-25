@@ -35,10 +35,18 @@ export function isStaffAttendanceStatus(
   );
 }
 
+export interface AttendanceHolidayInfo {
+  id: string;
+  title: string;
+  start_date: string;
+  end_date: string;
+}
+
 export interface StudentAttendanceRow {
   attendance_id: string | null;
   student_id: string;
   admission_no: string;
+  scholar_no?: string | null;
   roll_no: string | null;
   full_name: string;
   father_name: string;
@@ -46,6 +54,9 @@ export interface StudentAttendanceRow {
   status: StudentAttendanceStatus | null;
   remarks: string | null;
   whatsapp_notified_at: string | null;
+  is_locked?: boolean;
+  locked_by?: string | null;
+  locked_at?: string | null;
 }
 
 export interface StudentAttendanceSummary {
@@ -66,6 +77,9 @@ export interface StudentAttendanceGetResponse {
   activeSessionName: string;
   students: StudentAttendanceRow[];
   summary: StudentAttendanceSummary;
+  isLocked: boolean;
+  lockedAt: string | null;
+  holiday: AttendanceHolidayInfo | null;
 }
 
 export interface ClassAttendanceSummaryItem {
@@ -80,6 +94,7 @@ export interface ClassAttendanceSummaryItem {
   half_day_count: number;
   leave_count: number;
   is_marked: boolean;
+  is_locked?: boolean;
 }
 
 export interface SchoolAbsenteeItem {

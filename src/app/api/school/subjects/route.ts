@@ -12,7 +12,9 @@ export async function GET() {
 
   const { data, error } = await auth.supabase
     .from("subjects")
-    .select("id, school_id, name, code, has_practical, is_active, created_at")
+    .select(
+      "id, school_id, name, code, has_practical, is_active, include_in_total, include_in_percentage, include_in_result, created_at"
+    )
     .eq("school_id", auth.school.id)
     .order("name", { ascending: true })
     .returns<SubjectRecord[]>();
@@ -87,8 +89,13 @@ export async function POST(request: Request) {
       code: input.code,
       has_practical: input.has_practical,
       is_active: input.is_active,
+      include_in_total: input.include_in_total,
+      include_in_percentage: input.include_in_percentage,
+      include_in_result: input.include_in_result,
     })
-    .select("id, school_id, name, code, has_practical, is_active, created_at")
+    .select(
+      "id, school_id, name, code, has_practical, is_active, include_in_total, include_in_percentage, include_in_result, created_at"
+    )
     .single<SubjectRecord>();
 
   if (insertError || !inserted) {

@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   Copy,
   Loader2,
+  Pencil,
   Plus,
   Trash2,
   X,
@@ -56,6 +57,9 @@ export function ExamScheduleTab({
     max_theory_marks: "80",
     max_practical_marks: "20",
     passing_marks: "33",
+    include_in_total: true,
+    include_in_percentage: true,
+    include_in_result: true,
   });
   const [isSaving, setIsSaving] = useState(false);
 
@@ -111,7 +115,27 @@ export function ExamScheduleTab({
       max_theory_marks: hasPractical ? "80" : "100",
       max_practical_marks: hasPractical ? "20" : "0",
       passing_marks: "33",
+      include_in_total: subj?.include_in_total !== false,
+      include_in_percentage: subj?.include_in_percentage !== false,
+      include_in_result: subj?.include_in_result !== false,
     }));
+  }
+
+  function handleEditPaper(item: ExamScheduleItem) {
+    setPaperForm({
+      subject_id: item.subject_id,
+      exam_date: item.exam_date ?? "",
+      start_time: item.start_time ? item.start_time.slice(0, 5) : "",
+      end_time: item.end_time ? item.end_time.slice(0, 5) : "",
+      room_no: item.room_no ?? "",
+      max_theory_marks: String(item.max_theory_marks),
+      max_practical_marks: String(item.max_practical_marks),
+      passing_marks: String(item.passing_marks),
+      include_in_total: item.include_in_total !== false,
+      include_in_percentage: item.include_in_percentage !== false,
+      include_in_result: item.include_in_result !== false,
+    });
+    setShowAddForm(true);
   }
 
   async function handleSavePaper(e: React.FormEvent<HTMLFormElement>) {
@@ -135,6 +159,9 @@ export function ExamScheduleTab({
           max_theory_marks: Number(paperForm.max_theory_marks),
           max_practical_marks: Number(paperForm.max_practical_marks),
           passing_marks: Number(paperForm.passing_marks),
+          include_in_total: paperForm.include_in_total,
+          include_in_percentage: paperForm.include_in_percentage,
+          include_in_result: paperForm.include_in_result,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
@@ -469,6 +496,55 @@ export function ExamScheduleTab({
                 </button>
               </div>
             </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-indigo-100 bg-white/80 px-3 py-2 text-xs">
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={paperForm.include_in_total}
+                    onChange={(e) =>
+                      setPaperForm((f) => ({
+                        ...f,
+                        include_in_total: e.target.checked,
+                      }))
+                    }
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600"
+                  />
+                  <span>Include in Total</span>
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={paperForm.include_in_percentage}
+                    onChange={(e) =>
+                      setPaperForm((f) => ({
+                        ...f,
+                        include_in_percentage: e.target.checked,
+                      }))
+                    }
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-sky-600"
+                  />
+                  <span>Include in %</span>
+                </label>
+                <label className="inline-flex cursor-pointer items-center gap-1.5 font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={paperForm.include_in_result}
+                    onChange={(e) =>
+                      setPaperForm((f) => ({
+                        ...f,
+                        include_in_result: e.target.checked,
+                      }))
+                    }
+                    className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+                  />
+                  <span>Include in Result</span>
+                </label>
+              </div>
+              <span className="text-[11px] text-slate-400">
+                Uncheck for co-scholastic / optional subjects
+              </span>
+            </div>
           </form>
         )}
       </div>
@@ -554,12 +630,31 @@ export function ExamScheduleTab({
                         </p>
                       </td>
                       <td className="px-4 py-3 font-semibold text-slate-900">
-                        {item.subject_name}
-                        {item.subject_code ? (
-                          <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600">
-                            {item.subject_code}
-                          </span>
-                        ) : null}
+                        <div>
+                          {item.subject_name}
+                          {item.subject_code ? (
+                            <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-medium text-slate-600">
+                              {item.subject_code}
+                            </span>
+                          ) : null}
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-1 text-[9px] font-bold">
+                          {!item.include_in_total && (
+                            <span className="rounded bg-slate-100 px-1 py-0.5 text-slate-500">
+                              Excl. Total
+                            </span>
+                          )}
+                          {!item.include_in_percentage && (
+                            <span className="rounded bg-slate-100 px-1 py-0.5 text-slate-500">
+                              Excl. %
+                            </span>
+                          )}
+                          {!item.include_in_result && (
+                            <span className="rounded bg-amber-50 px-1 py-0.5 text-amber-700">
+                              Co-Scholastic
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="px-4 py-3 font-mono text-xs font-semibold text-slate-800">
                         {item.max_practical_marks > 0 ? (
@@ -611,14 +706,24 @@ export function ExamScheduleTab({
                             <ArrowRight className="h-3 w-3" />
                           </button>
                           {isAdmin && (
-                            <button
-                              type="button"
-                              onClick={() => void handleDeletePaper(item)}
-                              className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                              title="Remove paper"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleEditPaper(item)}
+                                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                title="Edit paper & flags"
+                              >
+                                <Pencil className="h-4 w-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleDeletePaper(item)}
+                                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                title="Remove paper"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>

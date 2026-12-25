@@ -140,3 +140,97 @@ export function formatNotifiedTimeIst(isoString: string | null | undefined): str
     return "";
   }
 }
+
+const HINDI_WEEKDAYS = [
+  "रविवार (Sunday)",
+  "सोमवार (Monday)",
+  "मंगलवार (Tuesday)",
+  "बुधवार (Wednesday)",
+  "गुरुवार (Thursday)",
+  "शुक्रवार (Friday)",
+  "शनिवार (Saturday)",
+] as const;
+
+export function formatHindiDate(dateStr: string): string {
+  if (!dateStr) return "";
+  const parts = dateStr.split("-");
+  if (parts.length !== 3) return dateStr;
+  const year = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10);
+  const day = parseInt(parts[2], 10);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+    return dateStr;
+  }
+  const d = new Date(Date.UTC(year, month - 1, day));
+  const dayName = HINDI_WEEKDAYS[d.getUTCDay()] ?? "";
+  return `${parts[2]}-${parts[1]}-${parts[0]} (${dayName})`;
+}
+
+/**
+ * Formats the Hindi Daily Attendance Report matching the legacy school group format
+ * for 1-tap WhatsApp group sharing & clipboard copy.
+ */
+export function buildHindiDailyAttendanceReport(params: {
+  schoolName: string;
+  classLabel: string;
+  date: string;
+  total: number;
+  present: number;
+  absent: number;
+  halfDay: number;
+  leave: number;
+  late: number;
+  absentees: { full_name: string; roll_no: string | null }[];
+}): string {
+  const formattedDate = formatHindiDate(params.date);
+  const weightedPresent = params.present + params.late + 0.5 * params.halfDay;
+  const attPct =
+    params.total > 0 ? ((weightedPresent / params.total) * 100).toFixed(1) : "0.0";
+
+  const absentListText =
+    params.absentees.length === 0
+      ? "🎉 *आज कक्षा में सभी विद्यार्थी उपस्थित हैं! (100% उपस्थिति)* 🌟"
+      : params.absentees
+          .map((s, i) => {
+            const rollStr = s.roll_no ? `Roll No: ${s.roll_no}` : `क्र. ${i + 1}`;
+            return `🔴 ${i + 1}. *${s.full_name}* (${rollStr})`;
+          })
+          .join("\n");
+
+  const lines = [
+    `🏫 *${params.schoolName.toUpperCase()}* 🏫`,
+    `📋 *दैनिक उपस्थिति रिपोर्ट (Daily Attendance Report)*`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `📅 *दिनांक:* ${formattedDate}`,
+    `🎓 *कक्षा (Class):* ${params.classLabel}`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `📊 *उपस्थिति विवरण (Attendance Summary):*`,
+    `👥 *कुल विद्यार्थी (Total Students):* ${params.total}`,
+    `✅ *उपस्थित (Present):* ${params.present}`,
+    `❌ *अनुपस्थित (Absent):* ${params.absent}`,
+  ];
+
+  if (params.late > 0) {
+    lines.push(`⏰ *विलंब से (Late):* ${params.late}`);
+  }
+  if (params.halfDay > 0 || params.leave > 0) {
+    lines.push(
+      `🌓 *अर्ध-दिवस / अवकाश (HD/LV):* ${params.halfDay} HD / ${params.leave} LV`
+    );
+  }
+
+  lines.push(
+    `📈 *उपस्थिति प्रतिशत (Attendance %):* ${attPct}%`,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `🚨 *आज अनुपस्थित विद्यार्थियों की सूची (Absent Students List):*`,
+    absentListText,
+    `━━━━━━━━━━━━━━━━━━━━`,
+    `💡 *विशेष संदेश एवं प्रेरणा (Note):*`,
+    `*"शिक्षा सफलता की कुंजी है। नियमित रूप से विद्यालय आने से बच्चों के ज्ञान, अनुशासन और आत्मविश्वास में निरंतर वृद्धि होती है। सभी अभिभावकों से विनम्र अनुरोध है कि अपने बच्चों को प्रतिदिन समय पर विद्यालय अवश्य भेजें।"* 📚✨`,
+    ``,
+    `🙏 *सादर,*`,
+    `*${params.schoolName}*`
+  );
+
+  return lines.join("\n");
+}

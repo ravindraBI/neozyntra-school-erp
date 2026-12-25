@@ -107,10 +107,10 @@ export function TeacherAppShell({
     <TeacherCtx.Provider
       value={{ ...initialContext, refreshTick, triggerRefresh }}
     >
-      <div className="min-h-screen bg-[#F5F7FF] dark:bg-[#0B1120]">
-        <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col bg-[#F5F7FF] dark:bg-[#0B1120] sm:shadow-2xl sm:shadow-slate-950/10">
+      <div className="min-h-screen bg-[#F5F7FF] dark:bg-[#0B1120] print:bg-white">
+        <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col bg-[#F5F7FF] dark:bg-[#0B1120] sm:shadow-2xl sm:shadow-slate-950/10 print:max-w-none print:bg-white print:shadow-none">
           {/* Clean Airy Native Header */}
-          <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-[#F5F7FF]/90 px-4 pb-2.5 pt-3.5 backdrop-blur-lg dark:bg-[#0B1120]/90">
+          <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-[#F5F7FF]/90 px-4 pb-2.5 pt-3.5 backdrop-blur-lg dark:bg-[#0B1120]/90 print:hidden">
             <div className="min-w-0">
               <p className="truncate text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
                 {getIstGreeting()}, {firstName} 👋
@@ -149,7 +149,7 @@ export function TeacherAppShell({
           </header>
 
           {/* Main Content */}
-          <main className="flex-1 px-4 py-3 pb-28">{children}</main>
+          <main className="flex-1 px-4 py-3 pb-28 print:p-0">{children}</main>
 
           {/* Quick Action Bottom Sheet */}
           {fabOpen && (
@@ -200,7 +200,7 @@ export function TeacherAppShell({
           {/* Floating Rounded Bottom Navigation with Center Elevated Indigo + FAB */}
           <nav
             aria-label="Teacher App Navigation"
-            className="fixed bottom-[max(0.625rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[calc(100%-1.5rem)] max-w-[calc(32rem-1.5rem)] -translate-x-1/2 items-center justify-around rounded-3xl border border-slate-200/80 bg-white/95 px-2 py-2 shadow-xl shadow-slate-900/10 backdrop-blur-xl dark:border-slate-800 dark:bg-[#0F172A]/95"
+            className="fixed bottom-[max(0.625rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex w-[calc(100%-1.5rem)] max-w-[calc(32rem-1.5rem)] -translate-x-1/2 items-center justify-around rounded-3xl border border-slate-200/80 bg-white/95 px-2 py-2 shadow-xl shadow-slate-900/10 backdrop-blur-xl dark:border-slate-800 dark:bg-[#0F172A]/95 print:hidden"
           >
             <Link
               href="/teacher"

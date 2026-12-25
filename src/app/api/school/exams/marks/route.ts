@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { compareRollNoThenName } from "@/lib/attendance/format";
-import { roundMarks } from "@/lib/exams/grading";
+import { normalizeGradingScale, roundMarks } from "@/lib/exams/grading";
 import { validateMarksSavePayload } from "@/lib/exams/validation";
 import { isValidUuid } from "@/lib/super-admin/validation";
 import type { MarksEntryGetResponse, MarksEntryRow } from "@/types/exams";
@@ -27,7 +27,7 @@ export async function GET(request: Request) {
   const { data: sched, error: schedErr } = await auth.supabase
     .from("exam_schedules")
     .select(
-      "id, school_id, academic_session_id, exam_id, class_id, subject_id, exam_date, start_time, end_time, max_theory_marks, max_practical_marks, passing_marks"
+      "id, school_id, academic_session_id, exam_id, class_id, subject_id, exam_date, start_time, end_time, max_theory_marks, max_practical_marks, passing_marks, include_in_total, include_in_percentage, include_in_result"
     )
     .eq("id", examScheduleId)
     .eq("school_id", schoolId)
@@ -44,6 +44,9 @@ export async function GET(request: Request) {
       max_theory_marks: number;
       max_practical_marks: number;
       passing_marks: number;
+      include_in_total: boolean | null;
+      include_in_percentage: boolean | null;
+      include_in_result: boolean | null;
     }>();
 
   if (schedErr) {
@@ -59,7 +62,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const [examRes, classRes, subjectRes, enrollRes, marksRes] =
+  const [examRes, classRes, subjectRes, enrollRes, marksRes, settingsRes] =
     await Promise.all([
       auth.supabase
         .from("exams")
@@ -90,7 +93,7 @@ export async function GET(request: Request) {
       auth.supabase
         .from("exam_marks")
         .select(
-          "student_id, theory_marks, practical_marks, total_marks, is_absent, remarks"
+          "student_id, theory_marks, practical_marks, total_marks, is_absent, remarks, original_marks, is_moderated, moderated_by, moderated_at"
         )
         .eq("school_id", schoolId)
         .eq("exam_schedule_id", examScheduleId)
@@ -102,14 +105,44 @@ export async function GET(request: Request) {
             total_marks: number | null;
             is_absent: boolean;
             remarks: string | null;
+            original_marks: number | null;
+            is_moderated: boolean | null;
+            moderated_by: string | null;
+            moderated_at: string | null;
           }[]
         >(),
+      auth.supabase
+        .from("school_settings")
+        .select("grading_scale")
+        .eq("school_id", schoolId)
+        .maybeSingle<{ grading_scale: unknown }>(),
     ]);
 
+  const gradingScale = normalizeGradingScale(settingsRes.data?.grading_scale);
   const maxTheory = Number(sched.max_theory_marks);
   const maxPractical = Number(sched.max_practical_marks);
   const maxTotal = maxTheory + maxPractical;
   const passingMarks = Number(sched.passing_marks);
+
+  const modUserIds = Array.from(
+    new Set(
+      (marksRes.data ?? [])
+        .map((m) => m.moderated_by)
+        .filter((id): id is string => Boolean(id))
+    )
+  );
+  const modNameMap = new Map<string, string>();
+  if (modUserIds.length > 0) {
+    const { data: modProfiles } = await auth.supabase
+      .from("user_profiles")
+      .select("id, full_name")
+      .eq("school_id", schoolId)
+      .in("id", modUserIds)
+      .returns<{ id: string; full_name: string }[]>();
+    for (const p of modProfiles ?? []) {
+      modNameMap.set(p.id, p.full_name);
+    }
+  }
 
   const enrollments = enrollRes.data ?? [];
   let students: MarksEntryRow[] = [];
@@ -118,7 +151,7 @@ export async function GET(request: Request) {
     const studentIds = enrollments.map((e) => e.student_id);
     const { data: studentRows, error: studentsErr } = await auth.supabase
       .from("students")
-      .select("id, admission_no, full_name, father_name")
+      .select("id, admission_no, scholar_no, full_name, father_name")
       .eq("school_id", schoolId)
       .eq("status", "active")
       .in("id", studentIds)
@@ -126,6 +159,7 @@ export async function GET(request: Request) {
         {
           id: string;
           admission_no: string;
+          scholar_no: string | null;
           full_name: string;
           father_name: string;
         }[]
@@ -160,6 +194,7 @@ export async function GET(request: Request) {
       return {
         student_id: st.id,
         admission_no: st.admission_no,
+        scholar_no: st.scholar_no,
         roll_no: rollMap.get(st.id) ?? null,
         full_name: st.full_name,
         father_name: st.father_name,
@@ -168,6 +203,16 @@ export async function GET(request: Request) {
         total_marks: total,
         is_absent: m?.is_absent ?? false,
         remarks: m?.remarks ?? null,
+        original_marks:
+          m && m.original_marks !== null && m.original_marks !== undefined
+            ? Number(m.original_marks)
+            : null,
+        is_moderated: Boolean(m?.is_moderated),
+        moderated_by: m?.moderated_by ?? null,
+        moderated_by_name: m?.moderated_by
+          ? modNameMap.get(m.moderated_by) ?? null
+          : null,
+        moderated_at: m?.moderated_at ?? null,
       };
     });
 
@@ -196,7 +241,7 @@ export async function GET(request: Request) {
 
     const total = s.total_marks ?? 0;
     if (highestMarks === null || total > highestMarks) highestMarks = total;
-    if (total >= passingMarks) passedCount += 1;
+    if (total + 0.001 >= passingMarks) passedCount += 1;
     else failedCount += 1;
 
     if (maxTotal > 0) {
@@ -224,9 +269,13 @@ export async function GET(request: Request) {
       max_practical_marks: maxPractical,
       max_total_marks: maxTotal,
       passing_marks: passingMarks,
+      include_in_total: sched.include_in_total !== false,
+      include_in_percentage: sched.include_in_percentage !== false,
+      include_in_result: sched.include_in_result !== false,
       academic_session_id: sched.academic_session_id,
     },
     students,
+    gradingScale,
     summary: {
       totalStudents: students.length,
       enteredCount,
@@ -291,7 +340,7 @@ export async function POST(request: Request) {
 
   const studentIds = input.records.map((r) => r.student_id);
 
-  const [examRes, studentsRes, enrollRes] = await Promise.all([
+  const [examRes, studentsRes, enrollRes, existingMarksRes] = await Promise.all([
     auth.supabase
       .from("exams")
       .select("id, name, status")
@@ -312,6 +361,27 @@ export async function POST(request: Request) {
       .eq("class_id", sched.class_id)
       .in("student_id", studentIds)
       .returns<{ student_id: string }[]>(),
+    auth.supabase
+      .from("exam_marks")
+      .select(
+        "student_id, theory_marks, practical_marks, total_marks, is_absent, original_marks, is_moderated, moderated_by, moderated_at"
+      )
+      .eq("school_id", schoolId)
+      .eq("exam_schedule_id", sched.id)
+      .in("student_id", studentIds)
+      .returns<
+        {
+          student_id: string;
+          theory_marks: number | null;
+          practical_marks: number | null;
+          total_marks: number | null;
+          is_absent: boolean;
+          original_marks: number | null;
+          is_moderated: boolean | null;
+          moderated_by: string | null;
+          moderated_at: string | null;
+        }[]
+      >(),
   ]);
 
   if (!examRes.data) {
@@ -333,8 +403,12 @@ export async function POST(request: Request) {
     (studentsRes.data ?? []).map((s) => [s.id, s.full_name])
   );
   const enrolledSet = new Set((enrollRes.data ?? []).map((e) => e.student_id));
+  const existingMap = new Map(
+    (existingMarksRes.data ?? []).map((m) => [m.student_id, m])
+  );
   const maxTheory = Number(sched.max_theory_marks);
   const maxPractical = Number(sched.max_practical_marks);
+  const isAdmin = auth.profile.role === "school_admin";
 
   // Strict server validation per student
   for (const r of input.records) {
@@ -373,22 +447,95 @@ export async function POST(request: Request) {
   }
 
   const nowIso = new Date().toISOString();
-  // Omit total_marks (PostgreSQL generated column)
-  const upsertRows = input.records.map((r) => ({
-    school_id: schoolId,
-    academic_session_id: sched.academic_session_id,
-    exam_id: sched.exam_id,
-    exam_schedule_id: sched.id,
-    class_id: sched.class_id,
-    subject_id: sched.subject_id,
-    student_id: r.student_id,
-    theory_marks: r.is_absent ? 0 : r.theory_marks ?? 0,
-    practical_marks: r.is_absent ? 0 : r.practical_marks ?? 0,
-    is_absent: r.is_absent,
-    remarks: r.remarks,
-    entered_by: auth.profile.id,
-    updated_at: nowIso,
-  }));
+  const moderatedChanges: {
+    student_id: string;
+    student_name: string;
+    original_marks: number;
+    previous_total: number;
+    new_total: number;
+    previous_absent: boolean;
+    new_absent: boolean;
+  }[] = [];
+
+  // Omit total_marks (PostgreSQL generated column).
+  // Carry forward moderation fields cleanly so untouched rows are never wiped.
+  const upsertRows = input.records.map((r) => {
+    const existing = existingMap.get(r.student_id);
+    const newTh = r.is_absent ? 0 : r.theory_marks ?? 0;
+    const newPr = r.is_absent ? 0 : r.practical_marks ?? 0;
+    const newTotal = r.is_absent ? 0 : roundMarks(newTh + newPr);
+
+    let original_marks: number | null =
+      existing &&
+      existing.original_marks !== null &&
+      existing.original_marks !== undefined
+        ? Number(existing.original_marks)
+        : null;
+    let is_moderated = Boolean(existing?.is_moderated);
+    let moderated_by = existing?.moderated_by ?? null;
+    let moderated_at = existing?.moderated_at ?? null;
+
+    if (isAdmin && existing) {
+      const hadPrevMarks =
+        existing.is_absent ||
+        existing.total_marks !== null ||
+        existing.theory_marks !== null ||
+        existing.practical_marks !== null;
+
+      if (hadPrevMarks) {
+        const prevTotal = existing.is_absent
+          ? 0
+          : existing.total_marks !== null && existing.total_marks !== undefined
+            ? Number(existing.total_marks)
+            : roundMarks(
+                Number(existing.theory_marks ?? 0) +
+                  Number(existing.practical_marks ?? 0)
+              );
+
+        const changed =
+          Math.abs(prevTotal - newTotal) > 1e-6 ||
+          Boolean(existing.is_absent) !== Boolean(r.is_absent);
+
+        if (changed) {
+          if (original_marks === null) {
+            original_marks = prevTotal;
+          }
+          is_moderated = true;
+          moderated_by = auth.profile.id;
+          moderated_at = nowIso;
+          moderatedChanges.push({
+            student_id: r.student_id,
+            student_name: studentNameMap.get(r.student_id) ?? "Student",
+            original_marks,
+            previous_total: prevTotal,
+            new_total: newTotal,
+            previous_absent: Boolean(existing.is_absent),
+            new_absent: Boolean(r.is_absent),
+          });
+        }
+      }
+    }
+
+    return {
+      school_id: schoolId,
+      academic_session_id: sched.academic_session_id,
+      exam_id: sched.exam_id,
+      exam_schedule_id: sched.id,
+      class_id: sched.class_id,
+      subject_id: sched.subject_id,
+      student_id: r.student_id,
+      theory_marks: newTh,
+      practical_marks: newPr,
+      is_absent: r.is_absent,
+      remarks: r.remarks,
+      entered_by: auth.profile.id,
+      original_marks,
+      is_moderated,
+      moderated_by,
+      moderated_at,
+      updated_at: nowIso,
+    };
+  });
 
   const { data: saved, error: upsertErr } = await auth.supabase
     .from("exam_marks")
@@ -406,25 +553,50 @@ export async function POST(request: Request) {
   }
 
   const supabaseAdmin = createAdminClient();
-  const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
-    school_id: schoolId,
-    user_id: auth.profile.id,
-    action: "EXAM_MARKS_SAVED",
-    entity_type: "exam_marks",
-    details: {
-      exam_id: sched.exam_id,
-      exam_name: examRes.data.name,
-      exam_schedule_id: sched.id,
-      class_id: sched.class_id,
-      subject_id: sched.subject_id,
-      saved_count: saved?.length ?? upsertRows.length,
-      absent_count: input.records.filter((r) => r.is_absent).length,
+  const auditInserts: Record<string, unknown>[] = [
+    {
+      school_id: schoolId,
+      user_id: auth.profile.id,
+      action: "EXAM_MARKS_SAVED",
+      entity_type: "exam_marks",
+      details: {
+        exam_id: sched.exam_id,
+        exam_name: examRes.data.name,
+        exam_schedule_id: sched.id,
+        class_id: sched.class_id,
+        subject_id: sched.subject_id,
+        saved_count: saved?.length ?? upsertRows.length,
+        absent_count: input.records.filter((r) => r.is_absent).length,
+      },
     },
-  });
+  ];
+
+  if (moderatedChanges.length > 0) {
+    auditInserts.push({
+      school_id: schoolId,
+      user_id: auth.profile.id,
+      action: "EXAM_MARKS_MODERATED",
+      entity_type: "exam_marks",
+      details: {
+        exam_id: sched.exam_id,
+        exam_name: examRes.data.name,
+        exam_schedule_id: sched.id,
+        class_id: sched.class_id,
+        subject_id: sched.subject_id,
+        moderated_count: moderatedChanges.length,
+        changes: moderatedChanges.slice(0, 50),
+      },
+    });
+  }
+
+  const { error: auditError } = await supabaseAdmin
+    .from("audit_logs")
+    .insert(auditInserts);
 
   return NextResponse.json(
     {
       savedCount: saved?.length ?? upsertRows.length,
+      moderatedCount: moderatedChanges.length,
       ...(auditError ? { auditWarning: auditError.message } : {}),
     },
     { status: 200 }

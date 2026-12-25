@@ -105,7 +105,7 @@ export async function GET(request: Request) {
       .returns<{ student_id: string; class_id: string }[]>(),
     auth.supabase
       .from("student_attendance")
-      .select("id, class_id, student_id, status, whatsapp_notified_at")
+      .select("id, class_id, student_id, status, whatsapp_notified_at, is_locked")
       .eq("school_id", schoolId)
       .eq("academic_session_id", activeSession.id)
       .eq("attendance_date", date)
@@ -116,6 +116,7 @@ export async function GET(request: Request) {
           student_id: string;
           status: StudentAttendanceStatus;
           whatsapp_notified_at: string | null;
+          is_locked: boolean | null;
         }[]
       >(),
   ]);
@@ -153,6 +154,7 @@ export async function GET(request: Request) {
       late: number;
       half_day: number;
       leave: number;
+      is_locked: boolean;
     }
   >();
 
@@ -168,8 +170,10 @@ export async function GET(request: Request) {
       late: 0,
       half_day: 0,
       leave: 0,
+      is_locked: false,
     };
     entry.marked += 1;
+    if (row.is_locked) entry.is_locked = true;
     if (row.status === "present") entry.present += 1;
     else if (row.status === "absent") {
       entry.absent += 1;
@@ -210,6 +214,7 @@ export async function GET(request: Request) {
       late: 0,
       half_day: 0,
       leave: 0,
+      is_locked: false,
     };
     const isMarked = c.marked > 0;
     if (isMarked) classesMarked += 1;
@@ -233,6 +238,7 @@ export async function GET(request: Request) {
       half_day_count: c.half_day,
       leave_count: c.leave,
       is_marked: isMarked,
+      is_locked: c.is_locked,
     };
   });
 

@@ -18,6 +18,9 @@ interface RawScheduleRow {
   max_theory_marks: number;
   max_practical_marks: number;
   passing_marks: number;
+  include_in_total: boolean | null;
+  include_in_percentage: boolean | null;
+  include_in_result: boolean | null;
 }
 
 export async function GET(request: Request) {
@@ -39,7 +42,7 @@ export async function GET(request: Request) {
   let schedQuery = auth.supabase
     .from("exam_schedules")
     .select(
-      "id, school_id, academic_session_id, exam_id, class_id, subject_id, exam_date, start_time, end_time, room_no, max_theory_marks, max_practical_marks, passing_marks"
+      "id, school_id, academic_session_id, exam_id, class_id, subject_id, exam_date, start_time, end_time, room_no, max_theory_marks, max_practical_marks, passing_marks, include_in_total, include_in_percentage, include_in_result"
     )
     .eq("school_id", schoolId)
     .eq("exam_id", examId)
@@ -70,12 +73,22 @@ export async function GET(request: Request) {
         .returns<{ id: string; name: string; section: string }[]>(),
       auth.supabase
         .from("subjects")
-        .select("id, name, code, has_practical")
+        .select(
+          "id, name, code, has_practical, include_in_total, include_in_percentage, include_in_result"
+        )
         .eq("school_id", schoolId)
         .eq("is_active", true)
         .order("name", { ascending: true })
         .returns<
-          { id: string; name: string; code: string | null; has_practical: boolean }[]
+          {
+            id: string;
+            name: string;
+            code: string | null;
+            has_practical: boolean;
+            include_in_total: boolean | null;
+            include_in_percentage: boolean | null;
+            include_in_result: boolean | null;
+          }[]
         >(),
       auth.supabase
         .from("exam_marks")
@@ -96,7 +109,15 @@ export async function GET(request: Request) {
   }
 
   const classes = classesRes.data ?? [];
-  const subjects = subjectsRes.data ?? [];
+  const subjects = (subjectsRes.data ?? []).map((s) => ({
+    id: s.id,
+    name: s.name,
+    code: s.code,
+    has_practical: s.has_practical,
+    include_in_total: s.include_in_total !== false,
+    include_in_percentage: s.include_in_percentage !== false,
+    include_in_result: s.include_in_result !== false,
+  }));
   const classMap = new Map(classes.map((c) => [c.id, c]));
   const subjectMap = new Map(subjects.map((s) => [s.id, s]));
 
@@ -133,6 +154,9 @@ export async function GET(request: Request) {
       max_practical_marks: maxPractical,
       max_total_marks: maxTheory + maxPractical,
       passing_marks: Number(row.passing_marks),
+      include_in_total: row.include_in_total !== false,
+      include_in_percentage: row.include_in_percentage !== false,
+      include_in_result: row.include_in_result !== false,
       class_name: cls?.name ?? "Unknown",
       class_section: cls?.section ?? "",
       subject_name: subj?.name ?? "Unknown",
@@ -189,10 +213,18 @@ export async function POST(request: Request) {
       .maybeSingle(),
     auth.supabase
       .from("subjects")
-      .select("id, has_practical")
+      .select(
+        "id, has_practical, include_in_total, include_in_percentage, include_in_result"
+      )
       .eq("id", input.subject_id)
       .eq("school_id", schoolId)
-      .maybeSingle<{ id: string; has_practical: boolean }>(),
+      .maybeSingle<{
+        id: string;
+        has_practical: boolean;
+        include_in_total: boolean | null;
+        include_in_percentage: boolean | null;
+        include_in_result: boolean | null;
+      }>(),
   ]);
 
   if (!examRes.data) {
@@ -245,11 +277,23 @@ export async function POST(request: Request) {
         max_theory_marks: input.max_theory_marks,
         max_practical_marks: maxPractical,
         passing_marks: input.passing_marks,
+        include_in_total:
+          input.include_in_total !== null
+            ? input.include_in_total
+            : subjectRes.data.include_in_total !== false,
+        include_in_percentage:
+          input.include_in_percentage !== null
+            ? input.include_in_percentage
+            : subjectRes.data.include_in_percentage !== false,
+        include_in_result:
+          input.include_in_result !== null
+            ? input.include_in_result
+            : subjectRes.data.include_in_result !== false,
       },
       { onConflict: "school_id,exam_id,class_id,subject_id" }
     )
     .select(
-      "id, school_id, academic_session_id, exam_id, class_id, subject_id, exam_date, start_time, end_time, room_no, max_theory_marks, max_practical_marks, passing_marks"
+      "id, school_id, academic_session_id, exam_id, class_id, subject_id, exam_date, start_time, end_time, room_no, max_theory_marks, max_practical_marks, passing_marks, include_in_total, include_in_percentage, include_in_result"
     )
     .single<RawScheduleRow>();
 

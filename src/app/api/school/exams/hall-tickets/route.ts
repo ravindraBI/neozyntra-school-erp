@@ -8,6 +8,7 @@ import type {
   HallTicketsResponse,
   HallTicketStudentRow,
 } from "@/types/exams";
+import { normalizeHallTicketConfig } from "@/types/exams";
 
 const ALLOWED_ROLES = ["school_admin", "teacher"] as const;
 
@@ -33,18 +34,28 @@ export async function GET(request: Request) {
     );
   }
 
-  const [sessionRes, schoolRes, examRes, classRes, schedRes, subjectsRes, enrollRes] =
+  const [sessionRes, schoolRes, settingsRes, examRes, classRes, schedRes, subjectsRes, enrollRes] =
     await Promise.all([
       resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
       auth.supabase
         .from("schools")
-        .select("name, logo_url, address, phone")
+        .select("school_code, name, logo_url, address, phone")
         .eq("id", schoolId)
         .single<{
+          school_code: string;
           name: string;
           logo_url: string | null;
           address: string | null;
           phone: string | null;
+        }>(),
+      auth.supabase
+        .from("school_settings")
+        .select("principal_signature_url, school_stamp_url, hall_ticket_config")
+        .eq("school_id", schoolId)
+        .maybeSingle<{
+          principal_signature_url: string | null;
+          school_stamp_url: string | null;
+          hall_ticket_config: unknown;
         }>(),
       auth.supabase
         .from("exams")
@@ -131,7 +142,7 @@ export async function GET(request: Request) {
       ? await Promise.all([
           auth.supabase
             .from("students")
-            .select("id, admission_no, full_name, father_name, phone")
+            .select("id, admission_no, scholar_no, full_name, father_name, phone, photo_url")
             .eq("school_id", schoolId)
             .eq("status", "active")
             .in("id", studentIds)
@@ -139,9 +150,11 @@ export async function GET(request: Request) {
               {
                 id: string;
                 admission_no: string;
+                scholar_no: string | null;
                 full_name: string;
                 father_name: string;
                 phone: string;
+                photo_url: string | null;
               }[]
             >(),
           isAdmin
@@ -180,9 +193,11 @@ export async function GET(request: Request) {
             data: [] as {
               id: string;
               admission_no: string;
+              scholar_no: string | null;
               full_name: string;
               father_name: string;
               phone: string;
+              photo_url: string | null;
             }[],
           },
           {
@@ -224,21 +239,26 @@ export async function GET(request: Request) {
   const students: HallTicketStudentRow[] = (studentsRes.data ?? []).map((st) => ({
     student_id: st.id,
     admission_no: st.admission_no,
+    scholar_no: st.scholar_no,
     roll_no: rollMap.get(st.id) ?? null,
     full_name: st.full_name,
     father_name: st.father_name,
     phone: st.phone,
+    photo_url: st.photo_url,
     pendingFeeAmount: isAdmin ? pendingByStudent.get(st.id) ?? 0 : null,
   }));
 
   students.sort(compareRollNoThenName);
 
   const payload: HallTicketsResponse = {
-    school: schoolRes.data ?? {
-      name: auth.school.name,
-      logo_url: auth.school.logo_url,
-      address: auth.school.address,
-      phone: auth.school.phone,
+    school: {
+      school_code: schoolRes.data?.school_code ?? auth.school.school_code,
+      name: schoolRes.data?.name ?? auth.school.name,
+      logo_url: schoolRes.data?.logo_url ?? auth.school.logo_url,
+      address: schoolRes.data?.address ?? auth.school.address,
+      phone: schoolRes.data?.phone ?? auth.school.phone,
+      principal_signature_url: settingsRes.data?.principal_signature_url ?? null,
+      school_stamp_url: settingsRes.data?.school_stamp_url ?? null,
     },
     session: { id: targetSessionId, name: sessionName },
     exam: {
@@ -250,6 +270,9 @@ export async function GET(request: Request) {
       status: examRes.data.status,
     },
     classItem: classRes.data,
+    hallTicketConfig: normalizeHallTicketConfig(
+      settingsRes.data?.hall_ticket_config
+    ),
     dateSheet,
     students,
   };

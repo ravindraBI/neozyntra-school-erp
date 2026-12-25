@@ -1,5 +1,13 @@
 import { isValidIsoDate } from "@/lib/super-admin/validation";
 import {
+  normalizeGradingScale,
+  type GradingScaleTier,
+} from "@/lib/exams/grading";
+import {
+  normalizeHallTicketConfig,
+  type HallTicketConfig,
+} from "@/types/exams";
+import {
   normalizeFeePolicyConfig,
   type FeePolicyConfig,
 } from "@/types/fees";
@@ -38,6 +46,8 @@ export interface SchoolSettingsUpdateInput {
     ui_preferences?: UiPreferences;
     whatsapp_templates?: WhatsAppTemplates;
     fee_config?: FeePolicyConfig;
+    grading_scale?: GradingScaleTier[];
+    hall_ticket_config?: HallTicketConfig;
   };
 }
 
@@ -144,6 +154,26 @@ export function validateSchoolSettingsPatch(
 
   if ("fee_config" in body && body.fee_config !== undefined) {
     settingsUpdates.fee_config = normalizeFeePolicyConfig(body.fee_config);
+  }
+
+  if ("grading_scale" in body && body.grading_scale !== undefined) {
+    if (!Array.isArray(body.grading_scale) || body.grading_scale.length === 0) {
+      return {
+        ok: false,
+        error: "Grading scale must contain at least one grade tier.",
+      };
+    }
+    const normalized = normalizeGradingScale(body.grading_scale);
+    if (normalized.length === 0) {
+      return { ok: false, error: "Invalid grading scale tiers provided." };
+    }
+    settingsUpdates.grading_scale = normalized;
+  }
+
+  if ("hall_ticket_config" in body && body.hall_ticket_config !== undefined) {
+    settingsUpdates.hall_ticket_config = normalizeHallTicketConfig(
+      body.hall_ticket_config
+    );
   }
 
   if ("address" in body) {

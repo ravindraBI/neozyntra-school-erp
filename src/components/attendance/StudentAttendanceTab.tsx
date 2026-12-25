@@ -3,23 +3,31 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
+  AlertTriangle,
   CheckCheck,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Loader2,
+  Lock,
   MessageCircle,
   Save,
+  Search,
+  Share2,
+  Unlock,
   Users,
 } from "lucide-react";
+import { HindiAttendanceReportModal } from "@/components/attendance/HindiAttendanceReportModal";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import {
   buildAbsenteeWhatsAppUrl,
+  buildHindiDailyAttendanceReport,
   formatNotifiedTimeIst,
   formatTenDigitIndianPhone,
   getTodayIstString,
 } from "@/lib/attendance/format";
 import type {
+  AttendanceHolidayInfo,
   AttendanceSummaryResponse,
   ClassAttendanceSummaryItem,
   StudentAttendanceGetResponse,
@@ -82,6 +90,7 @@ export function StudentAttendanceTab({
   onSummaryUpdated,
 }: StudentAttendanceTabProps) {
   const { school, activeSessionId, profile } = useSchoolContext();
+  const isAdmin = profile.role === "school_admin";
   const canWrite =
     profile.role === "school_admin" || profile.role === "teacher";
 
@@ -100,6 +109,12 @@ export function StudentAttendanceTab({
   const [rows, setRows] = useState<StudentAttendanceRow[]>([]);
   const [drafts, setDrafts] = useState<Record<string, DraftRowState>>({});
   const [isDirty, setIsDirty] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isLocked, setIsLocked] = useState(false);
+  const [holiday, setHoliday] = useState<AttendanceHolidayInfo | null>(null);
+  const [isLocking, setIsLocking] = useState(false);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportText, setReportText] = useState("");
 
   const [isLoadingClasses, setIsLoadingClasses] = useState(true);
   const [isLoadingRoster, setIsLoadingRoster] = useState(false);
@@ -181,6 +196,8 @@ export function StudentAttendanceTab({
           return;
         }
         setRows(data.students);
+        setIsLocked(Boolean(data.isLocked));
+        setHoliday(data.holiday ?? null);
         const nextDrafts: Record<string, DraftRowState> = {};
         for (const s of data.students) {
           nextDrafts[s.student_id] = {
@@ -210,6 +227,96 @@ export function StudentAttendanceTab({
       void loadRoster(selectedClassId, selectedDate);
     }
   }, [selectedClassId, selectedDate, loadRoster]);
+
+  useEffect(() => {
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      if (!isDirty) return;
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
+
+  const filteredRows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return rows;
+    return rows.filter((r) =>
+      `${r.full_name} ${r.roll_no ?? ""} ${r.admission_no} ${r.scholar_no ?? ""}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [rows, searchQuery]);
+
+  async function handleToggleLock(locked: boolean, allClassesForDate = false) {
+    if (!isAdmin) return;
+    if (!allClassesForDate && !selectedClassId) return;
+    const scopeText = allClassesForDate
+      ? `ALL classes on ${selectedDate}`
+      : `${selectedClass ? `${selectedClass.name} - ${selectedClass.section}` : "this class"} on ${selectedDate}`;
+    if (
+      locked &&
+      !window.confirm(
+        `Freeze attendance for ${scopeText}? Teachers will not be able to modify it.`
+      )
+    ) {
+      return;
+    }
+    setIsLocking(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch("/api/school/attendance/lock", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          academic_session_id: activeSessionId,
+          attendance_date: selectedDate,
+          class_id: allClassesForDate ? null : selectedClassId,
+          locked,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        updatedCount?: number;
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(json.error || "Failed to update lock status.");
+        return;
+      }
+      if (!allClassesForDate) setIsLocked(locked);
+      else setIsLocked(locked);
+      setNotice(
+        `${locked ? "Locked" : "Unlocked"} ${json.updatedCount ?? 0} attendance record(s) for ${scopeText}.`
+      );
+      void loadClassSummary(selectedDate);
+      if (selectedClassId) void loadRoster(selectedClassId, selectedDate);
+    } finally {
+      setIsLocking(false);
+    }
+  }
+
+  function handleOpenHindiReport() {
+    if (!selectedClass) return;
+    const absentees = rows
+      .filter((r) => drafts[r.student_id]?.status === "absent")
+      .map((r) => ({ full_name: r.full_name, roll_no: r.roll_no }));
+    setReportText(
+      buildHindiDailyAttendanceReport({
+        schoolName: school.name,
+        classLabel: `${selectedClass.name} - ${selectedClass.section}`,
+        date: selectedDate,
+        total: liveCounts.total,
+        present: liveCounts.present,
+        absent: liveCounts.absent,
+        halfDay: liveCounts.half_day,
+        leave: liveCounts.leave,
+        late: liveCounts.late,
+        absentees,
+      })
+    );
+    setReportModalOpen(true);
+  }
 
   const selectedClass = useMemo(
     () => classes.find((c) => c.class_id === selectedClassId) ?? null,
@@ -486,12 +593,49 @@ export function StudentAttendanceTab({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-5 lg:justify-end">
+            {isAdmin && (
+              <>
+                <button
+                  type="button"
+                  disabled={isLocking || isLoadingRoster || !selectedClassId}
+                  onClick={() => void handleToggleLock(!isLocked, false)}
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-xs font-semibold transition disabled:opacity-50 ${
+                    isLocked
+                      ? "border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  {isLocking ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : isLocked ? (
+                    <Unlock className="h-3.5 w-3.5" />
+                  ) : (
+                    <Lock className="h-3.5 w-3.5" />
+                  )}
+                  <span>{isLocked ? "Unlock Class" : "Lock Class"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isLocking}
+                  onClick={() => void handleToggleLock(!isLocked, true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                  title="Freeze or unlock all classes for this date"
+                >
+                  <Lock className="h-3.5 w-3.5" />
+                  <span>{isLocked ? "Unlock All" : "Lock Date"}</span>
+                </button>
+              </>
+            )}
             {canWrite ? (
               <>
                 <button
                   type="button"
                   onClick={handleMarkAllPresent}
-                  disabled={isLoadingRoster || rows.length === 0}
+                  disabled={
+                    isLoadingRoster ||
+                    rows.length === 0 ||
+                    (isLocked && !isAdmin)
+                  }
                   className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-50 sm:text-sm"
                 >
                   <CheckCheck className="h-4 w-4" />
@@ -500,7 +644,12 @@ export function StudentAttendanceTab({
                 <button
                   type="button"
                   onClick={() => void handleSave()}
-                  disabled={isSaving || isLoadingRoster || rows.length === 0}
+                  disabled={
+                    isSaving ||
+                    isLoadingRoster ||
+                    rows.length === 0 ||
+                    (isLocked && !isAdmin)
+                  }
                   className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-50 sm:text-sm"
                 >
                   {isSaving ? (
@@ -573,13 +722,19 @@ export function StudentAttendanceTab({
                       <span>
                         {cls.name}-{cls.section}
                       </span>
-                      {cls.is_marked && (
+                      {cls.is_locked ? (
+                        <Lock
+                          className={`h-3 w-3 ${
+                            active ? "text-amber-300" : "text-amber-600"
+                          }`}
+                        />
+                      ) : cls.is_marked ? (
                         <CheckCircle2
                           className={`h-3 w-3 ${
                             active ? "text-emerald-300" : "text-emerald-600"
                           }`}
                         />
-                      )}
+                      ) : null}
                     </button>
                   );
                 })}
@@ -589,7 +744,37 @@ export function StudentAttendanceTab({
         )}
       </div>
 
-      {/* Live Counters Strip */}
+      {/* Holiday & EOD Lock Banners */}
+      {holiday && (
+        <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900 sm:text-sm">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+          <span>
+            School Holiday: <strong>{holiday.title}</strong> ({selectedDate}).{" "}
+            {isAdmin
+              ? "Admin override is enabled — you may still save attendance if needed."
+              : "Teachers must confirm override to submit attendance."}
+          </span>
+        </div>
+      )}
+      {isLocked && (
+        <div className="flex items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-900">
+          <span className="inline-flex items-center gap-2">
+            <Lock className="h-4 w-4 shrink-0 text-amber-600" />
+            Attendance Frozen by Admin for this class &amp; date.
+          </span>
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={() => void handleToggleLock(false, false)}
+              className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-bold text-amber-900 hover:bg-amber-100"
+            >
+              Unlock
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Live Counters Strip + Search + Hindi Report */}
       {rows.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700">
@@ -616,10 +801,30 @@ export function StudentAttendanceTab({
             </span>
           )}
           {isDirty && (
-            <span className="ml-auto rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
+            <span className="rounded-full bg-amber-100 px-2.5 py-1 text-[11px] font-semibold text-amber-800">
               Unsaved changes
             </span>
           )}
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search student / roll..."
+                className="w-48 rounded-lg border border-slate-200 bg-white py-1.5 pl-8 pr-2.5 text-xs focus:border-slate-900 focus:outline-none"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleOpenHindiReport}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 hover:bg-emerald-100"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              <span>Hindi Report</span>
+            </button>
+          </div>
         </div>
       )}
 
@@ -754,7 +959,7 @@ export function StudentAttendanceTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
-                {rows.map((student) => {
+                {filteredRows.map((student) => {
                   const draft = drafts[student.student_id] ?? {
                     status: null,
                     remarks: "",
@@ -834,6 +1039,23 @@ export function StudentAttendanceTab({
           </div>
         )}
       </div>
+
+      <HindiAttendanceReportModal
+        open={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        classLabel={
+          selectedClass
+            ? `${selectedClass.name} - ${selectedClass.section}`
+            : "Class"
+        }
+        total={liveCounts.total}
+        present={liveCounts.present}
+        absent={liveCounts.absent}
+        halfDay={liveCounts.half_day}
+        leave={liveCounts.leave}
+        late={liveCounts.late}
+        reportText={reportText}
+      />
     </div>
   );
 }

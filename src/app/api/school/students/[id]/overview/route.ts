@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { computeAttendancePercentage } from "@/lib/attendance/format";
-import { getGradeFromPercentage, roundMarks } from "@/lib/exams/grading";
+import {
+  getGradeFromPercentage,
+  normalizeGradingScale,
+  roundMarks,
+} from "@/lib/exams/grading";
 import { roundCurrency } from "@/lib/fees/calc";
 import { resolveSchoolSession } from "@/lib/school/active-session";
 import { isValidUuid } from "@/lib/super-admin/validation";
@@ -80,6 +84,7 @@ export async function GET(request: Request, context: RouteContext) {
     conductRes,
     activitiesRes,
     tcRes,
+    settingsRes,
   ] = await Promise.all([
     sessionId
       ? auth.supabase
@@ -115,8 +120,8 @@ export async function GET(request: Request, context: RouteContext) {
           .eq("family_id", rawStudent.family_id)
           .neq("id", id)
           .returns<
-            { id: string; admission_no: string; full_name: string; status: string }[]
-          >()
+        { id: string; admission_no: string; full_name: string; status: string }[]
+      >()
       : Promise.resolve({ data: [] }),
     canViewFees && sessionId
       ? auth.supabase
@@ -264,6 +269,11 @@ export async function GET(request: Request, context: RouteContext) {
       .eq("student_id", id)
       .order("created_at", { ascending: false })
       .returns<StudentOverviewResponse["tcHistory"]>(),
+    auth.supabase
+      .from("school_settings")
+      .select("grading_scale")
+      .eq("school_id", schoolId)
+      .maybeSingle<{ grading_scale: unknown }>(),
   ]);
 
   const classMap = new Map((classesRes.data ?? []).map((c) => [c.id, c]));
@@ -404,6 +414,7 @@ export async function GET(request: Request, context: RouteContext) {
     });
     const pct =
       totalMax > 0 ? Math.round((totalObt / totalMax) * 1000) / 10 : null;
+    const gradingScale = normalizeGradingScale(settingsRes.data?.grading_scale);
     examResults.push({
       exam_id: examId,
       exam_name: ex.name,
@@ -412,7 +423,7 @@ export async function GET(request: Request, context: RouteContext) {
       total_obtained: totalObt,
       total_max: totalMax,
       percentage: pct,
-      grade: pct !== null ? getGradeFromPercentage(pct).code : null,
+      grade: pct !== null ? getGradeFromPercentage(pct, gradingScale).code : null,
       subjects,
     });
   }

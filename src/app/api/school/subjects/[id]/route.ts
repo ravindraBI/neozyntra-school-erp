@@ -38,7 +38,9 @@ export async function PATCH(request: Request, context: RouteContext) {
   const schoolId = auth.school.id;
   const { data: existing, error: fetchError } = await auth.supabase
     .from("subjects")
-    .select("id, school_id, name, code, has_practical, is_active, created_at")
+    .select(
+      "id, school_id, name, code, has_practical, is_active, include_in_total, include_in_percentage, include_in_result, created_at"
+    )
     .eq("id", id)
     .eq("school_id", schoolId)
     .maybeSingle<SubjectRecord>();
@@ -98,7 +100,9 @@ export async function PATCH(request: Request, context: RouteContext) {
     .update(validation.data)
     .eq("id", id)
     .eq("school_id", schoolId)
-    .select("id, school_id, name, code, has_practical, is_active, created_at")
+    .select(
+      "id, school_id, name, code, has_practical, is_active, include_in_total, include_in_percentage, include_in_result, created_at"
+    )
     .single<SubjectRecord>();
 
   if (updateError || !updated) {

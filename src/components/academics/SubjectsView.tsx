@@ -34,6 +34,9 @@ export function SubjectsView() {
   const [formCode, setFormCode] = useState("");
   const [formPractical, setFormPractical] = useState(false);
   const [formActive, setFormActive] = useState(true);
+  const [formIncludeTotal, setFormIncludeTotal] = useState(true);
+  const [formIncludePct, setFormIncludePct] = useState(true);
+  const [formIncludeResult, setFormIncludeResult] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -79,6 +82,9 @@ export function SubjectsView() {
     setFormCode("");
     setFormPractical(false);
     setFormActive(true);
+    setFormIncludeTotal(true);
+    setFormIncludePct(true);
+    setFormIncludeResult(true);
     setFormError(null);
     setModalOpen(true);
   }
@@ -89,6 +95,9 @@ export function SubjectsView() {
     setFormCode(item.code ?? "");
     setFormPractical(item.has_practical);
     setFormActive(item.is_active);
+    setFormIncludeTotal(item.include_in_total !== false);
+    setFormIncludePct(item.include_in_percentage !== false);
+    setFormIncludeResult(item.include_in_result !== false);
     setFormError(null);
     setModalOpen(true);
   }
@@ -111,6 +120,9 @@ export function SubjectsView() {
           code: formCode.trim().toUpperCase() || null,
           has_practical: formPractical,
           is_active: formActive,
+          include_in_total: formIncludeTotal,
+          include_in_percentage: formIncludePct,
+          include_in_result: formIncludeResult,
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { error?: string };
@@ -256,6 +268,7 @@ export function SubjectsView() {
                 <th className="px-5 py-3">Subject</th>
                 <th className="px-4 py-3">Code</th>
                 <th className="px-4 py-3">Type</th>
+                <th className="px-4 py-3">Result Flags</th>
                 <th className="px-4 py-3">Status</th>
                 {isSchoolAdmin && (
                   <th className="px-5 py-3 text-right">Actions</th>
@@ -266,7 +279,7 @@ export function SubjectsView() {
               {isLoading ? (
                 <tr>
                   <td
-                    colSpan={isSchoolAdmin ? 5 : 4}
+                    colSpan={isSchoolAdmin ? 6 : 5}
                     className="px-6 py-12 text-center text-sm text-slate-500"
                   >
                     <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-slate-400" />
@@ -276,7 +289,7 @@ export function SubjectsView() {
               ) : filtered.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={isSchoolAdmin ? 5 : 4}
+                    colSpan={isSchoolAdmin ? 6 : 5}
                     className="px-6 py-12 text-center text-sm text-slate-500"
                   >
                     {subjects.length === 0
@@ -311,6 +324,37 @@ export function SubjectsView() {
                           <span>Theory Only</span>
                         </span>
                       )}
+                    </td>
+                    <td className="px-4 py-3.5">
+                      <div className="flex flex-wrap gap-1 text-[10px] font-bold">
+                        <span
+                          className={`rounded px-1.5 py-0.5 ${
+                            item.include_in_total !== false
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-slate-100 text-slate-400 line-through"
+                          }`}
+                        >
+                          Total
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 ${
+                            item.include_in_percentage !== false
+                              ? "bg-sky-50 text-sky-700"
+                              : "bg-slate-100 text-slate-400 line-through"
+                          }`}
+                        >
+                          %
+                        </span>
+                        <span
+                          className={`rounded px-1.5 py-0.5 ${
+                            item.include_in_result !== false
+                              ? "bg-indigo-50 text-indigo-700"
+                              : "bg-slate-100 text-slate-400 line-through"
+                          }`}
+                        >
+                          Result
+                        </span>
+                      </div>
                     </td>
                     <td className="px-4 py-3.5">
                       <span
@@ -431,6 +475,39 @@ export function SubjectsView() {
                   />
                   <span>Active</span>
                 </label>
+
+                <div className="mt-1 space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                    Marksheet Defaults (Co-scholastic / Optional Control)
+                  </p>
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={formIncludeTotal}
+                      onChange={(e) => setFormIncludeTotal(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-emerald-600"
+                    />
+                    <span>Include in Grand Total</span>
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={formIncludePct}
+                      onChange={(e) => setFormIncludePct(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-sky-600"
+                    />
+                    <span>Include in Percentage (%)</span>
+                  </label>
+                  <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-700">
+                    <input
+                      type="checkbox"
+                      checked={formIncludeResult}
+                      onChange={(e) => setFormIncludeResult(e.target.checked)}
+                      className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600"
+                    />
+                    <span>Include in Pass / Fail Result</span>
+                  </label>
+                </div>
               </div>
 
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">

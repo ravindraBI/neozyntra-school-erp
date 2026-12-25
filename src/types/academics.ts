@@ -23,6 +23,9 @@ export interface SubjectRecord {
   code: string | null;
   has_practical: boolean;
   is_active: boolean;
+  include_in_total?: boolean;
+  include_in_percentage?: boolean;
+  include_in_result?: boolean;
   created_at: string;
 }
 

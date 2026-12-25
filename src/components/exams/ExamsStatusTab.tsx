@@ -1,17 +1,21 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   ArrowRight,
   CalendarDays,
   CheckCircle2,
   ClipboardEdit,
+  FileSpreadsheet,
   Loader2,
   Lock,
   Pencil,
   Plus,
   Trash2,
+  Trophy,
+  Undo2,
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
@@ -24,6 +28,7 @@ import {
   type ExamDirectoryItem,
   type ExamStatus,
 } from "@/types/exams";
+import { ExamToppersModal } from "./ExamToppersModal";
 
 function getStatusBadgeClass(status: string): string {
   switch (status) {
@@ -61,6 +66,7 @@ export function ExamsStatusTab({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [toppersExam, setToppersExam] = useState<ExamDirectoryItem | null>(null);
   const [editing, setEditing] = useState<ExamDirectoryItem | null>(null);
   const [form, setForm] = useState({
     name: "",
@@ -68,6 +74,7 @@ export function ExamsStatusTab({
     start_date: "",
     end_date: "",
     status: "draft" as ExamStatus,
+    passing_percentage: "33",
   });
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -86,6 +93,7 @@ export function ExamsStatusTab({
       start_date: "",
       end_date: "",
       status: "draft",
+      passing_percentage: "33",
     });
     setFormError(null);
     setModalOpen(true);
@@ -99,6 +107,7 @@ export function ExamsStatusTab({
       start_date: exam.start_date ?? "",
       end_date: exam.end_date ?? "",
       status: (exam.status as ExamStatus) || "draft",
+      passing_percentage: String(exam.passing_percentage ?? 33),
     });
     setFormError(null);
     setModalOpen(true);
@@ -116,6 +125,7 @@ export function ExamsStatusTab({
         start_date: form.start_date || null,
         end_date: form.end_date || null,
         status: form.status,
+        passing_percentage: Number(form.passing_percentage) || 33,
       };
       const res = await fetch(
         editing ? `/api/school/exams/${editing.id}` : "/api/school/exams",
@@ -157,6 +167,34 @@ export function ExamsStatusTab({
       setNotice(
         `"${exam.name}" status updated to ${formatExamStatusLabel(status)}.`
       );
+      await onRefresh();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function handleUnpublish(exam: ExamDirectoryItem) {
+    if (!isAdmin) return;
+    if (
+      !window.confirm(
+        `Unpublish "${exam.name}" and revert it back to Marks Entry for urgent corrections? This action is logged in Audit Logs.`
+      )
+    ) {
+      return;
+    }
+    setBusyId(exam.id);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(`/api/school/exams/${exam.id}/unpublish`, {
+        method: "POST",
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Failed to unpublish exam.");
+        return;
+      }
+      setNotice(`"${exam.name}" unpublished and reverted to Marks Entry.`);
       await onRefresh();
     } finally {
       setBusyId(null);
@@ -378,9 +416,29 @@ export function ExamsStatusTab({
                       className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
                     >
                       <ClipboardEdit className="h-3.5 w-3.5" />
-                      <span>Marks Entry</span>
+                      <span>Marks</span>
                       <ArrowRight className="h-3 w-3" />
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setToppersExam(exam)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                    >
+                      <Trophy className="h-3.5 w-3.5" />
+                      <span>Toppers</span>
+                    </button>
+                    {exam.scheduleCount > 0 && (
+                      <Link
+                        href={`/dashboard/exams/marksheet-print?examId=${encodeURIComponent(
+                          exam.id
+                        )}&allClasses=true`}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        title="Print combined all-classes landscape marksheet PDF"
+                      >
+                        <FileSpreadsheet className="h-3.5 w-3.5" />
+                        <span>All Marksheets</span>
+                      </Link>
+                    )}
                   </div>
 
                   {isAdmin && (
@@ -425,12 +483,11 @@ export function ExamsStatusTab({
                         <button
                           type="button"
                           disabled={busy}
-                          onClick={() =>
-                            void handleStatusChange(exam, "marks_entry")
-                          }
-                          className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                          onClick={() => void handleUnpublish(exam)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-50"
                         >
-                          Re-open Marks Entry
+                          <Undo2 className="h-3.5 w-3.5" />
+                          <span>Unpublish</span>
                         </button>
                       )}
                     </div>
@@ -555,6 +612,29 @@ export function ExamsStatusTab({
                 </div>
               </div>
 
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-slate-600">
+                  Overall Passing Percentage (%)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.5"
+                  value={form.passing_percentage}
+                  onChange={(e) =>
+                    setForm((f) => ({
+                      ...f,
+                      passing_percentage: e.target.value,
+                    }))
+                  }
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm"
+                />
+                <p className="mt-1 text-[11px] text-slate-400">
+                  Students must also pass every result-required subject paper.
+                </p>
+              </div>
+
               <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
                 <button
                   type="button"
@@ -576,6 +656,11 @@ export function ExamsStatusTab({
           </div>
         </div>
       )}
+      <ExamToppersModal
+        exam={toppersExam}
+        open={Boolean(toppersExam)}
+        onClose={() => setToppersExam(null)}
+      />
     </div>
   );
 }

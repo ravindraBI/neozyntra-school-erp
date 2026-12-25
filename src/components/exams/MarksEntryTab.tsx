@@ -7,13 +7,16 @@ import {
   Download,
   Loader2,
   Lock,
+  RefreshCw,
   Save,
+  Search,
   Users,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import {
   evaluateStudentMarks,
   getGradeBadgeClass,
+  isHalfMarkIncrement,
   roundMarks,
 } from "@/lib/exams/grading";
 import type {
@@ -63,6 +66,7 @@ export function MarksEntryTab({
   const [marksData, setMarksData] = useState<MarksEntryGetResponse | null>(null);
   const [drafts, setDrafts] = useState<Record<string, DraftMarkRow>>({});
   const [isDirty, setIsDirty] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   const [isLoadingMeta, setIsLoadingMeta] = useState(false);
   const [isLoadingMarks, setIsLoadingMarks] = useState(false);
@@ -71,10 +75,9 @@ export function MarksEntryTab({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const theoryRefs = useRef<(HTMLInputElement | null)[]>([]);
-  const practicalRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const theoryRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const practicalRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
-  // Apply external jumps from Date Sheet tab
   useEffect(() => {
     if (initialClassId) setClassId(initialClassId);
   }, [initialClassId]);
@@ -178,10 +181,32 @@ export function MarksEntryTab({
     void loadMarks();
   }, [loadMarks]);
 
+  useEffect(() => {
+    function onBeforeUnload(e: BeforeUnloadEvent) {
+      if (!isDirty) return;
+      e.preventDefault();
+      e.returnValue = "";
+    }
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
+
   const sched = marksData?.schedule ?? null;
+  const gradingScale = marksData?.gradingScale ?? null;
   const hasPractical = (sched?.max_practical_marks ?? 0) > 0;
   const isTeacherLocked =
     sched?.exam_status === "published" && profile.role === "teacher";
+
+  const filteredStudents = useMemo(() => {
+    const list = marksData?.students ?? [];
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter((s) =>
+      `${s.full_name} ${s.roll_no ?? ""} ${s.admission_no} ${s.scholar_no ?? ""}`
+        .toLowerCase()
+        .includes(q)
+    );
+  }, [marksData?.students, searchQuery]);
 
   const validationErrors = useMemo(() => {
     const map: Record<string, { theory?: string; practical?: string }> = {};
@@ -193,8 +218,13 @@ export function MarksEntryTab({
       const err: { theory?: string; practical?: string } = {};
       if (d.theory.trim() !== "") {
         const val = Number(d.theory);
-        if (!Number.isFinite(val) || val < 0 || val > sched.max_theory_marks) {
-          err.theory = `0–${sched.max_theory_marks}`;
+        if (
+          !Number.isFinite(val) ||
+          val < 0 ||
+          val > sched.max_theory_marks ||
+          !isHalfMarkIncrement(val)
+        ) {
+          err.theory = `0–${sched.max_theory_marks} (0.5 step)`;
         }
       }
       if (hasPractical && d.practical.trim() !== "") {
@@ -202,9 +232,10 @@ export function MarksEntryTab({
         if (
           !Number.isFinite(val) ||
           val < 0 ||
-          val > sched.max_practical_marks
+          val > sched.max_practical_marks ||
+          !isHalfMarkIncrement(val)
         ) {
-          err.practical = `0–${sched.max_practical_marks}`;
+          err.practical = `0–${sched.max_practical_marks} (0.5 step)`;
         }
       }
       if (err.theory || err.practical) {
@@ -251,6 +282,7 @@ export function MarksEntryTab({
         maxTotalMarks: sched.max_total_marks,
         passingMarks: sched.passing_marks,
         isAbsent: false,
+        gradingScale,
       });
       if (evalRes.passed) passed += 1;
       pctSum += evalRes.percentage;
@@ -265,7 +297,7 @@ export function MarksEntryTab({
       highest,
       avgPct: pctCount > 0 ? Math.round((pctSum / pctCount) * 10) / 10 : null,
     };
-  }, [sched, marksData, drafts, hasPractical]);
+  }, [sched, marksData, drafts, hasPractical, gradingScale]);
 
   function updateDraft(studentId: string, patch: Partial<DraftMarkRow>) {
     if (isTeacherLocked) return;
@@ -283,20 +315,33 @@ export function MarksEntryTab({
     setNotice(null);
   }
 
+  // Enter Key Auto-Jump: Theory -> Practical -> Next Student's Theory (skipping absent/disabled)
   function handleEnterKey(
     e: React.KeyboardEvent<HTMLInputElement>,
-    rowIdx: number,
+    visIdx: number,
     col: "theory" | "practical"
   ) {
     if (e.key !== "Enter") return;
     e.preventDefault();
-    const refs = col === "theory" ? theoryRefs.current : practicalRefs.current;
-    for (let next = rowIdx + 1; next < refs.length; next++) {
-      const el = refs[next];
-      if (el && !el.disabled) {
-        el.focus();
-        el.select();
-        break;
+
+    const tryFocus = (el: HTMLInputElement | null | undefined) => {
+      if (!el || el.disabled) return false;
+      el.focus();
+      el.select();
+      return true;
+    };
+
+    const currentStudent = filteredStudents[visIdx];
+    if (col === "theory" && hasPractical && currentStudent) {
+      if (tryFocus(practicalRefs.current[currentStudent.student_id])) return;
+    }
+
+    for (let next = visIdx + 1; next < filteredStudents.length; next++) {
+      const nextStu = filteredStudents[next];
+      if (!nextStu) continue;
+      if (tryFocus(theoryRefs.current[nextStu.student_id])) return;
+      if (hasPractical && tryFocus(practicalRefs.current[nextStu.student_id])) {
+        return;
       }
     }
   }
@@ -350,6 +395,7 @@ export function MarksEntryTab({
       });
       const json = (await res.json().catch(() => ({}))) as {
         savedCount?: number;
+        moderatedCount?: number;
         error?: string;
       };
       if (!res.ok) {
@@ -357,9 +403,14 @@ export function MarksEntryTab({
         return;
       }
       setIsDirty(false);
+      const modSuffix =
+        (json.moderatedCount ?? 0) > 0
+          ? ` (${json.moderatedCount} moderated & logged)`
+          : "";
       setNotice(
-        `Saved marks for ${json.savedCount ?? records.length} student(s) in ${sched.subject_name}.`
+        `Saved marks for ${json.savedCount ?? records.length} student(s) in ${sched.subject_name}${modSuffix}.`
       );
+      await loadMarks();
       onMarksSaved();
     } finally {
       setIsSaving(false);
@@ -387,12 +438,14 @@ export function MarksEntryTab({
               maxTotalMarks: sched.max_total_marks,
               passingMarks: sched.passing_marks,
               isAbsent: isAb,
+              gradingScale,
             })
           : null;
 
         const out: Record<string, string | number> = {
           "Roll No": st.roll_no ?? "",
           "Admission No": st.admission_no,
+          "Scholar No": st.scholar_no ?? "",
           "Student Name": st.full_name,
           Status: isAb ? "AB" : hasAny ? "Present" : "Pending",
           [`Theory (${sched.max_theory_marks})`]: isAb ? "AB" : d?.theory ?? "",
@@ -405,14 +458,18 @@ export function MarksEntryTab({
         out[`Total (${sched.max_total_marks})`] = isAb ? "AB" : hasAny ? total : "";
         out["Grade"] = evalRes ? evalRes.label : "";
         out["Result"] = evalRes ? (evalRes.passed ? "Pass" : "Fail") : "";
+        out["Moderated"] = st.is_moderated ? "Yes" : "No";
+        out["Original Marks"] = st.original_marks ?? "";
         out["Remarks"] = d?.remarks ?? "";
         return out;
       });
       const ws = XLSX.utils.json_to_sheet(rows);
       const wb = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(wb, ws, "Marks Sheet");
-      const safe = `${sched.exam_name}_${sched.class_name}-${sched.class_section}_${sched.subject_name}`
-        .replace(/[^A-Za-z0-9-_]/g, "_");
+      const safe = `${sched.exam_name}_${sched.class_name}-${sched.class_section}_${sched.subject_name}`.replace(
+        /[^A-Za-z0-9-_]/g,
+        "_"
+      );
       XLSX.writeFile(wb, `Marks_${safe}.xlsx`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to export Excel.");
@@ -435,6 +492,11 @@ export function MarksEntryTab({
     );
   }
 
+  const progressPct =
+    liveStats.total > 0
+      ? Math.round((liveStats.entered / liveStats.total) * 100)
+      : 0;
+
   return (
     <div className="space-y-5">
       {/* Selector Bar */}
@@ -446,7 +508,15 @@ export function MarksEntryTab({
             </label>
             <select
               value={selectedExamId}
-              onChange={(e) => onSelectExamId(e.target.value)}
+              onChange={(e) => {
+                if (
+                  isDirty &&
+                  !window.confirm("Discard unsaved marks and switch exam?")
+                ) {
+                  return;
+                }
+                onSelectExamId(e.target.value);
+              }}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-slate-900 focus:outline-none"
             >
               {exams.length === 0 ? (
@@ -466,7 +536,15 @@ export function MarksEntryTab({
             </label>
             <select
               value={classId}
-              onChange={(e) => setClassId(e.target.value)}
+              onChange={(e) => {
+                if (
+                  isDirty &&
+                  !window.confirm("Discard unsaved marks and switch class?")
+                ) {
+                  return;
+                }
+                setClassId(e.target.value);
+              }}
               disabled={isLoadingMeta || classes.length === 0}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-slate-900 focus:outline-none disabled:opacity-60"
             >
@@ -487,7 +565,15 @@ export function MarksEntryTab({
             </label>
             <select
               value={scheduleId}
-              onChange={(e) => setScheduleId(e.target.value)}
+              onChange={(e) => {
+                if (
+                  isDirty &&
+                  !window.confirm("Discard unsaved marks and switch subject?")
+                ) {
+                  return;
+                }
+                setScheduleId(e.target.value);
+              }}
               disabled={isLoadingMeta || classSchedules.length === 0}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-slate-900 focus:outline-none disabled:opacity-60"
             >
@@ -522,12 +608,6 @@ export function MarksEntryTab({
               </span>
               <span className="h-4 w-px bg-slate-200" />
               <span className="text-slate-600">
-                Entered:{" "}
-                <strong className="font-mono text-slate-900">
-                  {liveStats.entered}/{liveStats.total}
-                </strong>
-              </span>
-              <span className="text-slate-600">
                 Pass %:{" "}
                 <strong className="font-mono text-emerald-700">
                   {liveStats.passPct !== null ? `${liveStats.passPct}%` : "—"}
@@ -555,6 +635,29 @@ export function MarksEntryTab({
               )}
               <button
                 type="button"
+                disabled={isLoadingMarks}
+                onClick={() => {
+                  if (
+                    isDirty &&
+                    !window.confirm(
+                      "Discard unsaved marks and refresh marking scheme?"
+                    )
+                  ) {
+                    return;
+                  }
+                  void loadSchedulesMeta();
+                  void loadMarks();
+                }}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                title="Re-fetch updated max marks & schedules"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isLoadingMarks ? "animate-spin" : ""}`}
+                />
+                <span>Refresh Scheme</span>
+              </button>
+              <button
+                type="button"
                 disabled={isExporting || !marksData || marksData.students.length === 0}
                 onClick={() => void handleExportXlsx()}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
@@ -564,7 +667,7 @@ export function MarksEntryTab({
                 ) : (
                   <Download className="h-3.5 w-3.5" />
                 )}
-                <span>Export Marks Sheet (.xlsx)</span>
+                <span>Export (.xlsx)</span>
               </button>
               <button
                 type="button"
@@ -583,8 +686,41 @@ export function MarksEntryTab({
                 ) : (
                   <Save className="h-4 w-4" />
                 )}
-                <span>{isSaving ? "Saving..." : "Save All Marks"}</span>
+                <span>
+                  {isSaving
+                    ? "Saving..."
+                    : `Save (${liveStats.entered}/${liveStats.total})`}
+                </span>
               </button>
+            </div>
+          </div>
+        )}
+
+        {/* Search Bar + Live Entry Progress Bar */}
+        {sched && marksData && marksData.students.length > 0 && (
+          <div className="mt-3 flex flex-col gap-3 border-t border-slate-100 pt-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="relative w-full sm:w-72">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search student, roll, adm or scholar no..."
+                className="w-full rounded-lg border border-slate-200 bg-slate-50 py-1.5 pl-8 pr-3 text-xs focus:border-slate-900 focus:bg-white focus:outline-none"
+              />
+            </div>
+            <div className="flex flex-1 items-center gap-3 sm:max-w-xs">
+              <div className="h-2 flex-1 overflow-hidden rounded-full bg-slate-200">
+                <div
+                  className={`h-full rounded-full transition-all ${
+                    progressPct >= 100 ? "bg-emerald-500" : "bg-indigo-600"
+                  }`}
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
+              <span className="shrink-0 font-mono text-[11px] font-bold text-slate-700">
+                {liveStats.entered} / {liveStats.total} · {progressPct}%
+              </span>
             </div>
           </div>
         )}
@@ -656,7 +792,7 @@ export function MarksEntryTab({
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 bg-white">
-                {marksData.students.map((st, idx) => {
+                {filteredStudents.map((st, idx) => {
                   const d = drafts[st.student_id] ?? {
                     theory: "",
                     practical: "",
@@ -678,6 +814,7 @@ export function MarksEntryTab({
                           maxTotalMarks: sched.max_total_marks,
                           passingMarks: sched.passing_marks,
                           isAbsent: d.is_absent,
+                          gradingScale,
                         })
                       : null;
 
@@ -696,11 +833,22 @@ export function MarksEntryTab({
                         {st.roll_no || "—"}
                       </td>
                       <td className="px-3 py-2.5">
-                        <p className="font-semibold text-slate-900">
-                          {st.full_name}
-                        </p>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="font-semibold text-slate-900">
+                            {st.full_name}
+                          </p>
+                          {st.is_moderated && (
+                            <span
+                              title={`Original: ${st.original_marks ?? "—"} · Moderated by ${st.moderated_by_name ?? "Admin"}${st.moderated_at ? ` at ${new Date(st.moderated_at).toLocaleString("en-IN")}` : ""}`}
+                              className="inline-flex rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 ring-1 ring-inset ring-amber-300"
+                            >
+                              Moderated
+                            </span>
+                          )}
+                        </div>
                         <p className="font-mono text-[11px] text-slate-400">
                           {st.admission_no}
+                          {st.scholar_no ? ` · Sch ${st.scholar_no}` : ""}
                         </p>
                       </td>
                       <td className="px-3 py-2.5 text-center">
@@ -727,10 +875,11 @@ export function MarksEntryTab({
                       <td className="px-3 py-2.5">
                         <input
                           ref={(el) => {
-                            theoryRefs.current[idx] = el;
+                            theoryRefs.current[st.student_id] = el;
                           }}
                           type="number"
                           step="0.5"
+                          inputMode="decimal"
                           min={0}
                           max={sched.max_theory_marks}
                           disabled={isTeacherLocked || d.is_absent}
@@ -750,7 +899,7 @@ export function MarksEntryTab({
                         />
                         {vErr?.theory && (
                           <p className="mt-0.5 text-[10px] font-semibold text-rose-600">
-                            Max {vErr.theory}
+                            {vErr.theory}
                           </p>
                         )}
                       </td>
@@ -758,10 +907,11 @@ export function MarksEntryTab({
                         <td className="px-3 py-2.5">
                           <input
                             ref={(el) => {
-                              practicalRefs.current[idx] = el;
+                              practicalRefs.current[st.student_id] = el;
                             }}
                             type="number"
                             step="0.5"
+                            inputMode="decimal"
                             min={0}
                             max={sched.max_practical_marks}
                             disabled={isTeacherLocked || d.is_absent}
@@ -783,7 +933,7 @@ export function MarksEntryTab({
                           />
                           {vErr?.practical && (
                             <p className="mt-0.5 text-[10px] font-semibold text-rose-600">
-                              Max {vErr.practical}
+                              {vErr.practical}
                             </p>
                           )}
                         </td>

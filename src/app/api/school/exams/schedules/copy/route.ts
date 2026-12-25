@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     auth.supabase
       .from("exam_schedules")
       .select(
-        "subject_id, exam_date, start_time, end_time, room_no, max_theory_marks, max_practical_marks, passing_marks"
+        "subject_id, exam_date, start_time, end_time, room_no, max_theory_marks, max_practical_marks, passing_marks, include_in_total, include_in_percentage, include_in_result"
       )
       .eq("school_id", schoolId)
       .eq("exam_id", input.exam_id)
@@ -55,6 +55,9 @@ export async function POST(request: Request) {
           max_theory_marks: number;
           max_practical_marks: number;
           passing_marks: number;
+          include_in_total: boolean | null;
+          include_in_percentage: boolean | null;
+          include_in_result: boolean | null;
         }[]
       >(),
   ]);
@@ -100,6 +103,9 @@ export async function POST(request: Request) {
       max_theory_marks: s.max_theory_marks,
       max_practical_marks: s.max_practical_marks,
       passing_marks: s.passing_marks,
+      include_in_total: s.include_in_total !== false,
+      include_in_percentage: s.include_in_percentage !== false,
+      include_in_result: s.include_in_result !== false,
     }))
   );
 

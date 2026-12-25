@@ -52,6 +52,7 @@ export interface ValidatedStudentAttendancePayload {
   academic_session_id: string | null;
   class_id: string;
   attendance_date: string;
+  override_holiday: boolean;
   records: {
     student_id: string;
     status: StudentAttendanceStatus;
@@ -142,6 +143,7 @@ export function validateStudentAttendancePayload(
       academic_session_id: sessionRaw || null,
       class_id: classId,
       attendance_date: attendanceDate,
+      override_holiday: Boolean(body.override_holiday),
       records: Array.from(deduped.values()),
     },
   };

@@ -1,4 +1,6 @@
 import type { SchoolRole, SubscriptionCheckResult } from "@/types/auth";
+import type { GradingScaleTier } from "@/lib/exams/grading";
+import type { HallTicketConfig } from "@/types/exams";
 import type { FeePolicyConfig } from "@/types/fees";
 import type { UiPreferences, WhatsAppTemplates } from "@/types/preferences";
 
@@ -31,6 +33,8 @@ export interface SchoolSettingsRecord {
   ui_preferences?: Partial<UiPreferences> | null;
   whatsapp_templates?: Partial<WhatsAppTemplates> | null;
   fee_config?: Partial<FeePolicyConfig> | null;
+  grading_scale?: GradingScaleTier[] | null;
+  hall_ticket_config?: Partial<HallTicketConfig> | null;
   whatsapp_config: Record<string, unknown>;
   updated_at: string;
 }

@@ -20,6 +20,7 @@ export function validateExamCreate(
   start_date: string | null;
   end_date: string | null;
   status: ExamStatus;
+  passing_percentage: number;
 }> {
   if (!raw || typeof raw !== "object") {
     return { ok: false, error: "Invalid request payload." };
@@ -69,6 +70,22 @@ export function validateExamCreate(
     };
   }
 
+  let passing_percentage = 33;
+  if (
+    body.passing_percentage !== undefined &&
+    body.passing_percentage !== null &&
+    String(body.passing_percentage).trim() !== ""
+  ) {
+    const pp = Number(body.passing_percentage);
+    if (!Number.isFinite(pp) || pp < 0 || pp > 100) {
+      return {
+        ok: false,
+        error: "Passing percentage must be between 0 and 100.",
+      };
+    }
+    passing_percentage = Math.round(pp * 100) / 100;
+  }
+
   return {
     ok: true,
     data: {
@@ -78,6 +95,7 @@ export function validateExamCreate(
       start_date: startRaw || null,
       end_date: endRaw || null,
       status,
+      passing_percentage,
     },
   };
 }
@@ -90,6 +108,7 @@ export function validateExamUpdate(
   start_date?: string | null;
   end_date?: string | null;
   status?: ExamStatus;
+  passing_percentage?: number;
 }> {
   if (!raw || typeof raw !== "object") {
     return { ok: false, error: "Invalid request payload." };
@@ -101,6 +120,7 @@ export function validateExamUpdate(
     start_date?: string | null;
     end_date?: string | null;
     status?: ExamStatus;
+    passing_percentage?: number;
   } = {};
 
   if ("name" in body && body.name !== undefined) {
@@ -142,6 +162,16 @@ export function validateExamUpdate(
     }
     updates.end_date = val || null;
   }
+  if ("passing_percentage" in body && body.passing_percentage !== undefined) {
+    const pp = Number(body.passing_percentage);
+    if (!Number.isFinite(pp) || pp < 0 || pp > 100) {
+      return {
+        ok: false,
+        error: "Passing percentage must be between 0 and 100.",
+      };
+    }
+    updates.passing_percentage = Math.round(pp * 100) / 100;
+  }
 
   if (Object.keys(updates).length === 0) {
     return { ok: false, error: "No valid fields provided to update." };
@@ -170,6 +200,9 @@ export function validateScheduleUpsert(
   max_theory_marks: number;
   max_practical_marks: number | null;
   passing_marks: number;
+  include_in_total: boolean | null;
+  include_in_percentage: boolean | null;
+  include_in_result: boolean | null;
 }> {
   if (!raw || typeof raw !== "object") {
     return { ok: false, error: "Invalid request payload." };
@@ -254,6 +287,18 @@ export function validateScheduleUpsert(
       max_theory_marks: maxTheory,
       max_practical_marks: maxPractical,
       passing_marks: passingMarks,
+      include_in_total:
+        typeof body.include_in_total === "boolean"
+          ? body.include_in_total
+          : null,
+      include_in_percentage:
+        typeof body.include_in_percentage === "boolean"
+          ? body.include_in_percentage
+          : null,
+      include_in_result:
+        typeof body.include_in_result === "boolean"
+          ? body.include_in_result
+          : null,
     },
   };
 }
@@ -355,6 +400,26 @@ export function validateMarksSavePayload(
     }
     if (practical !== null && Number.isNaN(practical)) {
       return { ok: false, error: `Invalid practical marks at row ${i + 1}.` };
+    }
+    if (
+      !is_absent &&
+      theory !== null &&
+      Math.abs(theory * 2 - Math.round(theory * 2)) > 1e-6
+    ) {
+      return {
+        ok: false,
+        error: `Theory marks must be in 0.5 increments at row ${i + 1}.`,
+      };
+    }
+    if (
+      !is_absent &&
+      practical !== null &&
+      Math.abs(practical * 2 - Math.round(practical * 2)) > 1e-6
+    ) {
+      return {
+        ok: false,
+        error: `Practical marks must be in 0.5 increments at row ${i + 1}.`,
+      };
     }
 
     const remarksRaw =

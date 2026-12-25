@@ -68,7 +68,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     .eq("id", id)
     .eq("school_id", schoolId)
     .select(
-      "id, school_id, academic_session_id, name, exam_type, start_date, end_date, status, created_at, updated_at"
+      "id, school_id, academic_session_id, name, exam_type, start_date, end_date, status, passing_percentage, created_at, updated_at"
     )
     .maybeSingle<ExamRecord>();
 

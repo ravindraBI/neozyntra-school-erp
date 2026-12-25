@@ -7,6 +7,7 @@ import { validateStudentAttendancePayload } from "@/lib/attendance/validation";
 import { resolveSchoolSession } from "@/lib/school/active-session";
 import { isValidIsoDate, isValidUuid } from "@/lib/super-admin/validation";
 import type {
+  AttendanceHolidayInfo,
   StudentAttendanceGetResponse,
   StudentAttendanceRow,
   StudentAttendanceStatus,
@@ -117,7 +118,7 @@ export async function GET(request: Request) {
 
   const sessionId = sessionRes.session.id;
 
-  const [enrollRes, attendanceRes] = await Promise.all([
+  const [enrollRes, attendanceRes, holidayRes] = await Promise.all([
     auth.supabase
       .from("student_enrollments")
       .select("student_id, roll_no")
@@ -128,7 +129,9 @@ export async function GET(request: Request) {
       .returns<{ student_id: string; roll_no: string | null }[]>(),
     auth.supabase
       .from("student_attendance")
-      .select("id, student_id, status, remarks, whatsapp_notified_at")
+      .select(
+        "id, student_id, status, remarks, whatsapp_notified_at, is_locked, locked_by, locked_at"
+      )
       .eq("school_id", schoolId)
       .eq("academic_session_id", sessionId)
       .eq("class_id", classId)
@@ -140,8 +143,21 @@ export async function GET(request: Request) {
           status: StudentAttendanceStatus;
           remarks: string | null;
           whatsapp_notified_at: string | null;
+          is_locked: boolean | null;
+          locked_by: string | null;
+          locked_at: string | null;
         }[]
       >(),
+    auth.supabase
+      .from("school_calendar")
+      .select("id, title, start_date, end_date")
+      .eq("school_id", schoolId)
+      .eq("academic_session_id", sessionId)
+      .eq("event_type", "holiday")
+      .lte("start_date", attendanceDate)
+      .gte("end_date", attendanceDate)
+      .limit(1)
+      .maybeSingle<AttendanceHolidayInfo>(),
   ]);
 
   if (enrollRes.error) {
@@ -157,6 +173,11 @@ export async function GET(request: Request) {
     );
   }
 
+  const holiday: AttendanceHolidayInfo | null = holidayRes.data ?? null;
+  const lockedRow = (attendanceRes.data ?? []).find((a) => a.is_locked);
+  const isLocked = Boolean(lockedRow);
+  const lockedAt = lockedRow?.locked_at ?? null;
+
   const enrollments = enrollRes.data ?? [];
   if (enrollments.length === 0) {
     const emptyResponse: StudentAttendanceGetResponse = {
@@ -166,6 +187,9 @@ export async function GET(request: Request) {
       activeSessionName: sessionRes.session.name,
       students: [],
       summary: computeStudentSummary([]),
+      isLocked,
+      lockedAt,
+      holiday,
     };
     return NextResponse.json(emptyResponse, { status: 200 });
   }
@@ -173,7 +197,7 @@ export async function GET(request: Request) {
   const studentIds = enrollments.map((e) => e.student_id);
   const { data: studentRows, error: studentsError } = await auth.supabase
     .from("students")
-    .select("id, admission_no, full_name, father_name, phone, status")
+    .select("id, admission_no, scholar_no, full_name, father_name, phone, status")
     .eq("school_id", schoolId)
     .eq("status", "active")
     .in("id", studentIds)
@@ -181,6 +205,7 @@ export async function GET(request: Request) {
       {
         id: string;
         admission_no: string;
+        scholar_no: string | null;
         full_name: string;
         father_name: string;
         phone: string;
@@ -208,6 +233,7 @@ export async function GET(request: Request) {
       attendance_id: existing?.id ?? null,
       student_id: st.id,
       admission_no: st.admission_no,
+      scholar_no: st.scholar_no,
       roll_no: rollByStudent.get(st.id) ?? null,
       full_name: st.full_name,
       father_name: st.father_name,
@@ -215,6 +241,9 @@ export async function GET(request: Request) {
       status: existing?.status ?? null,
       remarks: existing?.remarks ?? null,
       whatsapp_notified_at: existing?.whatsapp_notified_at ?? null,
+      is_locked: Boolean(existing?.is_locked),
+      locked_by: existing?.locked_by ?? null,
+      locked_at: existing?.locked_at ?? null,
     };
   });
 
@@ -227,6 +256,9 @@ export async function GET(request: Request) {
     activeSessionName: sessionRes.session.name,
     students: merged,
     summary: computeStudentSummary(merged),
+    isLocked,
+    lockedAt,
+    holiday,
   };
 
   return NextResponse.json(response, { status: 200 });
@@ -286,25 +318,73 @@ export async function POST(request: Request) {
   const sessionId = sessionRes.session.id;
   const requestedStudentIds = input.records.map((r) => r.student_id);
 
-  // Verify every submitted student is active and enrolled in this school/session/class.
-  const [enrollRes, activeStudentsRes] = await Promise.all([
-    auth.supabase
-      .from("student_enrollments")
-      .select("student_id")
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", sessionId)
-      .eq("class_id", input.class_id)
-      .eq("enrollment_status", "active")
-      .in("student_id", requestedStudentIds)
-      .returns<{ student_id: string }[]>(),
-    auth.supabase
-      .from("students")
-      .select("id")
-      .eq("school_id", schoolId)
-      .eq("status", "active")
-      .in("id", requestedStudentIds)
-      .returns<{ id: string }[]>(),
-  ]);
+  // Check EOD lock + Holiday calendar guard in parallel with roster validation
+  const [enrollRes, activeStudentsRes, lockCheckRes, holidayCheckRes] =
+    await Promise.all([
+      auth.supabase
+        .from("student_enrollments")
+        .select("student_id")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", sessionId)
+        .eq("class_id", input.class_id)
+        .eq("enrollment_status", "active")
+        .in("student_id", requestedStudentIds)
+        .returns<{ student_id: string }[]>(),
+      auth.supabase
+        .from("students")
+        .select("id")
+        .eq("school_id", schoolId)
+        .eq("status", "active")
+        .in("id", requestedStudentIds)
+        .returns<{ id: string }[]>(),
+      auth.supabase
+        .from("student_attendance")
+        .select("id")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", sessionId)
+        .eq("class_id", input.class_id)
+        .eq("attendance_date", input.attendance_date)
+        .eq("is_locked", true)
+        .limit(1)
+        .returns<{ id: string }[]>(),
+      auth.supabase
+        .from("school_calendar")
+        .select("id, title, start_date, end_date")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", sessionId)
+        .eq("event_type", "holiday")
+        .lte("start_date", input.attendance_date)
+        .gte("end_date", input.attendance_date)
+        .limit(1)
+        .maybeSingle<AttendanceHolidayInfo>(),
+    ]);
+
+  if ((lockCheckRes.data ?? []).length > 0 && auth.profile.role !== "school_admin") {
+    return NextResponse.json(
+      {
+        error:
+          "Attendance Frozen by Admin for this date. Contact School Admin to unlock.",
+        code: "ATTENDANCE_LOCKED",
+      },
+      { status: 423 }
+    );
+  }
+
+  const holiday = holidayCheckRes.data ?? null;
+  if (
+    holiday &&
+    auth.profile.role !== "school_admin" &&
+    !input.override_holiday
+  ) {
+    return NextResponse.json(
+      {
+        error: `This date is marked as a school holiday (${holiday.title}). Confirm holiday override to submit attendance.`,
+        code: "HOLIDAY_DATE",
+        holiday,
+      },
+      { status: 409 }
+    );
+  }
 
   if (enrollRes.error) {
     return NextResponse.json(
@@ -390,6 +470,7 @@ export async function POST(request: Request) {
       late: summary.late,
       half_day: summary.half_day,
       leave: summary.leave,
+      ...(holiday ? { holiday_override: true, holiday_title: holiday.title } : {}),
     },
   });
 

@@ -39,7 +39,7 @@ export async function GET(request: Request) {
     auth.supabase
       .from("exams")
       .select(
-        "id, school_id, academic_session_id, name, exam_type, start_date, end_date, status, created_at, updated_at"
+        "id, school_id, academic_session_id, name, exam_type, start_date, end_date, status, passing_percentage, created_at, updated_at"
       )
       .eq("school_id", schoolId)
       .eq("academic_session_id", sessionId)
@@ -141,9 +141,10 @@ export async function POST(request: Request) {
       start_date: input.start_date,
       end_date: input.end_date,
       status: input.status,
+      passing_percentage: input.passing_percentage,
     })
     .select(
-      "id, school_id, academic_session_id, name, exam_type, start_date, end_date, status, created_at, updated_at"
+      "id, school_id, academic_session_id, name, exam_type, start_date, end_date, status, passing_percentage, created_at, updated_at"
     )
     .single<ExamRecord>();
 

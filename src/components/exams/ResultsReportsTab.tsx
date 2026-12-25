@@ -9,19 +9,20 @@ import {
   Award,
   CheckCircle2,
   Download,
+  FileSpreadsheet,
   FileText,
   Loader2,
   Lock,
   MessageCircle,
   Printer,
   Ticket,
+  Trophy,
   Users,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import {
   buildResultWhatsAppUrl,
   getGradeBadgeClass,
-  type IndianGradeCode,
 } from "@/lib/exams/grading";
 import { formatINR } from "@/lib/fees/calc";
 import type {
@@ -31,6 +32,7 @@ import type {
   ExamSchedulesResponse,
   HallTicketsResponse,
 } from "@/types/exams";
+import { ExamToppersModal } from "./ExamToppersModal";
 
 interface ResultsReportsTabProps {
   exams: ExamDirectoryItem[];
@@ -75,6 +77,7 @@ export function ResultsReportsTab({
   const [isLoading, setIsLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toppersOpen, setToppersOpen] = useState(false);
 
   const loadClasses = useCallback(async () => {
     if (!selectedExamId || !canAccess) return;
@@ -411,25 +414,60 @@ export function ResultsReportsTab({
                 <div className="flex flex-wrap gap-2">
                   <button
                     type="button"
+                    onClick={() => setToppersOpen(true)}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                  >
+                    <Trophy className="h-3.5 w-3.5" />
+                    <span>Toppers &amp; Grades</span>
+                  </button>
+                  <button
+                    type="button"
                     disabled={isExporting || results.students.length === 0}
                     onClick={() => void handleExportBroadsheetXlsx()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
                   >
                     {isExporting ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
                       <Download className="h-3.5 w-3.5" />
                     )}
-                    <span>Export Broadsheet (.xlsx)</span>
+                    <span>Excel (.xlsx)</span>
                   </button>
+                  <Link
+                    href={`/dashboard/exams/marksheet-print?examId=${encodeURIComponent(
+                      selectedExamId
+                    )}&classId=${encodeURIComponent(classId)}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5" />
+                    <span>Marksheet PDF</span>
+                  </Link>
+                  <Link
+                    href={`/dashboard/exams/marksheet-print?examId=${encodeURIComponent(
+                      selectedExamId
+                    )}&allClasses=true`}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    <span>All Classes PDF</span>
+                  </Link>
+                  <Link
+                    href={`/dashboard/exams/certificates-print?examId=${encodeURIComponent(
+                      selectedExamId
+                    )}&classId=${encodeURIComponent(classId)}`}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-600"
+                  >
+                    <Award className="h-3.5 w-3.5" />
+                    <span>Top-3 Certificates</span>
+                  </Link>
                   <Link
                     href={`/dashboard/exams/report-card?examId=${encodeURIComponent(
                       selectedExamId
                     )}&classId=${encodeURIComponent(classId)}`}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
                   >
                     <Printer className="h-3.5 w-3.5" />
-                    <span>Print Whole Class Report Cards</span>
+                    <span>Class Report Cards</span>
                   </Link>
                 </div>
               </div>
@@ -523,7 +561,7 @@ export function ResultsReportsTab({
                         <td className="px-2.5 py-2.5 text-center">
                           <span
                             className={`inline-flex rounded-full px-2 py-0.5 font-mono text-[11px] font-bold ring-1 ring-inset ${getGradeBadgeClass(
-                              st.overallGrade as IndianGradeCode
+                              st.overallGrade
                             )}`}
                           >
                             {st.overallGrade}
@@ -549,7 +587,9 @@ export function ResultsReportsTab({
                                 ? "bg-emerald-100 text-emerald-800"
                                 : st.resultStatus === "FAIL"
                                   ? "bg-rose-100 text-rose-700"
-                                  : "bg-amber-100 text-amber-800"
+                                  : st.resultStatus === "INCOMPLETE"
+                                    ? "bg-orange-100 text-orange-800"
+                                    : "bg-amber-100 text-amber-800"
                             }`}
                           >
                             {st.resultStatus}
@@ -625,7 +665,7 @@ export function ResultsReportsTab({
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
             >
               <Printer className="h-3.5 w-3.5" />
-              <span>Print Selected Hall Tickets (2 per A4)</span>
+              <span>Customize &amp; Print Hall Tickets (2 / 4 per A4)</span>
             </button>
           </div>
 
@@ -727,6 +767,11 @@ export function ResultsReportsTab({
           </div>
         </div>
       )}
+      <ExamToppersModal
+        exam={exams.find((e) => e.id === selectedExamId) ?? null}
+        open={toppersOpen}
+        onClose={() => setToppersOpen(false)}
+      />
     </div>
   );
 }
