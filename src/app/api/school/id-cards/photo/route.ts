@@ -49,9 +49,9 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
-  if (!["student", "teacher", "logo"].includes(targetType)) {
+  if (!["student", "teacher", "logo", "bg"].includes(targetType)) {
     return NextResponse.json(
-      { error: "targetType must be student, teacher, or logo." },
+      { error: "targetType must be student, teacher, logo, or bg." },
       { status: 400 }
     );
   }
@@ -83,9 +83,12 @@ export async function POST(request: Request) {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
-  const storagePath = `schools/${schoolId}/photos/${targetType}-${
-    targetId || "school"
-  }-${Date.now()}.${ext}`;
+  const storagePath =
+    targetType === "bg"
+      ? `schools/${schoolId}/branding/id-bg-${Date.now()}.${ext}`
+      : `schools/${schoolId}/photos/${targetType}-${
+          targetId || "school"
+        }-${Date.now()}.${ext}`;
 
   const { error: uploadErr } = await supabaseAdmin.storage
     .from("school-assets")

@@ -4,17 +4,21 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveSchoolSession } from "@/lib/school/active-session";
 import { validateStudentPatchPayload } from "@/lib/school/students-validation";
 import { isValidUuid } from "@/lib/super-admin/validation";
-import type {
-  FamilyRecord,
-  StudentDetailResponse,
-  StudentEnrollmentRecord,
-  StudentRecord,
-  StudentSiblingSummary,
+import {
+  maskAadhaar,
+  MP_STUDENT_SELECT_COLUMNS,
+  type FamilyRecord,
+  type StudentDetailResponse,
+  type StudentEnrollmentRecord,
+  type StudentRecord,
+  type StudentSiblingSummary,
 } from "@/types/students";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
 }
+
+const SENSITIVE_AUDIT_KEYS = new Set(["aadhaar_no", "bank_account_no"]);
 
 export async function GET(request: Request, context: RouteContext) {
   const auth = await requireSchoolUser();
@@ -28,16 +32,23 @@ export async function GET(request: Request, context: RouteContext) {
   const schoolId = auth.school.id;
   const { searchParams } = new URL(request.url);
 
-  const [studentRes, sessionRes] = await Promise.all([
+  const [studentRes, sessionRes, lastAttRes] = await Promise.all([
     auth.supabase
       .from("students")
-      .select(
-        "id, school_id, family_id, admission_no, full_name, gender, dob, father_name, mother_name, phone, alt_phone, category, aadhaar_no, samagra_id, address, photo_url, admission_date, status, created_at, updated_at"
-      )
+      .select(MP_STUDENT_SELECT_COLUMNS)
       .eq("id", id)
       .eq("school_id", schoolId)
       .maybeSingle<StudentRecord>(),
     resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
+    auth.supabase
+      .from("student_attendance")
+      .select("attendance_date")
+      .eq("school_id", schoolId)
+      .eq("student_id", id)
+      .in("status", ["present", "half_day", "late"])
+      .order("attendance_date", { ascending: false })
+      .limit(1)
+      .maybeSingle<{ attendance_date: string }>(),
   ]);
 
   if (studentRes.error) {
@@ -50,7 +61,13 @@ export async function GET(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Student not found." }, { status: 404 });
   }
 
-  const student = studentRes.data;
+  const isAdmin = auth.profile.role === "school_admin";
+  const student: StudentRecord = isAdmin
+    ? studentRes.data
+    : {
+        ...studentRes.data,
+        aadhaar_no: maskAadhaar(studentRes.data.aadhaar_no),
+      };
   const session = sessionRes.session;
 
   let enrollment: StudentEnrollmentRecord | null = null;
@@ -117,7 +134,9 @@ export async function GET(request: Request, context: RouteContext) {
       const classMap = new Map((classesRes.data ?? []).map((c) => [c.id, c]));
       for (const e of sibEnrollRes.data ?? []) {
         const cls = classMap.get(e.class_id);
-        if (cls) enrollMap.set(e.student_id, { name: cls.name, section: cls.section });
+        if (cls) {
+          enrollMap.set(e.student_id, { name: cls.name, section: cls.section });
+        }
       }
     }
 
@@ -141,6 +160,7 @@ export async function GET(request: Request, context: RouteContext) {
     siblings,
     activeSessionId: session?.id ?? null,
     activeSessionName: session?.name ?? null,
+    lastAttendanceDate: lastAttRes.data?.attendance_date ?? null,
   };
 
   return NextResponse.json(payload, { status: 200 });
@@ -175,9 +195,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const { data: existing, error: fetchError } = await auth.supabase
     .from("students")
-    .select(
-      "id, school_id, family_id, admission_no, full_name, gender, dob, father_name, mother_name, phone, alt_phone, category, aadhaar_no, samagra_id, address, photo_url, admission_date, status, created_at, updated_at"
-    )
+    .select(MP_STUDENT_SELECT_COLUMNS)
     .eq("id", id)
     .eq("school_id", schoolId)
     .maybeSingle<StudentRecord>();
@@ -192,11 +210,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     return NextResponse.json({ error: "Student not found." }, { status: 404 });
   }
 
-  // Re-check SaaS student quota if reactivating a student back to active.
-  if (
-    studentUpdates.status === "active" &&
-    existing.status !== "active"
-  ) {
+  if (studentUpdates.status === "active" && existing.status !== "active") {
     const { count: activeCountRaw } = await auth.supabase
       .from("students")
       .select("id", { count: "exact", head: true })
@@ -223,9 +237,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       })
       .eq("id", id)
       .eq("school_id", schoolId)
-      .select(
-        "id, school_id, family_id, admission_no, full_name, gender, dob, father_name, mother_name, phone, alt_phone, category, aadhaar_no, samagra_id, address, photo_url, admission_date, status, created_at, updated_at"
-      )
+      .select(MP_STUDENT_SELECT_COLUMNS)
       .single<StudentRecord>();
 
     if (sErr || !sRow) {
@@ -282,7 +294,8 @@ export async function PATCH(request: Request, context: RouteContext) {
       .eq("student_id", id)
       .maybeSingle<StudentEnrollmentRecord>();
 
-    const nextEnrollStatus = studentUpdates.status ?? existingEnroll?.enrollment_status ?? "active";
+    const nextEnrollStatus =
+      studentUpdates.status ?? existingEnroll?.enrollment_status ?? "active";
 
     if (existingEnroll) {
       const { data: eRow, error: eErr } = await auth.supabase
@@ -342,7 +355,9 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const supabaseAdmin = createAdminClient();
   const changedFields = [
-    ...Object.keys(studentUpdates).filter((k) => k !== "aadhaar_no"),
+    ...Object.keys(studentUpdates).map((k) =>
+      SENSITIVE_AUDIT_KEYS.has(k) ? `${k}_updated` : k
+    ),
     ...(enrollmentUpdates.class_id ? ["class_id"] : []),
     ...("roll_no" in enrollmentUpdates ? ["roll_no"] : []),
   ];
@@ -368,7 +383,9 @@ export async function PATCH(request: Request, context: RouteContext) {
       student: updatedStudent,
       enrollment: updatedEnrollment,
       ...(auditError
-        ? { auditWarning: `Student updated, but audit log failed: ${auditError.message}` }
+        ? {
+            auditWarning: `Student updated, but audit log failed: ${auditError.message}`,
+          }
         : {}),
     },
     { status: 200 }

@@ -76,6 +76,7 @@ export function IdCardStudio() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const bgInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadConfig = useCallback(async () => {
     const res = await fetch("/api/school/id-cards/config", {
@@ -148,16 +149,16 @@ export function IdCardStudio() {
 
   async function handleUploadPhoto(
     file: File,
-    targetType: "student" | "teacher" | "logo",
+    targetType: "student" | "teacher" | "logo" | "bg",
     targetId = ""
   ) {
     setError(null);
     setNotice(null);
-    setUploadingId(targetId || "logo");
+    setUploadingId(targetId || targetType);
     try {
       const compressed = await compressImageFile(
         file,
-        targetType === "logo" ? "branding" : "photo"
+        targetType === "logo" || targetType === "bg" ? "branding" : "photo"
       );
       const form = new FormData();
       form.append("file", compressed);
@@ -180,6 +181,9 @@ export function IdCardStudio() {
       if (targetType === "logo") {
         setConfig((c) => ({ ...c, logoUrl: json.photoUrl! }));
         setNotice("School logo uploaded! Click Save Template to persist.");
+      } else if (targetType === "bg") {
+        setConfig((c) => ({ ...c, bgImageUrl: json.photoUrl! }));
+        setNotice("Card background uploaded! Click Save Template to persist.");
       } else if (targetType === "student") {
         setStudents((prev) =>
           prev.map((p) =>
@@ -288,6 +292,7 @@ export function IdCardStudio() {
       id: "sample",
       type: "student",
       code: "ADM-2026-0001",
+      scholarNo: "1042",
       name: "Aarav Sharma",
       subtitle: "10TH - A",
       fatherName: "Rajesh Sharma",
@@ -314,6 +319,7 @@ export function IdCardStudio() {
     { key: "showDob", label: "Date of Birth" },
     { key: "showPhone", label: "Mobile No" },
     { key: "showAdmissionNo", label: "Admission / Emp No" },
+    { key: "showScholarNo", label: "Scholar No" },
     { key: "showBloodGroup", label: "Blood Group" },
     { key: "showAddress", label: "Address" },
     { key: "showQr", label: "QR Verification" },
@@ -834,6 +840,94 @@ export function IdCardStudio() {
                     ))}
                   </select>
                 </div>
+                <div>
+                  <label className="mb-1 flex justify-between text-xs font-semibold text-slate-600">
+                    <span>Watermark Opacity</span>
+                    <span className="font-mono tabular-nums text-indigo-600">
+                      {Math.round((config.watermarkOpacity ?? 0.12) * 100)}%
+                    </span>
+                  </label>
+                  <input
+                    type="range"
+                    min={0.05}
+                    max={0.4}
+                    step={0.01}
+                    value={config.watermarkOpacity ?? 0.12}
+                    onChange={(e) =>
+                      setConfig((c) => ({
+                        ...c,
+                        watermarkOpacity: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-indigo-600"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 flex justify-between text-xs font-semibold text-slate-600">
+                    <span>Header Font Size</span>
+                    <span className="font-mono tabular-nums text-indigo-600">
+                      {config.headerFontSize ?? 11}px
+                    </span>
+                  </label>
+                  <input
+                    type="range"
+                    min={9}
+                    max={16}
+                    step={0.5}
+                    value={config.headerFontSize ?? 11}
+                    onChange={(e) =>
+                      setConfig((c) => ({
+                        ...c,
+                        headerFontSize: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-indigo-600"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 flex justify-between text-xs font-semibold text-slate-600">
+                    <span>Name Font Size</span>
+                    <span className="font-mono tabular-nums text-indigo-600">
+                      {config.nameFontSize ?? 11}px
+                    </span>
+                  </label>
+                  <input
+                    type="range"
+                    min={10}
+                    max={18}
+                    step={0.5}
+                    value={config.nameFontSize ?? 11}
+                    onChange={(e) =>
+                      setConfig((c) => ({
+                        ...c,
+                        nameFontSize: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-indigo-600"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 flex justify-between text-xs font-semibold text-slate-600">
+                    <span>Body Font Size</span>
+                    <span className="font-mono tabular-nums text-indigo-600">
+                      {config.bodyFontSize ?? 8.5}px
+                    </span>
+                  </label>
+                  <input
+                    type="range"
+                    min={7}
+                    max={12}
+                    step={0.5}
+                    value={config.bodyFontSize ?? 8.5}
+                    onChange={(e) =>
+                      setConfig((c) => ({
+                        ...c,
+                        bodyFontSize: Number(e.target.value),
+                      }))
+                    }
+                    className="w-full accent-indigo-600"
+                  />
+                </div>
               </div>
             </div>
 
@@ -945,6 +1039,59 @@ export function IdCardStudio() {
                         >
                           <Upload className="h-3.5 w-3.5" />
                           Upload
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Card Background Image URL (Optional)
+                  </label>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={config.bgImageUrl ?? ""}
+                      onChange={(e) =>
+                        setConfig((c) => ({ ...c, bgImageUrl: e.target.value }))
+                      }
+                      placeholder="https://... (subtle texture or custom card template)"
+                      className="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs"
+                    />
+                    {config.bgImageUrl && (
+                      <button
+                        type="button"
+                        onClick={() => setConfig((c) => ({ ...c, bgImageUrl: "" }))}
+                        className="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                      >
+                        Clear
+                      </button>
+                    )}
+                    {isAdmin && (
+                      <>
+                        <input
+                          ref={bgInputRef}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          className="sr-only"
+                          onChange={(e) => {
+                            const f = e.target.files?.[0];
+                            if (f) void handleUploadPhoto(f, "bg");
+                            e.target.value = "";
+                          }}
+                        />
+                        <button
+                          type="button"
+                          disabled={uploadingId === "bg"}
+                          onClick={() => bgInputRef.current?.click()}
+                          className="inline-flex shrink-0 items-center gap-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60"
+                        >
+                          {uploadingId === "bg" ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="h-3.5 w-3.5" />
+                          )}
+                          Upload BG
                         </button>
                       </>
                     )}

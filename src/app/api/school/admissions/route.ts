@@ -8,10 +8,11 @@ import {
   generateNextAdmissionNo,
 } from "@/lib/school/families";
 import { validateAdmissionPayload } from "@/lib/school/students-validation";
-import type {
-  FamilyRecord,
-  StudentEnrollmentRecord,
-  StudentRecord,
+import {
+  MP_STUDENT_SELECT_COLUMNS,
+  type FamilyRecord,
+  type StudentEnrollmentRecord,
+  type StudentRecord,
 } from "@/types/students";
 
 export async function POST(request: Request) {
@@ -166,7 +167,7 @@ export async function POST(request: Request) {
     }
   }
 
-  // 5. Insert student row.
+  // 5. Insert student row with all MP Govt, Academic, Bank & Medical fields.
   const { data: student, error: studentError } = await auth.supabase
     .from("students")
     .insert({
@@ -186,10 +187,29 @@ export async function POST(request: Request) {
       address: input.address,
       admission_date: input.admission_date,
       status: "active",
+      scholar_no: input.scholar_no ?? null,
+      apaar_id: input.apaar_id ?? null,
+      pen_no: input.pen_no ?? null,
+      family_samagra_id: input.family_samagra_id ?? null,
+      name_as_per_aadhaar: input.name_as_per_aadhaar ?? null,
+      caste: input.caste ?? null,
+      religion: input.religion ?? null,
+      nationality: input.nationality ?? "Indian",
+      blood_group: input.blood_group ?? null,
+      house: input.house ?? null,
+      previous_school: input.previous_school ?? null,
+      prev_school_contact: input.prev_school_contact ?? null,
+      bank_account_holder: input.bank_account_holder ?? null,
+      bank_account_no: input.bank_account_no ?? null,
+      bank_ifsc: input.bank_ifsc ?? null,
+      bank_name: input.bank_name ?? null,
+      concession_percent: input.concession_percent ?? 0,
+      transport_opted: Boolean(input.transport_opted),
+      transport_route: input.transport_route ?? null,
+      medical_notes: input.medical_notes ?? null,
+      extra_details: input.extra_details ?? null,
     })
-    .select(
-      "id, school_id, family_id, admission_no, full_name, gender, dob, father_name, mother_name, phone, alt_phone, category, aadhaar_no, samagra_id, address, photo_url, admission_date, status, created_at, updated_at"
-    )
+    .select(MP_STUDENT_SELECT_COLUMNS)
     .single<StudentRecord>();
 
   if (studentError || !student) {
@@ -249,7 +269,7 @@ export async function POST(request: Request) {
     );
   }
 
-  // 7. Audit log (never log Aadhaar).
+  // 7. Audit log (never log Aadhaar or bank account number).
   const supabaseAdmin = createAdminClient();
   const { error: auditError } = await supabaseAdmin.from("audit_logs").insert({
     school_id: schoolId,
@@ -259,6 +279,7 @@ export async function POST(request: Request) {
     details: {
       student_id: student.id,
       admission_no: student.admission_no,
+      scholar_no: student.scholar_no,
       student_name: student.full_name,
       session_name: session.name,
       class_name: classRes.data.name,

@@ -105,7 +105,7 @@ export async function GET(request: Request) {
     auth.supabase
       .from("students")
       .select(
-        "id, admission_no, full_name, father_name, dob, phone, blood_group, address, photo_url"
+        "id, admission_no, scholar_no, full_name, father_name, dob, phone, blood_group, address, photo_url"
       )
       .eq("school_id", schoolId)
       .eq("status", "active")
@@ -113,6 +113,7 @@ export async function GET(request: Request) {
         {
           id: string;
           admission_no: string;
+          scholar_no: string | null;
           full_name: string;
           father_name: string;
           dob: string | null;
@@ -148,7 +149,7 @@ export async function GET(request: Request) {
       if (filterIds && !filterIds.has(s.id)) return false;
       if (classId && classId !== "all" && enr.class_id !== classId) return false;
       if (search) {
-        const hay = `${s.full_name} ${s.admission_no} ${s.father_name} ${s.phone}`.toLowerCase();
+        const hay = `${s.full_name} ${s.admission_no} ${s.scholar_no ?? ""} ${s.father_name} ${s.phone}`.toLowerCase();
         if (!hay.includes(search)) return false;
       }
       return true;
@@ -165,6 +166,7 @@ export async function GET(request: Request) {
     id: s.id,
     type: "student",
     code: s.admission_no,
+    scholarNo: s.scholar_no,
     name: s.full_name,
     subtitle: cls ? `${cls.name} - ${cls.section}` : "—",
     fatherName: s.father_name,

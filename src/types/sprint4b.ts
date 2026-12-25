@@ -10,6 +10,12 @@ export interface IdCardConfig {
   cardsPerPage: 6 | 8 | 10;
   cardHeight: number; // 150 - 230
   fontFamily: IdCardFontFamily;
+  // Pro Typography & Background controls (Sprint 6A)
+  bgImageUrl: string;
+  watermarkOpacity: number; // 0.05 - 0.40
+  headerFontSize: number; // 9 - 16
+  nameFontSize: number; // 10 - 18
+  bodyFontSize: number; // 7 - 12
   // Branding overrides
   schoolName: string;
   schoolTagline: string;
@@ -30,6 +36,7 @@ export interface IdCardConfig {
   showDob: boolean;
   showPhone: boolean;
   showAdmissionNo: boolean;
+  showScholarNo: boolean;
   showBloodGroup: boolean;
   showAddress: boolean;
   showQr: boolean;
@@ -41,6 +48,11 @@ export const DEFAULT_ID_CARD_CONFIG: IdCardConfig = {
   cardsPerPage: 8,
   cardHeight: 192,
   fontFamily: "Inter",
+  bgImageUrl: "",
+  watermarkOpacity: 0.12,
+  headerFontSize: 11,
+  nameFontSize: 11,
+  bodyFontSize: 8.5,
   schoolName: "",
   schoolTagline: "Excellence in Education & Character",
   academicSession: "",
@@ -58,11 +70,23 @@ export const DEFAULT_ID_CARD_CONFIG: IdCardConfig = {
   showDob: true,
   showPhone: true,
   showAdmissionNo: true,
+  showScholarNo: false,
   showBloodGroup: true,
   showAddress: true,
   showQr: true,
   showWatermark: true,
 };
+
+function clampNumber(
+  val: unknown,
+  min: number,
+  max: number,
+  fallback: number
+): number {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
 
 export function mergeIdCardConfig(
   raw: unknown,
@@ -75,11 +99,17 @@ export function mergeIdCardConfig(
     ...fallback,
     ...src,
   };
-  merged.rowGap = Math.min(12, Math.max(2, Number(merged.rowGap) || 4));
-  merged.cardHeight = Math.min(
-    230,
-    Math.max(150, Number(merged.cardHeight) || 192)
-  );
+  merged.rowGap = clampNumber(merged.rowGap, 2, 12, 4);
+  merged.cardHeight = clampNumber(merged.cardHeight, 150, 230, 192);
+  merged.watermarkOpacity = Math.round(
+    clampNumber(merged.watermarkOpacity, 0.05, 0.4, 0.12) * 100
+  ) / 100;
+  merged.headerFontSize = clampNumber(merged.headerFontSize, 9, 16, 11);
+  merged.nameFontSize = clampNumber(merged.nameFontSize, 10, 18, 11);
+  merged.bodyFontSize = clampNumber(merged.bodyFontSize, 7, 12, 8.5);
+  merged.bgImageUrl =
+    typeof merged.bgImageUrl === "string" ? merged.bgImageUrl.trim() : "";
+  merged.showScholarNo = Boolean(merged.showScholarNo);
   if (![6, 8, 10].includes(Number(merged.cardsPerPage))) {
     merged.cardsPerPage = 8;
   } else {
@@ -92,6 +122,7 @@ export interface IdCardPerson {
   id: string;
   type: "student" | "teacher";
   code: string; // admission_no or emp_code
+  scholarNo?: string | null;
   name: string;
   subtitle: string; // Class & Section or Designation
   fatherName: string | null;
@@ -105,6 +136,28 @@ export interface IdCardPerson {
 
 export const TC_DOC_TYPES = ["tc", "bonafide", "character"] as const;
 export type TcDocType = (typeof TC_DOC_TYPES)[number];
+
+/**
+ * Exact 4 legacy TC discontinuation categories from _legacy_reference/index.html.
+ */
+export const TC_DISCONTINUATION_CATEGORIES = [
+  {
+    value: "1. Absent of Many Days",
+    label: "1. Absent of Many Days (Long Absence)",
+  },
+  {
+    value: "2. Left School With T.C",
+    label: "2. Left School With T.C (Transfer Certificate Issued)",
+  },
+  {
+    value: "3. Left School Without T.C",
+    label: "3. Left School Without T.C (Uninformed Drop)",
+  },
+  {
+    value: "4. Other Reason",
+    label: "4. Other Reason (Specify in Reason Notes)",
+  },
+] as const;
 
 export interface TcRecordItem {
   id: string;
@@ -124,8 +177,20 @@ export interface TcRecordItem {
   status: string;
   issued_by: string | null;
   created_at: string;
+  // Sprint 6A TC Upgrade fields
+  book_no: string | null;
+  sr_no: string | null;
+  scholar_no: string | null;
+  last_attendance_date: string | null;
+  discontinuation_category: string | null;
+  dob_in_words: string | null;
+  reinstated_at: string | null;
+  reinstated_by: string | null;
+  reinstate_reason: string | null;
+  // Joined student metadata
   student_name: string;
   admission_no: string;
+  student_scholar_no: string | null;
   father_name: string;
   mother_name: string | null;
   dob: string | null;

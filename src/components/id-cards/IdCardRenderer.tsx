@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BookOpen,
   Calendar,
   Droplet,
   Hash,
@@ -36,9 +37,10 @@ export function IdCardRenderer({
   person,
   schoolCode,
 }: IdCardRendererProps) {
+  const scholarDisplay = (person.scholarNo ?? "").trim() || person.code;
   const qrPayload = [
     schoolCode,
-    person.code,
+    person.type === "student" ? scholarDisplay : person.code,
     person.name,
     person.subtitle,
     person.phone ?? "",
@@ -53,6 +55,14 @@ export function IdCardRenderer({
     .map((w) => w[0]?.toUpperCase() ?? "")
     .join("");
 
+  const headerSize = config.headerFontSize || 11;
+  const nameSize = config.nameFontSize || 11;
+  const bodySize = config.bodyFontSize || 8.5;
+  const wmOpacity =
+    typeof config.watermarkOpacity === "number"
+      ? config.watermarkOpacity
+      : 0.12;
+
   return (
     <div
       style={{
@@ -64,14 +74,34 @@ export function IdCardRenderer({
       }}
       className="relative flex w-full flex-col overflow-hidden rounded-lg border-2 bg-white shadow-xs break-inside-avoid print:shadow-none"
     >
-      {/* Optional Background Watermark */}
+      {/* Optional Full-Bleed Background Image */}
+      {config.bgImageUrl && (
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img
+          src={config.bgImageUrl}
+          alt=""
+          aria-hidden="true"
+          style={{
+            WebkitPrintColorAdjust: "exact",
+            printColorAdjust: "exact",
+          }}
+          className="pointer-events-none absolute inset-0 h-full w-full object-cover"
+        />
+      )}
+
+      {/* Optional Background Logo Watermark */}
       {config.showWatermark && config.logoUrl && (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
           src={config.logoUrl}
           alt=""
           aria-hidden="true"
-          className="pointer-events-none absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 object-contain opacity-[0.06]"
+          style={{
+            opacity: wmOpacity,
+            WebkitPrintColorAdjust: "exact",
+            printColorAdjust: "exact",
+          }}
+          className="pointer-events-none absolute left-1/2 top-1/2 h-24 w-24 -translate-x-1/2 -translate-y-1/2 object-contain"
         />
       )}
 
@@ -98,7 +128,10 @@ export function IdCardRenderer({
           </div>
         )}
         <div className="min-w-0 flex-1 leading-tight">
-          <p className="truncate text-[11px] font-extrabold uppercase tracking-tight">
+          <p
+            style={{ fontSize: `${headerSize}px` }}
+            className="truncate font-extrabold uppercase tracking-tight"
+          >
             {displayName}
           </p>
           {config.schoolTagline && (
@@ -122,7 +155,10 @@ export function IdCardRenderer({
         }}
         className="relative flex shrink-0 items-center justify-between gap-2 border-b border-black/10 px-2.5 py-1"
       >
-        <p className="truncate text-[11px] font-extrabold uppercase tracking-tight">
+        <p
+          style={{ fontSize: `${nameSize}px` }}
+          className="truncate font-extrabold uppercase tracking-tight"
+        >
           {person.name}
         </p>
         <span className="shrink-0 text-[9px] font-bold opacity-90">
@@ -150,15 +186,30 @@ export function IdCardRenderer({
 
         {/* Details Column */}
         <div
-          style={{ gap: `${config.rowGap}px` }}
-          className="flex min-w-0 flex-1 flex-col text-[8.5px] leading-tight text-slate-800"
+          style={{
+            gap: `${config.rowGap}px`,
+            fontSize: `${bodySize}px`,
+          }}
+          className="flex min-w-0 flex-1 flex-col leading-tight text-slate-900"
         >
+          {config.showScholarNo && person.type === "student" && (
+            <div className="flex items-center gap-1 truncate">
+              {config.showIcons && (
+                <BookOpen className="h-2.5 w-2.5 shrink-0 text-indigo-600" />
+              )}
+              <span className="font-semibold text-slate-600">Sch:</span>
+              <span className="truncate font-mono font-bold text-slate-900">
+                {scholarDisplay}
+              </span>
+            </div>
+          )}
+
           {config.showAdmissionNo && (
             <div className="flex items-center gap-1 truncate">
               {config.showIcons && (
                 <Hash className="h-2.5 w-2.5 shrink-0 text-slate-500" />
               )}
-              <span className="font-semibold text-slate-500">
+              <span className="font-semibold text-slate-600">
                 {person.type === "teacher" ? "Emp:" : "Adm:"}
               </span>
               <span className="truncate font-mono font-bold text-slate-900">
@@ -172,7 +223,7 @@ export function IdCardRenderer({
               {config.showIcons && (
                 <User className="h-2.5 w-2.5 shrink-0 text-slate-500" />
               )}
-              <span className="font-semibold text-slate-500">F/N:</span>
+              <span className="font-semibold text-slate-600">F/N:</span>
               <span className="truncate font-semibold">{person.fatherName}</span>
             </div>
           )}
@@ -182,7 +233,7 @@ export function IdCardRenderer({
               {config.showIcons && (
                 <Calendar className="h-2.5 w-2.5 shrink-0 text-slate-500" />
               )}
-              <span className="font-semibold text-slate-500">DOB:</span>
+              <span className="font-semibold text-slate-600">DOB:</span>
               <span className="font-semibold tabular-nums">
                 {formatShortDate(person.dob)}
               </span>
@@ -203,7 +254,7 @@ export function IdCardRenderer({
               {config.showIcons && (
                 <Droplet className="h-2.5 w-2.5 shrink-0 text-rose-500" />
               )}
-              <span className="font-semibold text-slate-500">BG:</span>
+              <span className="font-semibold text-slate-600">BG:</span>
               <span className="font-bold text-rose-700">{person.bloodGroup}</span>
             </div>
           )}
@@ -213,7 +264,10 @@ export function IdCardRenderer({
               {config.showIcons && (
                 <MapPin className="mt-0.5 h-2.5 w-2.5 shrink-0 text-slate-500" />
               )}
-              <span className="line-clamp-2 text-[7.5px] text-slate-600">
+              <span
+                style={{ fontSize: `${Math.max(6.5, bodySize - 1)}px` }}
+                className="line-clamp-2 text-slate-700"
+              >
                 {person.address}
               </span>
             </div>

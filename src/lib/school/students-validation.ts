@@ -4,10 +4,35 @@ import { isStudentStatus, type StudentStatus } from "@/types/students";
 
 const INDIAN_MOBILE_RE = /^[6-9]\d{9}$/;
 const AADHAAR_RE = /^\d{12}$/;
+const IFSC_RE = /^[A-Z]{4}0[A-Z0-9]{6}$/;
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
-export interface AdmissionInput {
+export interface StudentMpFields {
+  scholar_no?: string | null;
+  apaar_id?: string | null;
+  pen_no?: string | null;
+  family_samagra_id?: string | null;
+  name_as_per_aadhaar?: string | null;
+  caste?: string | null;
+  religion?: string | null;
+  nationality?: string | null;
+  blood_group?: string | null;
+  house?: string | null;
+  previous_school?: string | null;
+  prev_school_contact?: string | null;
+  bank_account_holder?: string | null;
+  bank_account_no?: string | null;
+  bank_ifsc?: string | null;
+  bank_name?: string | null;
+  concession_percent?: number | null;
+  transport_opted?: boolean;
+  transport_route?: string | null;
+  medical_notes?: string | null;
+  extra_details?: Record<string, unknown> | null;
+}
+
+export interface AdmissionInput extends StudentMpFields {
   admission_no: string | null;
   full_name: string;
   gender: string | null;
@@ -42,7 +67,7 @@ export interface StudentPatchInput {
     address?: string | null;
     admission_date?: string;
     status?: StudentStatus;
-  };
+  } & StudentMpFields;
   enrollmentUpdates: {
     hasChanges: boolean;
     academic_session_id?: string;
@@ -52,8 +77,112 @@ export interface StudentPatchInput {
 }
 
 export function cleanAadhaar(raw: unknown): string | null {
-  const digits = String(raw ?? "").replace(/\s+/g, "").trim();
+  const digits = String(raw ?? "").replace(/[\s-]+/g, "").trim();
   return digits || null;
+}
+
+function cleanText(raw: unknown, maxLen: number): string | null {
+  const v = String(raw ?? "").trim();
+  if (!v) return null;
+  return v.slice(0, maxLen);
+}
+
+function cleanIfsc(raw: unknown): Result<string | null> {
+  const v = String(raw ?? "").replace(/\s+/g, "").toUpperCase().trim();
+  if (!v) return { ok: true, data: null };
+  if (!IFSC_RE.test(v)) {
+    return {
+      ok: false,
+      error: "IFSC code must be 11 characters (e.g. SBIN0001234).",
+    };
+  }
+  return { ok: true, data: v };
+}
+
+function extractMpFields(
+  body: Record<string, unknown>,
+  onlyPresent: boolean
+): Result<StudentMpFields> {
+  const out: StudentMpFields = {};
+  const has = (key: string) => !onlyPresent || key in body;
+
+  if (has("scholar_no")) out.scholar_no = cleanText(body.scholar_no, 40);
+  if (has("apaar_id")) out.apaar_id = cleanText(body.apaar_id, 30);
+  if (has("pen_no")) out.pen_no = cleanText(body.pen_no, 30);
+  if (has("family_samagra_id")) {
+    out.family_samagra_id = cleanText(body.family_samagra_id, 25);
+  }
+  if (has("name_as_per_aadhaar")) {
+    out.name_as_per_aadhaar = cleanText(body.name_as_per_aadhaar, 120);
+  }
+  if (has("caste")) out.caste = cleanText(body.caste, 60);
+  if (has("religion")) out.religion = cleanText(body.religion, 40);
+  if (has("nationality")) {
+    out.nationality = cleanText(body.nationality, 40) ?? "Indian";
+  }
+  if (has("blood_group")) out.blood_group = cleanText(body.blood_group, 10);
+  if (has("house")) out.house = cleanText(body.house, 40);
+  if (has("previous_school")) {
+    out.previous_school = cleanText(body.previous_school, 140);
+  }
+  if (has("prev_school_contact")) {
+    out.prev_school_contact = cleanText(body.prev_school_contact, 40);
+  }
+  if (has("bank_account_holder")) {
+    out.bank_account_holder = cleanText(body.bank_account_holder, 120);
+  }
+  if (has("bank_account_no")) {
+    const acc = String(body.bank_account_no ?? "").replace(/\s+/g, "").trim();
+    if (acc && acc.length > 34) {
+      return { ok: false, error: "Bank account number must be 34 chars or fewer." };
+    }
+    out.bank_account_no = acc || null;
+  }
+  if (has("bank_ifsc")) {
+    const ifscRes = cleanIfsc(body.bank_ifsc);
+    if (!ifscRes.ok) return ifscRes;
+    out.bank_ifsc = ifscRes.data;
+  }
+  if (has("bank_name")) out.bank_name = cleanText(body.bank_name, 100);
+
+  if (has("concession_percent")) {
+    const rawPct = body.concession_percent;
+    if (rawPct === null || rawPct === undefined || String(rawPct).trim() === "") {
+      out.concession_percent = 0;
+    } else {
+      const num = Number(rawPct);
+      if (!Number.isFinite(num) || num < 0 || num > 100) {
+        return {
+          ok: false,
+          error: "Concession % must be a number between 0 and 100.",
+        };
+      }
+      out.concession_percent = Math.round(num * 100) / 100;
+    }
+  }
+
+  if (has("transport_opted")) {
+    out.transport_opted = Boolean(body.transport_opted);
+  }
+  if (has("transport_route")) {
+    out.transport_route = cleanText(body.transport_route, 100);
+  }
+  if (has("medical_notes")) {
+    out.medical_notes = cleanText(body.medical_notes, 500);
+  }
+
+  if (has("extra_details") && body.extra_details !== undefined) {
+    if (body.extra_details === null) {
+      out.extra_details = null;
+    } else if (
+      typeof body.extra_details === "object" &&
+      !Array.isArray(body.extra_details)
+    ) {
+      out.extra_details = body.extra_details as Record<string, unknown>;
+    }
+  }
+
+  return { ok: true, data: out };
 }
 
 export function validateAdmissionPayload(raw: unknown): Result<AdmissionInput> {
@@ -149,22 +278,14 @@ export function validateAdmissionPayload(raw: unknown): Result<AdmissionInput> {
     };
   }
 
-  const samagra_id = String(body.samagra_id ?? "").trim() || null;
-  if (samagra_id && samagra_id.length > 25) {
-    return { ok: false, error: "Samagra ID must be 25 characters or fewer." };
-  }
+  const samagra_id = cleanText(body.samagra_id, 25);
+  const gender = cleanText(body.gender, 20);
+  const category = cleanText(body.category, 30) || "General";
+  const address = cleanText(body.address, 300);
+  const roll_no = cleanText(body.roll_no, 20);
 
-  const gender = String(body.gender ?? "").trim() || null;
-  const category = String(body.category ?? "").trim() || "General";
-  const address = String(body.address ?? "").trim() || null;
-  if (address && address.length > 300) {
-    return { ok: false, error: "Address must be 300 characters or fewer." };
-  }
-
-  const roll_no = String(body.roll_no ?? "").trim() || null;
-  if (roll_no && roll_no.length > 20) {
-    return { ok: false, error: "Roll number must be 20 characters or fewer." };
-  }
+  const mpRes = extractMpFields(body, false);
+  if (!mpRes.ok) return mpRes;
 
   return {
     ok: true,
@@ -186,6 +307,7 @@ export function validateAdmissionPayload(raw: unknown): Result<AdmissionInput> {
       class_id,
       roll_no,
       family_id: familyRaw || null,
+      ...mpRes.data,
     },
   };
 }
@@ -211,7 +333,7 @@ export function validateStudentPatchPayload(
   }
 
   if ("gender" in body) {
-    studentUpdates.gender = String(body.gender ?? "").trim() || null;
+    studentUpdates.gender = cleanText(body.gender, 20);
   }
 
   if ("dob" in body) {
@@ -231,7 +353,7 @@ export function validateStudentPatchPayload(
   }
 
   if ("mother_name" in body) {
-    studentUpdates.mother_name = String(body.mother_name ?? "").trim() || null;
+    studentUpdates.mother_name = cleanText(body.mother_name, 100);
   }
 
   if ("phone" in body && body.phone !== undefined) {
@@ -262,7 +384,7 @@ export function validateStudentPatchPayload(
   }
 
   if ("category" in body) {
-    studentUpdates.category = String(body.category ?? "").trim() || "General";
+    studentUpdates.category = cleanText(body.category, 30) || "General";
   }
 
   if ("aadhaar_no" in body) {
@@ -274,11 +396,11 @@ export function validateStudentPatchPayload(
   }
 
   if ("samagra_id" in body) {
-    studentUpdates.samagra_id = String(body.samagra_id ?? "").trim() || null;
+    studentUpdates.samagra_id = cleanText(body.samagra_id, 25);
   }
 
   if ("address" in body) {
-    studentUpdates.address = String(body.address ?? "").trim() || null;
+    studentUpdates.address = cleanText(body.address, 300);
   }
 
   if ("admission_date" in body && body.admission_date !== undefined) {
@@ -299,6 +421,10 @@ export function validateStudentPatchPayload(
     studentUpdates.status = body.status;
   }
 
+  const mpRes = extractMpFields(body, true);
+  if (!mpRes.ok) return mpRes;
+  Object.assign(studentUpdates, mpRes.data);
+
   if ("academic_session_id" in body && body.academic_session_id) {
     const sid = String(body.academic_session_id).trim();
     if (!isValidUuid(sid)) {
@@ -317,7 +443,7 @@ export function validateStudentPatchPayload(
   }
 
   if ("roll_no" in body) {
-    enrollmentUpdates.roll_no = String(body.roll_no ?? "").trim() || null;
+    enrollmentUpdates.roll_no = cleanText(body.roll_no, 20);
     enrollmentUpdates.hasChanges = true;
   }
 
@@ -329,4 +455,61 @@ export function validateStudentPatchPayload(
   }
 
   return { ok: true, data: { studentUpdates, enrollmentUpdates } };
+}
+
+/**
+ * Strictly allow-listed fields a designated Class Teacher may update for students
+ * currently enrolled in their class.
+ */
+export function validateTeacherStudentPatchPayload(
+  raw: unknown
+): Result<Record<string, unknown>> {
+  if (!raw || typeof raw !== "object") {
+    return { ok: false, error: "Invalid request payload." };
+  }
+  const body = raw as Record<string, unknown>;
+  const updates: Record<string, unknown> = {};
+
+  if ("blood_group" in body) updates.blood_group = cleanText(body.blood_group, 10);
+  if ("scholar_no" in body) updates.scholar_no = cleanText(body.scholar_no, 40);
+  if ("apaar_id" in body) updates.apaar_id = cleanText(body.apaar_id, 30);
+  if ("pen_no" in body) updates.pen_no = cleanText(body.pen_no, 30);
+  if ("samagra_id" in body) updates.samagra_id = cleanText(body.samagra_id, 25);
+  if ("family_samagra_id" in body) {
+    updates.family_samagra_id = cleanText(body.family_samagra_id, 25);
+  }
+  if ("aadhaar_no" in body) {
+    const aadhaar = cleanAadhaar(body.aadhaar_no);
+    if (aadhaar && !AADHAAR_RE.test(aadhaar)) {
+      return { ok: false, error: "Aadhaar number must be exactly 12 digits." };
+    }
+    updates.aadhaar_no = aadhaar;
+  }
+  if ("name_as_per_aadhaar" in body) {
+    updates.name_as_per_aadhaar = cleanText(body.name_as_per_aadhaar, 120);
+  }
+  if ("caste" in body) updates.caste = cleanText(body.caste, 60);
+  if ("religion" in body) updates.religion = cleanText(body.religion, 40);
+  if ("bank_account_holder" in body) {
+    updates.bank_account_holder = cleanText(body.bank_account_holder, 120);
+  }
+  if ("bank_account_no" in body) {
+    const acc = String(body.bank_account_no ?? "").replace(/\s+/g, "").trim();
+    if (acc && acc.length > 34) {
+      return { ok: false, error: "Bank account number must be 34 chars or fewer." };
+    }
+    updates.bank_account_no = acc || null;
+  }
+  if ("bank_ifsc" in body) {
+    const ifscRes = cleanIfsc(body.bank_ifsc);
+    if (!ifscRes.ok) return ifscRes;
+    updates.bank_ifsc = ifscRes.data;
+  }
+  if ("bank_name" in body) updates.bank_name = cleanText(body.bank_name, 100);
+  if ("address" in body) updates.address = cleanText(body.address, 300);
+
+  if (Object.keys(updates).length === 0) {
+    return { ok: false, error: "No valid editable fields provided." };
+  }
+  return { ok: true, data: updates };
 }

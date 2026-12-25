@@ -5,7 +5,20 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { roundCurrency } from "@/lib/fees/calc";
 import { resolveSchoolSession } from "@/lib/school/active-session";
 import { isValidIsoDate, isValidUuid } from "@/lib/super-admin/validation";
-import { TC_DOC_TYPES, type TcDocType, type TcRecordItem } from "@/types/sprint4b";
+import { dateToIndianWords } from "@/lib/utils/date-to-words";
+import {
+  TC_DISCONTINUATION_CATEGORIES,
+  TC_DOC_TYPES,
+  type TcDocType,
+  type TcRecordItem,
+} from "@/types/sprint4b";
+
+const VALID_DISCONTINUE_SET = new Set<string>(
+  TC_DISCONTINUATION_CATEGORIES.map((c) => c.value)
+);
+
+const TC_SELECT_COLUMNS =
+  "id, school_id, academic_session_id, student_id, tc_number, doc_type, issue_date, last_class_studied, date_of_leaving, reason_for_leaving, conduct, promoted_to, fee_dues_cleared, remarks, status, issued_by, created_at, book_no, sr_no, scholar_no, last_attendance_date, discontinuation_category, dob_in_words, reinstated_at, reinstated_by, reinstate_reason";
 
 export async function GET(request: Request) {
   const auth = await requireSchoolUser();
@@ -18,9 +31,7 @@ export async function GET(request: Request) {
 
   let query = auth.supabase
     .from("tc_records")
-    .select(
-      "id, school_id, academic_session_id, student_id, tc_number, doc_type, issue_date, last_class_studied, date_of_leaving, reason_for_leaving, conduct, promoted_to, fee_dues_cleared, remarks, status, issued_by, created_at"
-    )
+    .select(TC_SELECT_COLUMNS)
     .eq("school_id", schoolId)
     .order("created_at", { ascending: false });
 
@@ -29,16 +40,28 @@ export async function GET(request: Request) {
   }
 
   const [recordsRes, studentsRes, duesRes] = await Promise.all([
-    query.returns<Omit<TcRecordItem, "student_name" | "admission_no" | "father_name" | "mother_name" | "dob" | "pending_fee_amount">[]>(),
+    query.returns<
+      Omit<
+        TcRecordItem,
+        | "student_name"
+        | "admission_no"
+        | "student_scholar_no"
+        | "father_name"
+        | "mother_name"
+        | "dob"
+        | "pending_fee_amount"
+      >[]
+    >(),
     auth.supabase
       .from("students")
-      .select("id, full_name, admission_no, father_name, mother_name, dob")
+      .select("id, full_name, admission_no, scholar_no, father_name, mother_name, dob")
       .eq("school_id", schoolId)
       .returns<
         {
           id: string;
           full_name: string;
           admission_no: string;
+          scholar_no: string | null;
           father_name: string;
           mother_name: string | null;
           dob: string | null;
@@ -87,6 +110,7 @@ export async function GET(request: Request) {
       ...row,
       student_name: st?.full_name ?? "Unknown",
       admission_no: st?.admission_no ?? "",
+      student_scholar_no: st?.scholar_no ?? null,
       father_name: st?.father_name ?? "",
       mother_name: st?.mother_name ?? null,
       dob: st?.dob ?? null,
@@ -96,7 +120,17 @@ export async function GET(request: Request) {
 
   const filtered = search
     ? allItems.filter((item) => {
-        const hay = `${item.tc_number} ${item.student_name} ${item.admission_no} ${item.father_name}`.toLowerCase();
+        const hay = [
+          item.tc_number,
+          item.book_no ?? "",
+          item.sr_no ?? "",
+          item.scholar_no ?? "",
+          item.student_name,
+          item.admission_no,
+          item.father_name,
+        ]
+          .join(" ")
+          .toLowerCase();
         return hay.includes(search);
       })
     : allItems;
@@ -105,13 +139,15 @@ export async function GET(request: Request) {
     {
       records: filtered,
       counts: {
-        tc: allItems.filter((r) => r.doc_type === "tc" && r.status === "issued").length,
+        tc: allItems.filter((r) => r.doc_type === "tc" && r.status === "issued")
+          .length,
         bonafide: allItems.filter(
           (r) => r.doc_type === "bonafide" && r.status === "issued"
         ).length,
         character: allItems.filter(
           (r) => r.doc_type === "character" && r.status === "issued"
         ).length,
+        reinstated: allItems.filter((r) => Boolean(r.reinstated_at)).length,
       },
     },
     { status: 200 }
@@ -137,6 +173,9 @@ export async function POST(request: Request) {
   const dateOfLeaving = body.date_of_leaving
     ? String(body.date_of_leaving).trim()
     : null;
+  const lastAttDate = body.last_attendance_date
+    ? String(body.last_attendance_date).trim()
+    : null;
 
   if (!isValidUuid(studentId)) {
     return NextResponse.json({ error: "Select a valid student." }, { status: 400 });
@@ -157,6 +196,22 @@ export async function POST(request: Request) {
       { status: 400 }
     );
   }
+  if (lastAttDate && !isValidIsoDate(lastAttDate)) {
+    return NextResponse.json(
+      { error: "Invalid last_attendance_date." },
+      { status: 400 }
+    );
+  }
+
+  const rawCategory = body.discontinuation_category
+    ? String(body.discontinuation_category).trim()
+    : null;
+  const discontinuationCategory =
+    rawCategory && VALID_DISCONTINUE_SET.has(rawCategory)
+      ? rawCategory
+      : docType === "tc"
+        ? "2. Left School With T.C"
+        : null;
 
   const [sessionRes, studentRes, settingsRes, duesRes, existingTcRes] =
     await Promise.all([
@@ -167,13 +222,15 @@ export async function POST(request: Request) {
       ),
       auth.supabase
         .from("students")
-        .select("id, full_name, admission_no, status")
+        .select("id, full_name, admission_no, scholar_no, dob, status")
         .eq("id", studentId)
         .eq("school_id", schoolId)
         .maybeSingle<{
           id: string;
           full_name: string;
           admission_no: string;
+          scholar_no: string | null;
+          dob: string | null;
           status: string;
         }>(),
       auth.supabase
@@ -221,15 +278,22 @@ export async function POST(request: Request) {
     return roundCurrency(sum + Math.max(0, net - Number(d.paid_amount)));
   }, 0);
 
-  const feeCleared =
-    pendingAmount <= 0 ? true : Boolean(body.fee_dues_cleared);
+  const feeCleared = pendingAmount <= 0 ? true : Boolean(body.fee_dues_cleared);
 
-  // Prefix per doc type
   const basePrefix = (settingsRes.data?.tc_prefix || "TC").trim().toUpperCase();
   const prefix =
     docType === "bonafide" ? "BON" : docType === "character" ? "CHR" : basePrefix;
   const year = issueDate.slice(0, 4);
   const existingSet = new Set((existingTcRes.data ?? []).map((r) => r.tc_number));
+
+  const bookNo = body.book_no ? String(body.book_no).trim().slice(0, 30) : null;
+  const srNo = body.sr_no ? String(body.sr_no).trim().slice(0, 30) : null;
+  const scholarNo = body.scholar_no
+    ? String(body.scholar_no).trim().slice(0, 40)
+    : studentRes.data.scholar_no ?? null;
+  const dobInWords = body.dob_in_words
+    ? String(body.dob_in_words).trim().slice(0, 140)
+    : dateToIndianWords(studentRes.data.dob) || null;
 
   let seq = existingSet.size + 1;
   let inserted: { id: string; tc_number: string } | null = null;
@@ -270,6 +334,12 @@ export async function POST(request: Request) {
             : null,
         status: "issued",
         issued_by: auth.profile.id,
+        book_no: bookNo,
+        sr_no: srNo,
+        scholar_no: scholarNo,
+        last_attendance_date: lastAttDate,
+        discontinuation_category: discontinuationCategory,
+        dob_in_words: dobInWords,
       })
       .select("id, tc_number")
       .single<{ id: string; tc_number: string }>();
@@ -297,15 +367,20 @@ export async function POST(request: Request) {
   const supabaseAdmin = createAdminClient();
 
   if (docType === "tc") {
+    const nextStatus =
+      discontinuationCategory === "1. Absent of Many Days" ||
+      discontinuationCategory === "3. Left School Without T.C"
+        ? "discontinued"
+        : "tc_issued";
     await Promise.all([
       supabaseAdmin
         .from("students")
-        .update({ status: "tc_issued", updated_at: new Date().toISOString() })
+        .update({ status: nextStatus, updated_at: new Date().toISOString() })
         .eq("id", studentId)
         .eq("school_id", schoolId),
       supabaseAdmin
         .from("student_enrollments")
-        .update({ enrollment_status: "tc_issued" })
+        .update({ enrollment_status: nextStatus })
         .eq("student_id", studentId)
         .eq("school_id", schoolId)
         .eq("academic_session_id", sessionRes.session.id),
@@ -324,6 +399,10 @@ export async function POST(request: Request) {
       student_id: studentId,
       student_name: studentRes.data.full_name,
       admission_no: studentRes.data.admission_no,
+      scholar_no: scholarNo,
+      book_no: bookNo,
+      sr_no: srNo,
+      discontinuation_category: discontinuationCategory,
       pending_fee_amount: pendingAmount,
     },
   });

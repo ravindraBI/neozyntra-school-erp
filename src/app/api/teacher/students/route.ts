@@ -6,6 +6,31 @@ import {
 import { compareRollNoThenName } from "@/lib/attendance/format";
 import { isValidUuid } from "@/lib/super-admin/validation";
 
+interface RawStudentRow {
+  id: string;
+  admission_no: string;
+  full_name: string;
+  father_name: string;
+  phone: string;
+  gender: string | null;
+  photo_url: string | null;
+  blood_group: string | null;
+  scholar_no: string | null;
+  apaar_id: string | null;
+  pen_no: string | null;
+  samagra_id: string | null;
+  family_samagra_id: string | null;
+  aadhaar_no: string | null;
+  name_as_per_aadhaar: string | null;
+  caste: string | null;
+  religion: string | null;
+  bank_account_holder: string | null;
+  bank_account_no: string | null;
+  bank_ifsc: string | null;
+  bank_name: string | null;
+  address: string | null;
+}
+
 export async function GET(request: Request) {
   const auth = await requireTeacherApi();
   if (!auth.authorized) return auth.response;
@@ -36,6 +61,7 @@ export async function GET(request: Request) {
   }
 
   const targetClassIds = classIdFilter ? [classIdFilter] : assigned.classIds;
+  const ctClassSet = new Set(assigned.classTeacherClassIds);
 
   const [enrollRes, classesRes] = await Promise.all([
     supabase
@@ -62,21 +88,13 @@ export async function GET(request: Request) {
   const studentIds = Array.from(new Set(enrolls.map((e) => e.student_id)));
   const { data: studentRows, error } = await supabase
     .from("students")
-    .select("id, admission_no, full_name, father_name, phone, gender, photo_url")
+    .select(
+      "id, admission_no, full_name, father_name, phone, gender, photo_url, blood_group, scholar_no, apaar_id, pen_no, samagra_id, family_samagra_id, aadhaar_no, name_as_per_aadhaar, caste, religion, bank_account_holder, bank_account_no, bank_ifsc, bank_name, address"
+    )
     .eq("school_id", school.id)
     .eq("status", "active")
     .in("id", studentIds)
-    .returns<
-      {
-        id: string;
-        admission_no: string;
-        full_name: string;
-        father_name: string;
-        phone: string;
-        gender: string | null;
-        photo_url: string | null;
-      }[]
-    >();
+    .returns<RawStudentRow[]>();
 
   if (error) {
     return NextResponse.json(
@@ -92,11 +110,61 @@ export async function GET(request: Request) {
 
   let list = (studentRows ?? []).map((s) => {
     const en = enrollMap.get(s.id);
-    return {
-      ...s,
+    const isClassTeacher = en ? ctClassSet.has(en.class_id) : false;
+
+    const base = {
+      id: s.id,
+      admission_no: s.admission_no,
+      full_name: s.full_name,
+      father_name: s.father_name,
+      phone: s.phone,
+      gender: s.gender,
+      photo_url: s.photo_url,
       class_id: en?.class_id ?? null,
       class_label: en ? classMap.get(en.class_id) ?? "Class" : "-",
       roll_no: en?.roll_no ?? null,
+      is_class_teacher: isClassTeacher,
+    };
+
+    // Expose editable MP / Aadhaar / Bank fields strictly ONLY to the class teacher
+    if (!isClassTeacher) {
+      return {
+        ...base,
+        blood_group: s.blood_group,
+        scholar_no: s.scholar_no,
+        apaar_id: null,
+        pen_no: null,
+        samagra_id: null,
+        family_samagra_id: null,
+        aadhaar_no: null,
+        name_as_per_aadhaar: null,
+        caste: null,
+        religion: null,
+        bank_account_holder: null,
+        bank_account_no: null,
+        bank_ifsc: null,
+        bank_name: null,
+        address: null,
+      };
+    }
+
+    return {
+      ...base,
+      blood_group: s.blood_group,
+      scholar_no: s.scholar_no,
+      apaar_id: s.apaar_id,
+      pen_no: s.pen_no,
+      samagra_id: s.samagra_id,
+      family_samagra_id: s.family_samagra_id,
+      aadhaar_no: s.aadhaar_no,
+      name_as_per_aadhaar: s.name_as_per_aadhaar,
+      caste: s.caste,
+      religion: s.religion,
+      bank_account_holder: s.bank_account_holder,
+      bank_account_no: s.bank_account_no,
+      bank_ifsc: s.bank_ifsc,
+      bank_name: s.bank_name,
+      address: s.address,
     };
   });
 
@@ -105,6 +173,7 @@ export async function GET(request: Request) {
       (s) =>
         s.full_name.toLowerCase().includes(search) ||
         s.admission_no.toLowerCase().includes(search) ||
+        (s.scholar_no ?? "").toLowerCase().includes(search) ||
         s.father_name.toLowerCase().includes(search) ||
         s.phone.includes(search)
     );
