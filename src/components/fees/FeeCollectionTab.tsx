@@ -22,7 +22,11 @@ import {
   formatPaymentMode,
   PAYMENT_MODE_OPTIONS,
 } from "@/lib/fees/format";
-import type { PaymentMode, StudentLedgerResponse } from "@/types/fees";
+import {
+  normalizeFeePolicyConfig,
+  type PaymentMode,
+  type StudentLedgerResponse,
+} from "@/types/fees";
 
 interface StudentSearchHit {
   id: string;
@@ -63,7 +67,8 @@ export function FeeCollectionTab({
   initialStudentId,
   onPaymentCollected,
 }: FeeCollectionTabProps) {
-  const { school, activeSessionId } = useSchoolContext();
+  const { school, settings, activeSessionId } = useSchoolContext();
+  const feeConfig = normalizeFeePolicyConfig(settings?.fee_config);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<StudentSearchHit[]>([]);
@@ -83,6 +88,14 @@ export function FeeCollectionTab({
   // Checkout state
   const [paymentMode, setPaymentMode] = useState<PaymentMode>("cash");
   const [paymentDate, setPaymentDate] = useState(() => getTodayIstString());
+  const [cashSplitInput, setCashSplitInput] = useState("");
+  const [onlineSplitInput, setOnlineSplitInput] = useState("");
+  const [lateFeeInput, setLateFeeInput] = useState(() =>
+    String(feeConfig.defaultLateFee || 0)
+  );
+  const [gstInput, setGstInput] = useState("0");
+  const [physicalSlipNo, setPhysicalSlipNo] = useState("");
+  const [installmentLabel, setInstallmentLabel] = useState("");
   const [referenceNo, setReferenceNo] = useState("");
   const [remarks, setRemarks] = useState("");
   const [isCollecting, setIsCollecting] = useState(false);
@@ -194,6 +207,12 @@ export function FeeCollectionTab({
     return total;
   }, [selectedAmounts, pendingDues]);
 
+  const lateFeeNum = Math.max(0, roundCurrency(Number(lateFeeInput) || 0));
+  const gstNum = Math.max(0, roundCurrency(Number(gstInput) || 0));
+  const grandTotal = roundCurrency(totalPayingNow + lateFeeNum + gstNum);
+  const cashSplitNum = Math.max(0, roundCurrency(Number(cashSplitInput) || 0));
+  const onlineSplitNum = Math.max(0, roundCurrency(Number(onlineSplitInput) || 0));
+
   function toggleDue(dueId: string, fullBalance: number) {
     setSelectedAmounts((prev) => {
       if (dueId in prev) {
@@ -241,6 +260,22 @@ export function FeeCollectionTab({
       setError("Select at least one pending fee due to collect.");
       return;
     }
+    if (feeConfig.requirePhysicalSlipNo && !physicalSlipNo.trim()) {
+      setError("Physical Slip No. is required by your school's Fee Policy.");
+      return;
+    }
+    if (paymentMode === "split") {
+      if (cashSplitNum <= 0 || onlineSplitNum <= 0) {
+        setError("Split mode requires both Cash and Online amounts > ₹0.");
+        return;
+      }
+      if (Math.abs(roundCurrency(cashSplitNum + onlineSplitNum) - grandTotal) > 0.01) {
+        setError(
+          `Cash (${formatINR(cashSplitNum)}) + Online (${formatINR(onlineSplitNum)}) must equal Total (${formatINR(grandTotal)}).`
+        );
+        return;
+      }
+    }
 
     setIsCollecting(true);
     try {
@@ -252,6 +287,22 @@ export function FeeCollectionTab({
           student_id: ledger.student.id,
           payment_date: paymentDate,
           payment_mode: paymentMode,
+          cash_amount:
+            paymentMode === "split"
+              ? cashSplitNum
+              : paymentMode === "cash"
+                ? grandTotal
+                : 0,
+          online_amount:
+            paymentMode === "split"
+              ? onlineSplitNum
+              : paymentMode !== "cash"
+                ? grandTotal
+                : 0,
+          late_fee: lateFeeNum,
+          gst_amount: gstNum,
+          physical_slip_no: physicalSlipNo.trim() || null,
+          installment_label: installmentLabel.trim() || null,
           reference_no: referenceNo.trim() || null,
           remarks: remarks.trim() || null,
           items,
@@ -271,7 +322,7 @@ export function FeeCollectionTab({
       setSuccess({
         transaction_id: data.transaction_id,
         receipt_no: data.receipt_no,
-        total_amount: Number(data.total_amount ?? totalPayingNow),
+        total_amount: Number(data.total_amount ?? grandTotal),
         payment_mode: paymentMode,
         payment_date: paymentDate,
         student_name: ledger.student.full_name,
@@ -281,6 +332,10 @@ export function FeeCollectionTab({
 
       setReferenceNo("");
       setRemarks("");
+      setPhysicalSlipNo("");
+      setInstallmentLabel("");
+      setCashSplitInput("");
+      setOnlineSplitInput("");
       await loadLedger(ledger.student.id);
       onPaymentCollected();
     } catch (err) {
@@ -628,8 +683,13 @@ export function FeeCollectionTab({
                     Total Paying Now
                   </p>
                   <p className="mt-0.5 font-mono text-2xl font-bold text-indigo-950">
-                    {formatINR(totalPayingNow)}
+                    {formatINR(grandTotal)}
                   </p>
+                  {(lateFeeNum > 0 || gstNum > 0) && (
+                    <p className="text-[10px] text-indigo-700">
+                      Dues {formatINR(totalPayingNow)} + Late {formatINR(lateFeeNum)} + GST {formatINR(gstNum)}
+                    </p>
+                  )}
                 </div>
 
                 <div>
@@ -638,9 +698,19 @@ export function FeeCollectionTab({
                   </label>
                   <select
                     value={paymentMode}
-                    onChange={(e) =>
-                      setPaymentMode(e.target.value as PaymentMode)
-                    }
+                    onChange={(e) => {
+                      const nextMode = e.target.value as PaymentMode;
+                      if (nextMode === "split" && paymentMode !== "split") {
+                        const half = Math.floor(grandTotal / 2);
+                        setCashSplitInput(half > 0 ? String(half) : "");
+                        setOnlineSplitInput(
+                          grandTotal - half > 0
+                            ? String(roundCurrency(grandTotal - half))
+                            : ""
+                        );
+                      }
+                      setPaymentMode(nextMode);
+                    }}
                     className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                   >
                     {PAYMENT_MODE_OPTIONS.map((opt) => (
@@ -649,6 +719,96 @@ export function FeeCollectionTab({
                       </option>
                     ))}
                   </select>
+                </div>
+
+                {paymentMode === "split" && (
+                  <div className="grid grid-cols-2 gap-2 rounded-lg border border-indigo-200 bg-indigo-50/50 p-2.5">
+                    <div>
+                      <label className="mb-0.5 block text-[11px] font-semibold text-slate-700">
+                        Cash (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min={0.01}
+                        step="0.01"
+                        value={cashSplitInput}
+                        onChange={(e) => setCashSplitInput(e.target.value)}
+                        className="w-full rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-0.5 block text-[11px] font-semibold text-slate-700">
+                        Online (₹)
+                      </label>
+                      <input
+                        type="number"
+                        min={0.01}
+                        step="0.01"
+                        value={onlineSplitInput}
+                        onChange={(e) => setOnlineSplitInput(e.target.value)}
+                        className="w-full rounded border border-slate-300 bg-white px-2 py-1 font-mono text-xs"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      Late Fee (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={lateFeeInput}
+                      onChange={(e) => setLateFeeInput(e.target.value)}
+                      className="block w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700">
+                      GST (₹)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={gstInput}
+                      onChange={(e) => setGstInput(e.target.value)}
+                      className="block w-full rounded-lg border border-slate-300 px-2.5 py-1.5 font-mono text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Physical Slip No.{" "}
+                    {feeConfig.requirePhysicalSlipNo && (
+                      <span className="text-rose-600">*</span>
+                    )}
+                  </label>
+                  <input
+                    required={feeConfig.requirePhysicalSlipNo}
+                    value={physicalSlipNo}
+                    onChange={(e) =>
+                      setPhysicalSlipNo(e.target.value.toUpperCase())
+                    }
+                    placeholder="e.g. E2430"
+                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 font-mono text-sm uppercase"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-slate-700">
+                    Installment Label
+                  </label>
+                  <input
+                    value={installmentLabel}
+                    onChange={(e) => setInstallmentLabel(e.target.value)}
+                    placeholder="e.g. Q1 / 1st Installment"
+                    className="block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  />
                 </div>
 
                 <div>

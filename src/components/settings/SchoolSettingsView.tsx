@@ -30,6 +30,7 @@ import { formatTimeInput } from "@/lib/school/validation";
 import { compressImageFile } from "@/lib/utils/compress-image";
 import { createClient as createBrowserSupabase } from "@/lib/supabase/client";
 import { formatRoleLabel } from "@/types/auth";
+import { normalizeFeePolicyConfig } from "@/types/fees";
 import {
   ACCENT_SWATCHES,
   DEFAULT_ACADEMIC_RULES,
@@ -131,6 +132,21 @@ export function SchoolSettingsView({
   );
   const [feeDueDay, setFeeDueDay] = useState(
     initialPrefs.rules?.fee_due_day ?? DEFAULT_ACADEMIC_RULES.fee_due_day
+  );
+
+  // Fee Policy Config (school_settings.fee_config)
+  const initialFeeConfig = normalizeFeePolicyConfig(settings?.fee_config);
+  const [autoWaiveThirdChild, setAutoWaiveThirdChild] = useState(
+    initialFeeConfig.autoWaiveThirdChild
+  );
+  const [roundingTolerance, setRoundingTolerance] = useState(
+    String(initialFeeConfig.roundingTolerance)
+  );
+  const [requirePhysicalSlipNo, setRequirePhysicalSlipNo] = useState(
+    initialFeeConfig.requirePhysicalSlipNo
+  );
+  const [defaultLateFee, setDefaultLateFee] = useState(
+    String(initialFeeConfig.defaultLateFee)
   );
 
   // Inline Academic Session Creator
@@ -890,6 +906,128 @@ export function SchoolSettingsView({
                 >
                   <Save className="h-3.5 w-3.5" />
                   Save Rules
+                </button>
+              </div>
+            )}
+          </form>
+
+          {/* Fee Policy Card (school_settings.fee_config) */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void patchSettings(
+                {
+                  fee_config: {
+                    autoWaiveThirdChild,
+                    roundingTolerance: Number(roundingTolerance) || 0,
+                    requirePhysicalSlipNo,
+                    defaultLateFee: Number(defaultLateFee) || 0,
+                  },
+                },
+                "SaaS Fee Policy rules saved."
+              );
+            }}
+            className="erp-card rounded-2xl p-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Enterprise Fee Policy
+                </h2>
+                <p className="text-xs text-slate-500">
+                  School-specific billing, 3rd-child waiver, rounding tolerance, physical slip book guard, and default late fee rules.
+                </p>
+              </div>
+              <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-indigo-700">
+                Per-School SaaS Config
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
+                <input
+                  type="checkbox"
+                  disabled={!isSchoolAdmin}
+                  checked={autoWaiveThirdChild}
+                  onChange={(e) => setAutoWaiveThirdChild(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600"
+                />
+                <span>
+                  <span className="block font-bold text-slate-900">
+                    Auto-Waive 3rd Child Tuition
+                  </span>
+                  <span className="mt-0.5 block text-slate-500">
+                    Automatically waives 100% tuition of the lowest-grade active child in families with 3 or more enrolled children.
+                  </span>
+                </span>
+              </label>
+
+              <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-xs">
+                <input
+                  type="checkbox"
+                  disabled={!isSchoolAdmin}
+                  checked={requirePhysicalSlipNo}
+                  onChange={(e) => setRequirePhysicalSlipNo(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600"
+                />
+                <span>
+                  <span className="block font-bold text-slate-900">
+                    Require Physical Slip Book No.
+                  </span>
+                  <span className="mt-0.5 block text-slate-500">
+                    Makes Physical Slip No mandatory on every receipt collected at the counter (duplicates are always blocked).
+                  </span>
+                </span>
+              </label>
+
+              <label className="block text-xs font-semibold text-slate-700">
+                Rounding Tolerance (₹)
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  step="0.01"
+                  disabled={!isSchoolAdmin}
+                  value={roundingTolerance}
+                  onChange={(e) => setRoundingTolerance(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal tabular-nums"
+                />
+                <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                  Balances ≤ this amount (default ₹0.50) are marked as &quot;Cleared&quot;.
+                </span>
+              </label>
+
+              <label className="block text-xs font-semibold text-slate-700">
+                Default Late Fee (₹)
+                <input
+                  type="number"
+                  min={0}
+                  max={50000}
+                  step="0.01"
+                  disabled={!isSchoolAdmin}
+                  value={defaultLateFee}
+                  onChange={(e) => setDefaultLateFee(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal tabular-nums"
+                />
+                <span className="mt-1 block text-[11px] font-normal text-slate-500">
+                  Prefilled automatically in the Collect Fee modal (editable per receipt).
+                </span>
+              </label>
+            </div>
+
+            {isSchoolAdmin && (
+              <div className="flex justify-end pt-2">
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm disabled:opacity-60"
+                >
+                  {isSaving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Save Fee Policy
                 </button>
               </div>
             )}

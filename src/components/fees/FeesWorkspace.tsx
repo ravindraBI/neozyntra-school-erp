@@ -1,48 +1,53 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import Link from "next/link";
 import useSWR from "swr";
 import {
-  IndianRupee,
+  FileText,
   Layers,
   Lock,
-  Percent,
   Receipt,
-  ShieldAlert,
+  SearchCheck,
+  Users,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { formatINR } from "@/lib/fees/calc";
 import type { FeesSummaryStats } from "@/types/fees";
 import { ConcessionsTab } from "./ConcessionsTab";
 import { DefaultersReceiptsTab } from "./DefaultersReceiptsTab";
+import { EodSlipAuditTab } from "./EodSlipAuditTab";
+import { FamilyLedgerTab } from "./FamilyLedgerTab";
 import { FeeCollectionTab } from "./FeeCollectionTab";
 import { FeeHeadsStructureTab } from "./FeeHeadsStructureTab";
 import { GenerateDuesTab } from "./GenerateDuesTab";
+import { ReceiptsRefundsTab } from "./ReceiptsRefundsTab";
 
-export type FeesTabKey =
-  | "collection"
-  | "structure"
+export type FeesTabKey = "family" | "receipts" | "eod" | "structure";
+export type StructureSubTabKey =
+  | "heads"
   | "generate"
   | "concessions"
   | "defaulters";
 
-const TABS: { key: FeesTabKey; label: string; icon: typeof IndianRupee }[] = [
-  { key: "collection", label: "Fee Collection", icon: IndianRupee },
-  { key: "structure", label: "Fee Heads & Structure", icon: Layers },
-  { key: "generate", label: "Generate Dues (Billing)", icon: Receipt },
-  { key: "concessions", label: "Concessions & Discounts", icon: Percent },
-  { key: "defaulters", label: "Defaulters & Receipts", icon: ShieldAlert },
+const TABS: { key: FeesTabKey; label: string; icon: typeof Users }[] = [
+  { key: "family", label: "Family Ledger & Collect", icon: Users },
+  { key: "receipts", label: "Receipts & Refunds", icon: Receipt },
+  { key: "eod", label: "EOD & Slip Audit", icon: SearchCheck },
+  { key: "structure", label: "Fee Structure & Dues", icon: Layers },
 ];
 
 interface FeesWorkspaceProps {
   initialTab?: FeesTabKey;
-  initialSubView?: "receipts" | "defaulters";
+  initialStructureSubTab?: StructureSubTabKey;
+  initialCounterMode?: "family" | "student";
   initialStudentId?: string | null;
 }
 
 export function FeesWorkspace({
-  initialTab = "collection",
-  initialSubView = "receipts",
+  initialTab = "family",
+  initialStructureSubTab = "heads",
+  initialCounterMode = "family",
   initialStudentId = null,
 }: FeesWorkspaceProps) {
   const { activeSessionId, activeSession, profile } = useSchoolContext();
@@ -50,8 +55,11 @@ export function FeesWorkspace({
     profile.role === "school_admin" || profile.role === "accountant";
 
   const [activeTab, setActiveTab] = useState<FeesTabKey>(initialTab);
-  // Lazily mount tabs only when visited, and keep them mounted via CSS `hidden`
-  // so switching back and forth is instant with zero re-fetch spinners.
+  const [counterMode, setCounterMode] = useState<"family" | "student">(
+    initialStudentId ? "student" : initialCounterMode
+  );
+  const [structureSubTab, setStructureSubTab] =
+    useState<StructureSubTabKey>(initialStructureSubTab);
   const [visitedTabs, setVisitedTabs] = useState<Set<FeesTabKey>>(
     () => new Set([initialTab])
   );
@@ -101,15 +109,15 @@ export function FeesWorkspace({
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+    <div className="mx-auto max-w-7xl space-y-5">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Fees &amp; Receipts ERP
+          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+            Enterprise Fees &amp; Family Ledger
           </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Complete billing, fee collection counter, family ledger, receipts,
-            and defaulter follow-up for{" "}
+          <p className="mt-0.5 text-sm text-slate-500">
+            Combined FIFO collection, split Cash + Online receipts, slip audit,
+            refunds &amp; billing for{" "}
             <span className="font-semibold text-slate-700">
               {activeSession?.name ?? "Session"}
             </span>
@@ -117,27 +125,29 @@ export function FeesWorkspace({
           </p>
         </div>
 
-        {summary && (
-          <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs shadow-xs">
-            <span className="text-slate-500">
-              Collected:{" "}
-              <strong className="font-mono text-emerald-700">
-                {formatINR(summary.totalPaidAmount)}
-              </strong>
-            </span>
-            <span className="h-4 w-px bg-slate-200" />
-            <span className="text-slate-500">
-              Pending:{" "}
-              <strong className="font-mono text-rose-700">
-                {formatINR(summary.totalPendingAmount)}
-              </strong>
-            </span>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {summary && (
+            <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-2 text-xs shadow-xs">
+              <span className="text-slate-500">
+                Collected:{" "}
+                <strong className="font-mono text-emerald-700 tabular-nums">
+                  {formatINR(summary.totalPaidAmount)}
+                </strong>
+              </span>
+              <span className="h-4 w-px bg-slate-200" />
+              <span className="text-slate-500">
+                Pending:{" "}
+                <strong className="font-mono text-rose-700 tabular-nums">
+                  {formatINR(summary.totalPendingAmount)}
+                </strong>
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+      {/* Primary Tab Bar */}
+      <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.key;
@@ -146,10 +156,10 @@ export function FeesWorkspace({
               key={tab.key}
               type="button"
               onClick={() => selectTab(tab.key)}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition sm:text-sm ${
                 active
-                  ? "bg-[#0F172A] text-white shadow-xs"
-                  : "bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                  ? "nz-accent-btn shadow-sm"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -159,43 +169,111 @@ export function FeesWorkspace({
         })}
       </div>
 
-      {visitedTabs.has("collection") && (
-        <div className={activeTab === "collection" ? "" : "hidden"}>
-          <FeeCollectionTab
-            initialStudentId={selectedStudentForCollection}
-            onPaymentCollected={loadSummary}
-          />
+      {/* TAB 1: Family Ledger & Collect (with 1-click Single-Student counter toggle) */}
+      {visitedTabs.has("family") && (
+        <div className={activeTab === "family" ? "space-y-4" : "hidden"}>
+          {counterMode === "family" ? (
+            <FamilyLedgerTab
+              onDataChanged={loadSummary}
+              onSwitchToSingleStudent={() => setCounterMode("student")}
+            />
+          ) : (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-2.5 text-xs">
+                <span className="font-medium text-indigo-900">
+                  Single-Student Itemized Fee Counter (supports Split Cash + Online &amp; Physical Slip No.)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setCounterMode("family")}
+                  className="rounded-lg bg-white px-3 py-1 font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200 hover:bg-indigo-100"
+                >
+                  ← Back to Family Ledger
+                </button>
+              </div>
+              <FeeCollectionTab
+                initialStudentId={selectedStudentForCollection}
+                onPaymentCollected={loadSummary}
+              />
+            </div>
+          )}
         </div>
       )}
 
+      {/* TAB 2: Receipts & Refunds */}
+      {visitedTabs.has("receipts") && (
+        <div className={activeTab === "receipts" ? "" : "hidden"}>
+          <ReceiptsRefundsTab onDataChanged={loadSummary} />
+        </div>
+      )}
+
+      {/* TAB 3: EOD & Slip Audit */}
+      {visitedTabs.has("eod") && (
+        <div className={activeTab === "eod" ? "" : "hidden"}>
+          <EodSlipAuditTab />
+        </div>
+      )}
+
+      {/* TAB 4: Fee Structure & Dues */}
       {visitedTabs.has("structure") && (
-        <div className={activeTab === "structure" ? "" : "hidden"}>
-          <FeeHeadsStructureTab onDataChanged={loadSummary} />
-        </div>
-      )}
+        <div className={activeTab === "structure" ? "space-y-4" : "hidden"}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-1.5 rounded-xl border border-slate-200 bg-white p-1">
+              {(
+                [
+                  { id: "heads", label: "Fee Heads & Structure" },
+                  { id: "generate", label: "Generate Dues (Billing)" },
+                  { id: "concessions", label: "Concessions & Discounts" },
+                  { id: "defaulters", label: "Student Defaulters" },
+                ] as { id: StructureSubTabKey; label: string }[]
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setStructureSubTab(sub.id)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    structureSubTab === sub.id
+                      ? "bg-[#0F172A] text-white"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
 
-      {visitedTabs.has("generate") && (
-        <div className={activeTab === "generate" ? "" : "hidden"}>
-          <GenerateDuesTab onDuesChanged={loadSummary} />
-        </div>
-      )}
+            <Link
+              href={`/dashboard/fees/defaulters-print${
+                activeSessionId
+                  ? `?sessionId=${encodeURIComponent(activeSessionId)}`
+                  : ""
+              }`}
+              target="_blank"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+            >
+              <FileText className="h-4 w-4" />
+              Defaulter Call Sheet PDF
+            </Link>
+          </div>
 
-      {visitedTabs.has("concessions") && (
-        <div className={activeTab === "concessions" ? "" : "hidden"}>
-          <ConcessionsTab />
-        </div>
-      )}
-
-      {visitedTabs.has("defaulters") && (
-        <div className={activeTab === "defaulters" ? "" : "hidden"}>
-          <DefaultersReceiptsTab
-            initialSubView={initialSubView}
-            onCollectForStudent={(studentId) => {
-              setSelectedStudentForCollection(studentId);
-              selectTab("collection");
-            }}
-            onDataChanged={loadSummary}
-          />
+          {structureSubTab === "heads" && (
+            <FeeHeadsStructureTab onDataChanged={loadSummary} />
+          )}
+          {structureSubTab === "generate" && (
+            <GenerateDuesTab onDuesChanged={loadSummary} />
+          )}
+          {structureSubTab === "concessions" && <ConcessionsTab />}
+          {structureSubTab === "defaulters" && (
+            <DefaultersReceiptsTab
+              initialSubView="defaulters"
+              onCollectForStudent={(studentId) => {
+                setSelectedStudentForCollection(studentId);
+                setCounterMode("student");
+                selectTab("family");
+              }}
+              onDataChanged={loadSummary}
+            />
+          )}
         </div>
       )}
     </div>

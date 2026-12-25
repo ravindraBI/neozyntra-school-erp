@@ -1,5 +1,9 @@
 import { isValidIsoDate } from "@/lib/super-admin/validation";
 import {
+  normalizeFeePolicyConfig,
+  type FeePolicyConfig,
+} from "@/types/fees";
+import {
   normalizeUiPreferences,
   normalizeWhatsAppTemplates,
   type UiPreferences,
@@ -33,6 +37,7 @@ export interface SchoolSettingsUpdateInput {
     tc_prefix?: string;
     ui_preferences?: UiPreferences;
     whatsapp_templates?: WhatsAppTemplates;
+    fee_config?: FeePolicyConfig;
   };
 }
 
@@ -135,6 +140,10 @@ export function validateSchoolSettingsPatch(
     settingsUpdates.whatsapp_templates = normalizeWhatsAppTemplates(
       body.whatsapp_templates
     );
+  }
+
+  if ("fee_config" in body && body.fee_config !== undefined) {
+    settingsUpdates.fee_config = normalizeFeePolicyConfig(body.fee_config);
   }
 
   if ("address" in body) {

@@ -28,10 +28,10 @@ export async function GET(request: Request) {
     auth.supabase
       .from("fee_transactions")
       .select(
-        "id, receipt_no, student_id, payment_date, total_amount, payment_mode, reference_no, remarks, status"
+        "id, receipt_no, student_id, payment_date, total_amount, cash_amount, online_amount, refunded_amount, payment_mode, reference_no, remarks, status"
       )
       .eq("school_id", schoolId)
-      .eq("status", "completed")
+      .neq("status", "cancelled")
       .gte("payment_date", from)
       .lte("payment_date", to)
       .returns<
@@ -41,6 +41,9 @@ export async function GET(request: Request) {
           student_id: string;
           payment_date: string;
           total_amount: number;
+          cash_amount: number;
+          online_amount: number;
+          refunded_amount: number;
           payment_mode: string;
           reference_no: string | null;
           remarks: string | null;
@@ -98,6 +101,52 @@ export async function GET(request: Request) {
 
   for (const ft of feeTxRes.data ?? []) {
     const st = studentMap.get(ft.student_id);
+    const gross = Number(ft.total_amount) || 0;
+    const refunded = Number(ft.refunded_amount) || 0;
+    const netAmt = Math.max(0, roundCurrency(gross - refunded));
+    if (netAmt <= 0) continue;
+
+    if (ft.payment_mode === "split") {
+      const cashAmt = Number(ft.cash_amount) || 0;
+      const onlineAmt = Number(ft.online_amount) || 0;
+      const ratio = gross > 0 ? netAmt / gross : 1;
+      if (cashAmt > 0) {
+        combined.push({
+          id: `fee-${ft.id}-cash`,
+          receipt_id: ft.id,
+          source: "fee_receipt",
+          txn_date: ft.payment_date,
+          txn_type: "income",
+          category: "Fee Collection (Cash)",
+          title: `Fee Receipt ${ft.receipt_no}${st ? ` · ${st.full_name}` : ""} (Split Cash)`,
+          amount: roundCurrency(cashAmt * ratio),
+          payment_mode: "cash",
+          party_name: st ? `${st.full_name} (${st.admission_no})` : null,
+          reference_no: ft.reference_no,
+          remarks: ft.remarks,
+          status: "completed",
+        });
+      }
+      if (onlineAmt > 0) {
+        combined.push({
+          id: `fee-${ft.id}-online`,
+          receipt_id: ft.id,
+          source: "fee_receipt",
+          txn_date: ft.payment_date,
+          txn_type: "income",
+          category: "Fee Collection (Online)",
+          title: `Fee Receipt ${ft.receipt_no}${st ? ` · ${st.full_name}` : ""} (Split Online)`,
+          amount: roundCurrency(onlineAmt * ratio),
+          payment_mode: "online",
+          party_name: st ? `${st.full_name} (${st.admission_no})` : null,
+          reference_no: ft.reference_no,
+          remarks: ft.remarks,
+          status: "completed",
+        });
+      }
+      continue;
+    }
+
     combined.push({
       id: `fee-${ft.id}`,
       receipt_id: ft.id,
@@ -106,12 +155,12 @@ export async function GET(request: Request) {
       txn_type: "income",
       category: "Fee Collection",
       title: `Fee Receipt ${ft.receipt_no}${st ? ` · ${st.full_name}` : ""}`,
-      amount: Number(ft.total_amount),
+      amount: netAmt,
       payment_mode: ft.payment_mode,
       party_name: st ? `${st.full_name} (${st.admission_no})` : null,
       reference_no: ft.reference_no,
       remarks: ft.remarks,
-      status: ft.status,
+      status: "completed",
     });
   }
 

@@ -1,4 +1,5 @@
 import type { SchoolRole, SubscriptionCheckResult } from "@/types/auth";
+import type { FeePolicyConfig } from "@/types/fees";
 import type { UiPreferences, WhatsAppTemplates } from "@/types/preferences";
 
 export interface SchoolDetails {
@@ -29,6 +30,7 @@ export interface SchoolSettingsRecord {
   school_stamp_url?: string | null;
   ui_preferences?: Partial<UiPreferences> | null;
   whatsapp_templates?: Partial<WhatsAppTemplates> | null;
+  fee_config?: Partial<FeePolicyConfig> | null;
   whatsapp_config: Record<string, unknown>;
   updated_at: string;
 }
