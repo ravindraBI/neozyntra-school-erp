@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   Building2,
   GraduationCap,
@@ -115,7 +116,13 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
 
           <LoginForm initialError={initialError} isConfigured={configured} />
 
-          <div className="mt-6 border-t border-slate-100 pt-5 text-center">
+          <div className="mt-6 space-y-3 border-t border-slate-100 pt-5 text-center">
+            <Link
+              href="/portal/login"
+              className="inline-flex items-center justify-center gap-1 rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-4 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+            >
+              Parent / Student Portal &rarr;
+            </Link>
             <p className="text-xs text-slate-500">
               Accounts are provisioned by your school administrator or NeoZyntra
               Super Admin.

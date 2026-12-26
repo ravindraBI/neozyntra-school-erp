@@ -23,6 +23,7 @@ import {
   type PtmBookingItem,
   type PtmSlotItem,
 } from "@/types/sprint4c";
+import type { AdminParentPtmBookingItem } from "@/types/portal";
 
 interface OptionItem {
   id: string;
@@ -45,8 +46,13 @@ export function PtmWorkspace() {
   const { activeSessionId, profile, school } = useSchoolContext();
   const isAdmin = profile.role === "school_admin";
 
-  const [tab, setTab] = useState<"sessions" | "grid">("sessions");
+  const [tab, setTab] = useState<"sessions" | "grid" | "requests">("sessions");
   const [slots, setSlots] = useState<PtmSlotItem[]>([]);
+  const [parentRequests, setParentRequests] = useState<AdminParentPtmBookingItem[]>([]);
+  const [pendingReqCount, setPendingReqCount] = useState(0);
+  const [isLoadingReqs, setIsLoadingReqs] = useState(false);
+  const [reqNotesDraft, setReqNotesDraft] = useState<Record<string, string>>({});
+  const [reqSavingId, setReqSavingId] = useState<string | null>(null);
   const [classes, setClasses] = useState<OptionItem[]>([]);
   const [teachers, setTeachers] = useState<OptionItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -117,9 +123,65 @@ export function PtmWorkspace() {
     }
   }, [activeSessionId]);
 
+  const loadParentRequests = useCallback(async () => {
+    setIsLoadingReqs(true);
+    try {
+      const params = new URLSearchParams();
+      if (activeSessionId) params.set("sessionId", activeSessionId);
+      const res = await fetch(`/api/school/ptm/requests?${params.toString()}`, {
+        cache: "no-store",
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        requests?: AdminParentPtmBookingItem[];
+        pendingCount?: number;
+      };
+      if (res.ok && json.requests) {
+        setParentRequests(json.requests);
+        setPendingReqCount(json.pendingCount ?? 0);
+        const drafts: Record<string, string> = {};
+        for (const r of json.requests) {
+          drafts[r.id] = r.teacher_notes ?? "";
+        }
+        setReqNotesDraft(drafts);
+      }
+    } finally {
+      setIsLoadingReqs(false);
+    }
+  }, [activeSessionId]);
+
   useEffect(() => {
     void loadSlots();
-  }, [loadSlots]);
+    void loadParentRequests();
+  }, [loadSlots, loadParentRequests]);
+
+  async function updateParentRequest(
+    requestId: string,
+    payload: { status?: string; teacher_notes?: string }
+  ) {
+    setReqSavingId(requestId);
+    setError(null);
+    setNoticeMsg(null);
+    try {
+      const res = await fetch(`/api/school/ptm/requests/${requestId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Failed to update parent PTM request.");
+        return;
+      }
+      setNoticeMsg(
+        payload.status
+          ? `PTM request marked as ${payload.status}.`
+          : "Teacher notes saved."
+      );
+      await loadParentRequests();
+    } finally {
+      setReqSavingId(null);
+    }
+  }
 
   const loadGrid = useCallback(async (slotId: string) => {
     if (!slotId) return;
@@ -340,6 +402,22 @@ export function PtmWorkspace() {
         >
           Slot Grid &amp; Parent Check-In
         </button>
+        <button
+          type="button"
+          onClick={() => setTab("requests")}
+          className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+            tab === "requests"
+              ? "bg-white text-slate-900 shadow-sm"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          <span>Parent Requests</span>
+          {pendingReqCount > 0 && (
+            <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+              {pendingReqCount}
+            </span>
+          )}
+        </button>
       </div>
 
       {/* Feedback */}
@@ -356,7 +434,169 @@ export function PtmWorkspace() {
         </div>
       )}
 
-      {tab === "sessions" ? (
+      {tab === "requests" ? (
+        <div className="space-y-3">
+          {isLoadingReqs ? (
+            <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white py-14 text-sm text-slate-500">
+              <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
+              Loading portal PTM requests...
+            </div>
+          ) : parentRequests.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center">
+              <CalendarClock className="mx-auto h-8 w-8 text-slate-300" />
+              <p className="mt-2 text-sm font-semibold text-slate-700">
+                No parent self-booked PTM requests yet
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Requests submitted by parents from the /portal app will appear here.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {parentRequests.map((req) => {
+                const isBusy = reqSavingId === req.id;
+                const waMsg = `Namaste ${toTitleCase(req.father_name)} ji,\nRegarding your PTM request for *${toTitleCase(req.student_name)}* (${req.class_label}) on *${formatShortDate(req.requested_date)}* (${req.time_slot}):\nStatus: *${req.status.toUpperCase()}*${reqNotesDraft[req.id] ? `\nNote: ${reqNotesDraft[req.id]}` : ""}\n— ${toTitleCase(school.name)}`;
+                return (
+                  <div
+                    key={req.id}
+                    className={`rounded-2xl border bg-white p-4 shadow-sm space-y-2.5 ${
+                      req.status === "confirmed"
+                        ? "border-emerald-200"
+                        : req.status === "completed"
+                          ? "border-indigo-200"
+                          : req.status === "cancelled"
+                            ? "border-rose-200 opacity-80"
+                            : "border-amber-200"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              req.status === "confirmed"
+                                ? "bg-emerald-50 text-emerald-700"
+                                : req.status === "completed"
+                                  ? "bg-indigo-50 text-indigo-700"
+                                  : req.status === "cancelled"
+                                    ? "bg-rose-50 text-rose-700"
+                                    : "bg-amber-50 text-amber-800"
+                            }`}
+                          >
+                            {req.status}
+                          </span>
+                          <span className="text-[11px] font-semibold tabular-nums text-slate-500">
+                            {formatShortDate(req.requested_date)} · {req.time_slot}
+                          </span>
+                        </div>
+                        <h4 className="mt-1.5 text-sm font-bold text-slate-900">
+                          {toTitleCase(req.student_name)}{" "}
+                          <span className="text-xs font-normal text-slate-500">
+                            ({req.class_label})
+                          </span>
+                        </h4>
+                        <p className="text-xs text-slate-600">
+                          Parent: {toTitleCase(req.father_name)}
+                          {req.primary_phone ? ` · ${req.primary_phone}` : ""}
+                          {req.teacher_name
+                            ? ` · Teacher: ${toTitleCase(req.teacher_name)}`
+                            : ""}
+                        </p>
+                      </div>
+                      {req.primary_phone && (
+                        <a
+                          href={buildWhatsAppUrl(req.primary_phone, waMsg)}
+                          target="_blank"
+                          rel="noreferrer"
+                          title="Message Parent on WhatsApp"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <MessageCircle className="h-3.5 w-3.5" />
+                        </a>
+                      )}
+                    </div>
+
+                    <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-700">
+                      <strong>Topic:</strong> {req.topic}
+                    </p>
+
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void updateParentRequest(req.id, { status: "confirmed" })
+                        }
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50 ${
+                          req.status === "confirmed"
+                            ? "bg-emerald-600 text-white"
+                            : "border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        }`}
+                      >
+                        Confirm
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void updateParentRequest(req.id, { status: "completed" })
+                        }
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50 ${
+                          req.status === "completed"
+                            ? "bg-indigo-600 text-white"
+                            : "border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                        }`}
+                      >
+                        Complete
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void updateParentRequest(req.id, { status: "cancelled" })
+                        }
+                        className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold disabled:opacity-50 ${
+                          req.status === "cancelled"
+                            ? "bg-rose-600 text-white"
+                            : "border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        }`}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+
+                    <div className="flex gap-1.5">
+                      <input
+                        value={reqNotesDraft[req.id] ?? ""}
+                        onChange={(e) =>
+                          setReqNotesDraft((d) => ({
+                            ...d,
+                            [req.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Add teacher notes / room no..."
+                        className="flex-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs focus:border-indigo-400 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() =>
+                          void updateParentRequest(req.id, {
+                            teacher_notes: reqNotesDraft[req.id] ?? "",
+                          })
+                        }
+                        className="rounded-lg bg-slate-800 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-slate-900 disabled:opacity-50"
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ) : tab === "sessions" ? (
         isLoading ? (
           <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white py-16 text-sm text-slate-500">
             <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />

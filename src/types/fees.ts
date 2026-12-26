@@ -469,6 +469,9 @@ export interface FamilyLedgerItem {
   receipt_count: number;
   last_payment_date: string | null;
   status: FamilyLedgerStatus;
+  portal_enabled?: boolean;
+  portal_has_pin?: boolean;
+  portal_last_login?: string | null;
 }
 
 export interface FamilyLedgerKpis {

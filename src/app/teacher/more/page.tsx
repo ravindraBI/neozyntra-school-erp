@@ -24,12 +24,14 @@ import {
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { useTeacherContext } from "@/components/teacher/TeacherAppShell";
 import { useTheme } from "@/components/theme/ThemeProvider";
+import { formatShortDate } from "@/components/super-admin/helpers";
 import { toTitleCase } from "@/lib/format/text";
 import { createClient as createBrowserSupabase } from "@/lib/supabase/client";
 import { compressImageFile } from "@/lib/utils/compress-image";
 import { STUDENT_BLOOD_GROUPS, STUDENT_RELIGIONS } from "@/types/students";
 import { buildWhatsAppUrl, formatTime12h } from "@/types/sprint4c";
 import type { TeacherHomeResponse } from "@/types/teacher-app";
+import type { AdminParentPtmBookingItem } from "@/types/portal";
 
 interface StudentItem {
   id: string;
@@ -66,8 +68,12 @@ export default function TeacherMorePage() {
   const { resolvedTheme, toggleLightDark } = useTheme();
 
   const [section, setSection] = useState<
-    "menu" | "students" | "timetable" | "password"
-  >(sp.get("view") === "timetable" ? "timetable" : "menu");
+    "menu" | "students" | "timetable" | "ptm" | "password"
+  >(sp.get("view") === "timetable" ? "timetable" : sp.get("view") === "ptm" ? "ptm" : "menu");
+  const [ptmNotesDraft, setPtmNotesDraft] = useState<Record<string, string>>({});
+  const [ptmBusyId, setPtmBusyId] = useState<string | null>(null);
+  const [ptmToast, setPtmToast] = useState<string | null>(null);
+  const [ptmErr, setPtmErr] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
   const [pw, setPw] = useState("");
@@ -99,6 +105,15 @@ export default function TeacherMorePage() {
   });
 
   const { data: homeData } = useSWR<TeacherHomeResponse>("/api/teacher/home");
+  const {
+    data: ptmData,
+    isLoading: ptmLoading,
+    mutate: mutatePtm,
+  } = useSWR<{ requests?: AdminParentPtmBookingItem[]; pendingCount?: number }>(
+    "/api/school/ptm/requests"
+  );
+  const ptmRequests = ptmData?.requests ?? [];
+  const ptmPendingCount = ptmData?.pendingCount ?? 0;
   const studentsKey =
     section === "students"
       ? `/api/teacher/students?search=${encodeURIComponent(search.trim())}`
@@ -202,6 +217,33 @@ export default function TeacherMorePage() {
     }
   }
 
+  async function handleUpdatePtm(
+    id: string,
+    payload: { status?: string; teacher_notes?: string }
+  ) {
+    setPtmBusyId(id);
+    setPtmToast(null);
+    setPtmErr(null);
+    try {
+      const res = await fetch(`/api/school/ptm/requests/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setPtmErr(json.error || "Failed to update PTM request.");
+        return;
+      }
+      setPtmToast(
+        payload.status ? `Marked as ${payload.status}.` : "Notes saved."
+      );
+      await mutatePtm();
+    } finally {
+      setPtmBusyId(null);
+    }
+  }
+
   async function changePassword(e: React.FormEvent) {
     e.preventDefault();
     setPwMsg(null);
@@ -302,6 +344,32 @@ export default function TeacherMorePage() {
                 </span>
                 <span className="block text-[11px] text-slate-500">
                   Contacts, MP ID edit &amp; camera photo upload
+                </span>
+              </span>
+            </span>
+            <ChevronRight className="h-4 w-4 text-slate-400" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setSection("ptm")}
+            className="erp-card flex w-full items-center justify-between rounded-2xl p-4 text-left transition active:scale-[0.99]"
+          >
+            <span className="flex items-center gap-3">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
+                <CalendarClock className="h-5 w-5" />
+              </span>
+              <span>
+                <span className="inline-flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                  PTM Requests
+                  {ptmPendingCount > 0 && (
+                    <span className="rounded-full bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                      {ptmPendingCount}
+                    </span>
+                  )}
+                </span>
+                <span className="block text-[11px] text-slate-500">
+                  Confirm parent portal meeting bookings
                 </span>
               </span>
             </span>
@@ -530,6 +598,143 @@ export default function TeacherMorePage() {
                       </button>
                     </div>
                   )}
+                </div>
+              );
+            })
+          )}
+        </div>
+      )}
+
+      {/* PTM Requests */}
+      {section === "ptm" && (
+        <div className="space-y-3">
+          {ptmToast && (
+            <div className="flex items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+              <span>{ptmToast}</span>
+              <button type="button" onClick={() => setPtmToast(null)}>
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+          {ptmErr && (
+            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              {ptmErr}
+            </div>
+          )}
+          {ptmLoading && !ptmData ? (
+            <Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-400" />
+          ) : ptmRequests.length === 0 ? (
+            <div className="erp-card rounded-2xl py-10 text-center text-xs text-slate-500">
+              No incoming parent PTM requests for your class.
+            </div>
+          ) : (
+            ptmRequests.map((req) => {
+              const isBusy = ptmBusyId === req.id;
+              const draft = ptmNotesDraft[req.id] ?? req.teacher_notes ?? "";
+              return (
+                <div
+                  key={req.id}
+                  className="erp-card space-y-2 rounded-2xl p-3.5 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-bold text-slate-900">
+                        {toTitleCase(req.student_name)}{" "}
+                        <span className="font-normal text-slate-500">
+                          ({req.class_label})
+                        </span>
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        {formatShortDate(req.requested_date)} · {req.time_slot}
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        Parent: {toTitleCase(req.father_name)}
+                      </p>
+                    </div>
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[9px] font-bold uppercase ${
+                        req.status === "confirmed"
+                          ? "bg-emerald-100 text-emerald-700"
+                          : req.status === "completed"
+                            ? "bg-indigo-100 text-indigo-700"
+                            : req.status === "cancelled"
+                              ? "bg-rose-100 text-rose-700"
+                              : "bg-amber-100 text-amber-800"
+                      }`}
+                    >
+                      {req.status}
+                    </span>
+                  </div>
+                  <p className="rounded-xl bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-700">
+                    {req.topic}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        void handleUpdatePtm(req.id, { status: "confirmed" })
+                      }
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                        req.status === "confirmed"
+                          ? "bg-emerald-600 text-white"
+                          : "border border-emerald-200 bg-emerald-50 text-emerald-700"
+                      }`}
+                    >
+                      Confirm
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        void handleUpdatePtm(req.id, { status: "completed" })
+                      }
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                        req.status === "completed"
+                          ? "bg-indigo-600 text-white"
+                          : "border border-indigo-200 bg-indigo-50 text-indigo-700"
+                      }`}
+                    >
+                      Complete
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        void handleUpdatePtm(req.id, { status: "cancelled" })
+                      }
+                      className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                        req.status === "cancelled"
+                          ? "bg-rose-600 text-white"
+                          : "border border-rose-200 bg-rose-50 text-rose-700"
+                      }`}
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                  <div className="flex gap-1.5">
+                    <input
+                      value={draft}
+                      onChange={(e) =>
+                        setPtmNotesDraft((d) => ({
+                          ...d,
+                          [req.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="Teacher notes..."
+                      className="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px]"
+                    />
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() =>
+                        void handleUpdatePtm(req.id, { teacher_notes: draft })
+                      }
+                      className="rounded-lg bg-slate-900 px-3 py-1.5 text-[11px] font-semibold text-white"
+                    >
+                      Save
+                    </button>
+                  </div>
                 </div>
               );
             })

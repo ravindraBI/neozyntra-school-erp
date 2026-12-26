@@ -30,6 +30,9 @@ export interface RawFamilyRow {
   old_arrears_paid: number;
   concession_amount: number;
   concession_reason: string | null;
+  portal_enabled?: boolean | null;
+  portal_pin_hash?: string | null;
+  portal_last_login?: string | null;
 }
 
 export interface RawStudentRow {
@@ -128,7 +131,7 @@ export async function loadFamilyLedgerData(params: {
       : supabase
           .from("families")
           .select(
-            "id, family_code, father_name, mother_name, primary_phone, whatsapp_number, village, address, annual_income, old_fees_arrears, old_arrears_paid, concession_amount, concession_reason"
+            "id, family_code, father_name, mother_name, primary_phone, whatsapp_number, village, address, annual_income, old_fees_arrears, old_arrears_paid, concession_amount, concession_reason, portal_enabled, portal_pin_hash, portal_last_login"
           )
           .eq("school_id", schoolId)
           .order("father_name", { ascending: true })
@@ -470,6 +473,9 @@ export async function loadFamilyLedgerData(params: {
       receipt_count: txAgg?.receiptCount ?? 0,
       last_payment_date: txAgg?.lastDate ?? null,
       status,
+      portal_enabled: fam.portal_enabled !== false,
+      portal_has_pin: Boolean(fam.portal_pin_hash),
+      portal_last_login: fam.portal_last_login ?? null,
     });
   }
 

@@ -137,6 +137,8 @@ export function FamilyLedgerTab({
   const [editConcessionAmt, setEditConcessionAmt] = useState("0");
   const [editConcessionReason, setEditConcessionReason] = useState("");
   const [editAnnualIncome, setEditAnnualIncome] = useState("");
+  const [editPortalEnabled, setEditPortalEnabled] = useState(true);
+  const [isResettingPin, setIsResettingPin] = useState(false);
   const [isSavingEdit, setIsSavingEdit] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
@@ -173,6 +175,7 @@ export function FamilyLedgerTab({
     setEditAnnualIncome(
       fam.annual_income !== null ? String(fam.annual_income) : ""
     );
+    setEditPortalEnabled(fam.portal_enabled !== false);
   }
 
   const lateFeeNum = Math.max(0, roundCurrency(Number(lateFeeInput) || 0));
@@ -350,6 +353,7 @@ export function FamilyLedgerTab({
             annual_income: editAnnualIncome.trim()
               ? Number(editAnnualIncome)
               : null,
+            portal_enabled: editPortalEnabled,
           }),
         }
       );
@@ -364,6 +368,43 @@ export function FamilyLedgerTab({
       onDataChanged();
     } finally {
       setIsSavingEdit(false);
+    }
+  }
+
+  async function handleResetPortalPin() {
+    if (!editTarget) return;
+    if (
+      !window.confirm(
+        `Reset Parent Portal PIN for ${editTarget.father_name}? They will be able to sign in using any active child's Date of Birth again.`
+      )
+    ) {
+      return;
+    }
+    setEditError(null);
+    setIsResettingPin(true);
+    try {
+      const res = await fetch(
+        `/api/school/fees/family/${editTarget.family_id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reset_portal_pin: true }),
+        }
+      );
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setEditError(json.error || "Failed to reset portal PIN.");
+        return;
+      }
+      setEditTarget((prev) =>
+        prev ? { ...prev, portal_has_pin: false } : prev
+      );
+      setNotice(
+        `Portal PIN reset for ${editTarget.father_name}. Parents can now log in with child DOB.`
+      );
+      await mutate();
+    } finally {
+      setIsResettingPin(false);
     }
   }
 
@@ -1378,6 +1419,54 @@ export function FamilyLedgerTab({
                   />
                 </label>
               </div>
+
+              {/* Parent Portal Access Controls */}
+              <div className="rounded-xl border border-indigo-200/80 bg-indigo-50/50 p-3.5 space-y-2.5 text-xs">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="font-bold text-slate-900">
+                      Parent &amp; Student Portal Access
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      PIN Status:{" "}
+                      <strong className="text-slate-700">
+                        {editTarget.portal_has_pin
+                          ? "Custom 4-digit PIN set"
+                          : "Using Child DOB"}
+                      </strong>
+                      {editTarget.portal_last_login
+                        ? ` · Last login: ${formatShortDate(
+                            editTarget.portal_last_login.slice(0, 10)
+                          )}`
+                        : " · Never logged in"}
+                    </p>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-slate-800">
+                    <input
+                      type="checkbox"
+                      checked={editPortalEnabled}
+                      onChange={(e) => setEditPortalEnabled(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-indigo-600"
+                    />
+                    <span>{editPortalEnabled ? "Enabled" : "Blocked"}</span>
+                  </label>
+                </div>
+
+                {editTarget.portal_has_pin && (
+                  <button
+                    type="button"
+                    onClick={() => void handleResetPortalPin()}
+                    disabled={isResettingPin}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-amber-800 hover:bg-amber-50 disabled:opacity-50"
+                  >
+                    {isResettingPin && (
+                      <Loader2 className="h-3 w-3 animate-spin" />
+                    )}
+                    Reset Portal PIN (revert to Child DOB)
+                  </button>
+                )}
+              </div>
+
               <p className="text-[11px] text-slate-500">
                 Changes are logged to the Audit Log as{" "}
                 <code className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[10px]">

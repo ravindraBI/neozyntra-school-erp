@@ -33,6 +33,77 @@ function redirectWithCookies(
   return redirectResponse;
 }
 
+const PORTAL_COOKIE_NAME = "nz_portal_session";
+
+function base64UrlToUint8Array(b64url: string): Uint8Array {
+  const padded = b64url.replace(/-/g, "+").replace(/_/g, "/");
+  const padLen = (4 - (padded.length % 4)) % 4;
+  const bin = atob(padded + "=".repeat(padLen));
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function hasValidPortalCookieEdge(
+  token: string | undefined
+): Promise<boolean> {
+  if (!token) return false;
+  const dotIdx = token.indexOf(".");
+  if (dotIdx <= 0 || dotIdx !== token.lastIndexOf(".")) return false;
+
+  const payloadB64Url = token.slice(0, dotIdx);
+  const sigB64Url = token.slice(dotIdx + 1);
+  if (!payloadB64Url || !sigB64Url) return false;
+
+  const secret =
+    process.env.PORTAL_SESSION_SECRET?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+
+  if (secret) {
+    try {
+      const enc = new TextEncoder();
+      const key = await crypto.subtle.importKey(
+        "raw",
+        enc.encode(secret),
+        { name: "HMAC", hash: "SHA-256" },
+        false,
+        ["verify"]
+      );
+      const sigBytes = base64UrlToUint8Array(sigB64Url);
+      const ok = await crypto.subtle.verify(
+        "HMAC",
+        key,
+        sigBytes as BufferSource,
+        enc.encode(payloadB64Url)
+      );
+      if (!ok) return false;
+    } catch {
+      return false;
+    }
+  }
+
+  try {
+    const payloadBytes = base64UrlToUint8Array(payloadB64Url);
+    const parsed = JSON.parse(new TextDecoder().decode(payloadBytes)) as {
+      schoolId?: unknown;
+      familyId?: unknown;
+      mode?: unknown;
+      exp?: unknown;
+    };
+    return (
+      typeof parsed.schoolId === "string" &&
+      typeof parsed.familyId === "string" &&
+      (parsed.mode === "parent" || parsed.mode === "student") &&
+      typeof parsed.exp === "number" &&
+      parsed.exp > Math.floor(Date.now() / 1000)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -49,6 +120,32 @@ export async function middleware(request: NextRequest) {
     pathname === "/sw.js" ||
     pathname.startsWith("/icons/")
   ) {
+    return NextResponse.next();
+  }
+
+  // Isolated Parent & Student Self-Service Portal routing (does not interfere with staff auth).
+  if (matchesRoute(pathname, "/portal")) {
+    if (matchesRoute(pathname, "/portal/login")) {
+      return NextResponse.next();
+    }
+    const token = request.cookies.get(PORTAL_COOKIE_NAME)?.value;
+    const valid = await hasValidPortalCookieEdge(token);
+    if (!valid) {
+      const loginUrl = request.nextUrl.clone();
+      loginUrl.pathname = "/portal/login";
+      loginUrl.search = "";
+      const res = NextResponse.redirect(loginUrl);
+      if (token) {
+        res.cookies.set(PORTAL_COOKIE_NAME, "", {
+          httpOnly: true,
+          sameSite: "lax",
+          secure: process.env.NODE_ENV === "production",
+          path: "/",
+          maxAge: 0,
+        });
+      }
+      return res;
+    }
     return NextResponse.next();
   }
 
