@@ -26,6 +26,10 @@ import {
   formatTenDigitIndianPhone,
   getTodayIstString,
 } from "@/lib/attendance/format";
+import {
+  getWeekdayShortFromIsoDate,
+  isWorkingDay,
+} from "@/lib/school/working-days";
 import type {
   AttendanceHolidayInfo,
   AttendanceSummaryResponse,
@@ -89,7 +93,7 @@ export function StudentAttendanceTab({
   initialDate = null,
   onSummaryUpdated,
 }: StudentAttendanceTabProps) {
-  const { school, activeSessionId, profile } = useSchoolContext();
+  const { school, settings, activeSessionId, profile } = useSchoolContext();
   const isAdmin = profile.role === "school_admin";
   const canWrite =
     profile.role === "school_admin" || profile.role === "teacher";
@@ -744,7 +748,15 @@ export function StudentAttendanceTab({
         )}
       </div>
 
-      {/* Holiday & EOD Lock Banners */}
+      {/* Off-Day, Holiday & EOD Lock Banners */}
+      {!isWorkingDay(selectedDate, settings?.working_days) && (
+        <div className="flex items-start gap-2 rounded-xl border border-slate-300 bg-slate-100 px-4 py-2.5 text-xs font-semibold text-slate-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-500" />
+          <span>
+            Weekly Off-Day ({getWeekdayShortFromIsoDate(selectedDate)}) as configured in School Settings → Working Days.
+          </span>
+        </div>
+      )}
       {holiday && (
         <div className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900 sm:text-sm">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />

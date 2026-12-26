@@ -62,7 +62,7 @@ export async function POST(request: Request) {
       end_date: input.end_date,
       is_current: input.is_current,
     })
-    .select("id, school_id, name, start_date, end_date, is_current, created_at")
+    .select("id, school_id, name, start_date, end_date, is_current, fee_rollover_completed_at, fee_rollover_by, created_at")
     .single<AcademicSessionRecord>();
 
   if (insertError || !inserted) {
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
 
   const { data: allSessions, error: listError } = await supabaseAdmin
     .from("academic_sessions")
-    .select("id, school_id, name, start_date, end_date, is_current, created_at")
+    .select("id, school_id, name, start_date, end_date, is_current, fee_rollover_completed_at, fee_rollover_by, created_at")
     .eq("school_id", schoolId)
     .order("start_date", { ascending: false })
     .order("created_at", { ascending: false })

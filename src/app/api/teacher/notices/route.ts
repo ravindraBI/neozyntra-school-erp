@@ -15,7 +15,7 @@ export async function GET() {
     supabase
       .from("notices")
       .select(
-        "id, title, body, audience, class_id, priority, is_pinned, created_at"
+        "id, title, body, audience, class_id, priority, is_pinned, ref_no, expires_at, created_at"
       )
       .eq("school_id", school.id)
       .eq("academic_session_id", session.id)

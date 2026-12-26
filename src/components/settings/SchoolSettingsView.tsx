@@ -33,6 +33,12 @@ import {
   normalizeGradingScale,
   type GradingScaleTier,
 } from "@/lib/exams/grading";
+import {
+  ALL_WEEKDAYS,
+  formatOffDaysLabel,
+  normalizeWorkingDays,
+  type WeekdayShort,
+} from "@/lib/school/working-days";
 import { formatTimeInput } from "@/lib/school/validation";
 import { compressImageFile } from "@/lib/utils/compress-image";
 import { createClient as createBrowserSupabase } from "@/lib/supabase/client";
@@ -99,6 +105,8 @@ export function SchoolSettingsView({
 
   // Tab 1: Profile & Branding
   const [name, setName] = useState(school.name);
+  const [shortName, setShortName] = useState(settings?.short_name ?? "");
+  const [udiseCode, setUdiseCode] = useState(settings?.udise_code ?? "");
   const [tagline, setTagline] = useState(settings?.tagline ?? "");
   const [phone, setPhone] = useState(school.phone ?? "");
   const [email, setEmail] = useState(school.email ?? "");
@@ -136,6 +144,9 @@ export function SchoolSettingsView({
   );
   const [workingDays, setWorkingDays] = useState<"mon_sat" | "mon_fri">(
     initialPrefs.rules?.working_days ?? DEFAULT_ACADEMIC_RULES.working_days
+  );
+  const [activeWeekdays, setActiveWeekdays] = useState<WeekdayShort[]>(() =>
+    normalizeWorkingDays(settings?.working_days)
   );
   const [feeDueDay, setFeeDueDay] = useState(
     initialPrefs.rules?.fee_due_day ?? DEFAULT_ACADEMIC_RULES.fee_due_day
@@ -578,6 +589,8 @@ export function SchoolSettingsView({
               void patchSettings(
                 {
                   name,
+                  short_name: shortName.trim() || null,
+                  udise_code: udiseCode.trim().toUpperCase() || null,
                   tagline,
                   phone,
                   email,
@@ -603,6 +616,33 @@ export function SchoolSettingsView({
                   onChange={(e) => setName(e.target.value)}
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
                 />
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                Short Name (Abbreviation)
+                <input
+                  disabled={!isSchoolAdmin}
+                  maxLength={30}
+                  value={shortName}
+                  onChange={(e) => setShortName(e.target.value)}
+                  placeholder="e.g., NEPS"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-slate-700">
+                UDISE Code
+                <input
+                  disabled={!isSchoolAdmin}
+                  maxLength={20}
+                  value={udiseCode}
+                  onChange={(e) =>
+                    setUdiseCode(e.target.value.toUpperCase())
+                  }
+                  placeholder="e.g., 23310100101"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm font-normal uppercase"
+                />
+                <span className="mt-0.5 block text-[10px] font-normal text-slate-500">
+                  Printed automatically on official TCs &amp; Notice / Circular PDFs.
+                </span>
               </label>
               <label className="block text-xs font-semibold text-slate-700">
                 Tagline / Motto
@@ -818,21 +858,27 @@ export function SchoolSettingsView({
           <form
             onSubmit={(e) => {
               e.preventDefault();
+              const syncedLegacyRule: "mon_sat" | "mon_fri" =
+                !activeWeekdays.includes("Sat") && !activeWeekdays.includes("Sun")
+                  ? "mon_fri"
+                  : "mon_sat";
+              setWorkingDays(syncedLegacyRule);
               void patchSettings(
                 {
                   receipt_prefix: receiptPrefix,
                   tc_prefix: tcPrefix,
+                  working_days: activeWeekdays,
                   ui_preferences: {
                     ...prefs,
                     rules: {
                       admission_prefix: admissionPrefix,
                       min_attendance_pct: Number(minAttendancePct) || 75,
-                      working_days: workingDays,
+                      working_days: syncedLegacyRule || workingDays,
                       fee_due_day: Number(feeDueDay) || 10,
                     },
                   },
                 },
-                "Academic & document rules saved."
+                "Academic, working days & document rules saved."
               );
             }}
             className="erp-card rounded-2xl p-5 space-y-4"
@@ -883,20 +929,6 @@ export function SchoolSettingsView({
                 />
               </label>
               <label className="block text-xs font-semibold text-slate-700">
-                Working Days
-                <select
-                  disabled={!isSchoolAdmin}
-                  value={workingDays}
-                  onChange={(e) =>
-                    setWorkingDays(e.target.value as "mon_sat" | "mon_fri")
-                  }
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
-                >
-                  <option value="mon_sat">Monday – Saturday</option>
-                  <option value="mon_fri">Monday – Friday</option>
-                </select>
-              </label>
-              <label className="block text-xs font-semibold text-slate-700">
                 Monthly Fee Due Day
                 <input
                   type="number"
@@ -908,6 +940,54 @@ export function SchoolSettingsView({
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal tabular-nums"
                 />
               </label>
+
+              <div className="sm:col-span-3 space-y-1.5 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-slate-700">
+                    School Working Days (Mon–Sun)
+                  </span>
+                  <span className="text-[11px] text-slate-500">
+                    Off-days:{" "}
+                    <strong className="text-rose-600">
+                      {formatOffDaysLabel(activeWeekdays)}
+                    </strong>
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {ALL_WEEKDAYS.map((day) => {
+                    const selected = activeWeekdays.includes(day);
+                    return (
+                      <button
+                        key={day}
+                        type="button"
+                        disabled={!isSchoolAdmin}
+                        onClick={() => {
+                          setActiveWeekdays((prev) => {
+                            if (prev.includes(day)) {
+                              if (prev.length <= 1) return prev; // Keep at least 1 day active
+                              return prev.filter((d) => d !== day);
+                            }
+                            return ALL_WEEKDAYS.filter(
+                              (d) => d === day || prev.includes(d)
+                            );
+                          });
+                        }}
+                        aria-pressed={selected}
+                        className={`rounded-full border px-4 py-1.5 text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-60 ${
+                          selected
+                            ? "border-indigo-600 bg-indigo-600 text-white shadow-xs"
+                            : "border-slate-300 bg-slate-50 text-slate-500 hover:border-slate-400 hover:text-slate-700"
+                        }`}
+                      >
+                        {day}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  Attendance &amp; School Calendar automatically highlight unselected days as weekly off-days.
+                </p>
+              </div>
             </div>
             {isSchoolAdmin && (
               <div className="flex justify-end pt-2">

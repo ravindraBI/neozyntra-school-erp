@@ -45,7 +45,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const { data: existing, error: fetchError } = await supabaseAdmin
     .from("academic_sessions")
-    .select("id, school_id, name, start_date, end_date, is_current, created_at")
+    .select("id, school_id, name, start_date, end_date, is_current, fee_rollover_completed_at, fee_rollover_by, created_at")
     .eq("id", id)
     .maybeSingle<AcademicSessionRecord>();
 
@@ -87,7 +87,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     .update(updates)
     .eq("id", id)
     .eq("school_id", schoolId)
-    .select("id, school_id, name, start_date, end_date, is_current, created_at")
+    .select("id, school_id, name, start_date, end_date, is_current, fee_rollover_completed_at, fee_rollover_by, created_at")
     .single<AcademicSessionRecord>();
 
   if (updateError || !updated) {
@@ -120,7 +120,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const { data: allSessions, error: listError } = await supabaseAdmin
     .from("academic_sessions")
-    .select("id, school_id, name, start_date, end_date, is_current, created_at")
+    .select("id, school_id, name, start_date, end_date, is_current, fee_rollover_completed_at, fee_rollover_by, created_at")
     .eq("school_id", schoolId)
     .order("start_date", { ascending: false })
     .order("created_at", { ascending: false })

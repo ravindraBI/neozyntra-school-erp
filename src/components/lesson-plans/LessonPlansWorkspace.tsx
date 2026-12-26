@@ -5,6 +5,7 @@ import {
   AlertCircle,
   BookOpenCheck,
   CheckCircle2,
+  ClipboardCheck,
   Clock,
   Download,
   Loader2,
@@ -18,6 +19,7 @@ import { getTodayIstString } from "@/lib/attendance/format";
 import { toTitleCase } from "@/lib/format/text";
 import type {
   LessonPlanItem,
+  LessonPlanReviewStatus,
   LessonPlanStatus,
   LessonPlanType,
 } from "@/types/sprint4c";
@@ -47,10 +49,26 @@ const STATUS_LABEL: Record<string, string> = {
   planned: "Planned",
 };
 
+const REVIEW_STYLE: Record<string, string> = {
+  approved: "bg-emerald-50 text-emerald-700 border-emerald-200",
+  needs_revision: "bg-rose-50 text-rose-700 border-rose-200",
+  pending: "bg-slate-100 text-slate-600 border-slate-200",
+};
+
+const REVIEW_LABEL: Record<string, string> = {
+  approved: "Approved",
+  needs_revision: "Needs Revision",
+  pending: "Pending Review",
+};
+
 export function LessonPlansWorkspace() {
   const { activeSessionId, profile } = useSchoolContext();
+  const canReview =
+    profile.role === "school_admin" || profile.role === "supervisor";
   const canEdit =
-    profile.role === "school_admin" || profile.role === "teacher";
+    profile.role === "school_admin" ||
+    profile.role === "supervisor" ||
+    profile.role === "teacher";
 
   const [plans, setPlans] = useState<LessonPlanItem[]>([]);
   const [kpis, setKpis] = useState({
@@ -58,6 +76,8 @@ export function LessonPlansWorkspace() {
     completed: 0,
     in_progress: 0,
     planned: 0,
+    approved: 0,
+    needs_revision: 0,
   });
   const [teachers, setTeachers] = useState<OptionItem[]>([]);
   const [classes, setClasses] = useState<OptionItem[]>([]);
@@ -67,6 +87,7 @@ export function LessonPlansWorkspace() {
   const [classFilter, setClassFilter] = useState("");
   const [subjectFilter, setSubjectFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [reviewFilter, setReviewFilter] = useState("all");
 
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +105,13 @@ export function LessonPlansWorkspace() {
     objectives: "",
   });
   const [isSaving, setIsSaving] = useState(false);
+
+  // Review Modal state (school_admin / supervisor only)
+  const [reviewingPlan, setReviewingPlan] = useState<LessonPlanItem | null>(null);
+  const [reviewStatus, setReviewStatus] =
+    useState<LessonPlanReviewStatus>("approved");
+  const [reviewerRemarks, setReviewerRemarks] = useState("");
+  const [isReviewSaving, setIsReviewSaving] = useState(false);
 
   const loadPlans = useCallback(async () => {
     setIsLoading(true);
@@ -106,6 +134,8 @@ export function LessonPlansWorkspace() {
           completed: number;
           in_progress: number;
           planned: number;
+          approved?: number;
+          needs_revision?: number;
         };
         teachers?: OptionItem[];
         classes?: OptionItem[];
@@ -117,7 +147,16 @@ export function LessonPlansWorkspace() {
         return;
       }
       setPlans(json.plans);
-      if (json.kpis) setKpis(json.kpis);
+      if (json.kpis) {
+        setKpis({
+          total: json.kpis.total,
+          completed: json.kpis.completed,
+          in_progress: json.kpis.in_progress,
+          planned: json.kpis.planned,
+          approved: json.kpis.approved ?? 0,
+          needs_revision: json.kpis.needs_revision ?? 0,
+        });
+      }
       if (json.teachers) setTeachers(json.teachers);
       if (json.classes) setClasses(json.classes);
       if (json.subjects) setSubjects(json.subjects);
@@ -195,6 +234,36 @@ export function LessonPlansWorkspace() {
     }
   }
 
+  async function handleSaveReview(e: React.FormEvent) {
+    e.preventDefault();
+    if (!reviewingPlan) return;
+    setIsReviewSaving(true);
+    setError(null);
+    setNoticeMsg(null);
+    try {
+      const res = await fetch(`/api/school/lesson-plans/${reviewingPlan.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          review_status: reviewStatus,
+          reviewer_remarks: reviewerRemarks.trim() || null,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setError(json.error || "Failed to submit review.");
+        return;
+      }
+      setNoticeMsg(
+        `Lesson plan marked as ${REVIEW_LABEL[reviewStatus] ?? reviewStatus}.`
+      );
+      setReviewingPlan(null);
+      await loadPlans();
+    } finally {
+      setIsReviewSaving(false);
+    }
+  }
+
   async function handleExport() {
     if (plans.length === 0) return;
     const XLSX = await import("xlsx");
@@ -207,6 +276,9 @@ export function LessonPlansWorkspace() {
       "Start Date": p.start_date,
       "End Date": p.end_date ?? "",
       Status: STATUS_LABEL[p.status] ?? p.status,
+      "Review Status":
+        REVIEW_LABEL[p.review_status ?? "pending"] ?? p.review_status ?? "Pending",
+      "Reviewer Remarks": p.reviewer_remarks ?? "",
       Objectives: p.objectives ?? "",
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
@@ -260,6 +332,9 @@ export function LessonPlansWorkspace() {
           <p className="mt-1.5 text-2xl font-bold tabular-nums text-slate-900">
             {kpis.total}
           </p>
+          <p className="mt-0.5 text-[11px] font-medium text-slate-500">
+            {kpis.approved} approved · {kpis.needs_revision} needs revision
+          </p>
         </div>
         <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
           <div className="flex items-center justify-between">
@@ -305,7 +380,7 @@ export function LessonPlansWorkspace() {
       )}
 
       {/* Filters */}
-      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm lg:grid-cols-5">
         <select
           value={teacherFilter}
           onChange={(e) => setTeacherFilter(e.target.value)}
@@ -352,6 +427,16 @@ export function LessonPlansWorkspace() {
           <option value="in_progress">In Progress</option>
           <option value="completed">Completed</option>
         </select>
+        <select
+          value={reviewFilter}
+          onChange={(e) => setReviewFilter(e.target.value)}
+          className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
+        >
+          <option value="all">All Reviews</option>
+          <option value="pending">Pending Review</option>
+          <option value="approved">Approved</option>
+          <option value="needs_revision">Needs Revision</option>
+        </select>
       </div>
 
       {/* Table */}
@@ -361,7 +446,11 @@ export function LessonPlansWorkspace() {
             <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
             Loading lesson plans...
           </div>
-        ) : plans.length === 0 ? (
+        ) : plans.filter((p) =>
+            reviewFilter === "all"
+              ? true
+              : (p.review_status || "pending") === reviewFilter
+          ).length === 0 ? (
           <div className="py-16 text-center text-sm text-slate-500">
             No lesson plans found. Click &ldquo;Add Lesson Plan&rdquo; to start planning.
           </div>
@@ -374,12 +463,21 @@ export function LessonPlansWorkspace() {
                   <th className="px-4 py-3">Class / Subject</th>
                   <th className="px-4 py-3">Teacher</th>
                   <th className="px-4 py-3">Dates</th>
-                  <th className="px-4 py-3">Status (Click to Toggle)</th>
+                  <th className="px-4 py-3">Progress</th>
+                  <th className="px-4 py-3">Review Status</th>
                   {canEdit && <th className="px-4 py-3 text-right">Actions</th>}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {plans.map((p) => (
+                {plans
+                  .filter((p) =>
+                    reviewFilter === "all"
+                      ? true
+                      : (p.review_status || "pending") === reviewFilter
+                  )
+                  .map((p) => {
+                    const rKey = p.review_status || "pending";
+                    return (
                   <tr key={p.id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3 align-top">
                       <div className="flex items-center gap-2">
@@ -393,6 +491,11 @@ export function LessonPlansWorkspace() {
                       {p.objectives && (
                         <p className="mt-1 max-w-md text-xs text-slate-500 line-clamp-2">
                           {p.objectives}
+                        </p>
+                      )}
+                      {p.reviewer_remarks && (
+                        <p className="mt-1.5 max-w-md rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1 text-[11px] text-amber-900">
+                          <strong>Remark:</strong> {p.reviewer_remarks}
                         </p>
                       )}
                     </td>
@@ -422,19 +525,54 @@ export function LessonPlansWorkspace() {
                         {STATUS_LABEL[p.status] ?? p.status}
                       </button>
                     </td>
+                    <td className="px-4 py-3 align-top">
+                      <span
+                        className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                          REVIEW_STYLE[rKey] ?? REVIEW_STYLE.pending
+                        }`}
+                      >
+                        {REVIEW_LABEL[rKey] ?? rKey}
+                      </span>
+                      {p.reviewed_by_name && (
+                        <p className="mt-0.5 text-[10px] text-slate-400">
+                          by {p.reviewed_by_name}
+                        </p>
+                      )}
+                    </td>
                     {canEdit && (
                       <td className="px-4 py-3 align-top text-right">
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(p)}
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                        <div className="inline-flex items-center gap-1.5">
+                          {canReview && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setReviewingPlan(p);
+                                setReviewStatus(
+                                  p.review_status === "needs_revision"
+                                    ? "needs_revision"
+                                    : "approved"
+                                );
+                                setReviewerRemarks(p.reviewer_remarks ?? "");
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-100"
+                            >
+                              <ClipboardCheck className="h-3.5 w-3.5" />
+                              Review
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(p)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </td>
                     )}
                   </tr>
-                ))}
+                    );
+                  })}
               </tbody>
             </table>
           </div>
@@ -610,6 +748,97 @@ export function LessonPlansWorkspace() {
               >
                 {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Save Plan
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Review Modal (school_admin / supervisor) */}
+      {reviewingPlan && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setReviewingPlan(null)}
+        >
+          <form
+            onSubmit={handleSaveReview}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-bold text-slate-900">
+                  Review Lesson Plan
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  {reviewingPlan.title} · {toTitleCase(reviewingPlan.teacher_name)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReviewingPlan(null)}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3">
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setReviewStatus("approved")}
+                  className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                    reviewStatus === "approved"
+                      ? "border-emerald-600 bg-emerald-600 text-white shadow-xs"
+                      : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                  }`}
+                >
+                  ✓ Approved
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReviewStatus("needs_revision")}
+                  className={`rounded-xl border px-3 py-2.5 text-xs font-bold transition ${
+                    reviewStatus === "needs_revision"
+                      ? "border-rose-600 bg-rose-600 text-white shadow-xs"
+                      : "border-rose-200 bg-rose-50 text-rose-800 hover:bg-rose-100"
+                  }`}
+                >
+                  ↺ Needs Revision
+                </button>
+              </div>
+
+              <label className="block text-xs font-semibold text-slate-700">
+                Reviewer Remarks (Optional — visible to teacher)
+                <textarea
+                  rows={3}
+                  maxLength={600}
+                  value={reviewerRemarks}
+                  onChange={(e) => setReviewerRemarks(e.target.value)}
+                  placeholder="Add feedback, suggestions, or approval note..."
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs font-normal focus:border-indigo-400 focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4">
+              <button
+                type="button"
+                onClick={() => setReviewingPlan(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isReviewSaving}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {isReviewSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Save Review
               </button>
             </div>
           </form>

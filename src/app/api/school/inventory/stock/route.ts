@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
+import { getTodayIstString } from "@/lib/attendance/format";
 import { roundCurrency } from "@/lib/fees/calc";
+import { isValidIsoDate } from "@/lib/super-admin/validation";
 import type { StockItemRecord } from "@/types/sprint4d";
 
 interface StockRow {
@@ -13,8 +15,15 @@ interface StockRow {
   min_stock_level: number;
   unit_price: number;
   location: string | null;
+  expiry_date: string | null;
   is_active: boolean;
   created_at: string;
+}
+
+function addDaysIso(isoDate: string, days: number): string {
+  const [y, m, d] = isoDate.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + days));
+  return dt.toISOString().slice(0, 10);
 }
 
 export async function GET() {
@@ -24,7 +33,7 @@ export async function GET() {
   const { data, error } = await auth.supabase
     .from("stock_items")
     .select(
-      "id, item_code, name, category, unit, current_qty, min_stock_level, unit_price, location, is_active, created_at"
+      "id, item_code, name, category, unit, current_qty, min_stock_level, unit_price, location, expiry_date, is_active, created_at"
     )
     .eq("school_id", auth.school.id)
     .order("name", { ascending: true })
@@ -37,22 +46,32 @@ export async function GET() {
     );
   }
 
+  const todayIst = getTodayIstString();
+  const soonCutoff = addDaysIso(todayIst, 30);
+
   const items: StockItemRecord[] = (data ?? []).map((i) => {
     const qty = Number(i.current_qty) || 0;
     const minQty = Number(i.min_stock_level) || 0;
     const price = Number(i.unit_price) || 0;
+    const exp = i.expiry_date ? String(i.expiry_date).slice(0, 10) : null;
+    const isExpired = Boolean(exp && exp < todayIst);
+    const isExpiringSoon = Boolean(exp && exp >= todayIst && exp <= soonCutoff);
     return {
       ...i,
+      expiry_date: exp,
       current_qty: qty,
       min_stock_level: minQty,
       unit_price: price,
       isLowStock: qty <= minQty,
+      isExpired,
+      isExpiringSoon,
     };
   });
 
   const kpis = {
     totalSkus: items.length,
     lowStockCount: items.filter((i) => i.isLowStock).length,
+    expiringSoonCount: items.filter((i) => i.isExpiringSoon || i.isExpired).length,
     valuation: roundCurrency(
       items.reduce((sum, i) => sum + i.current_qty * i.unit_price, 0)
     ),
@@ -91,10 +110,18 @@ export async function POST(request: Request) {
   );
   const unitPrice = Math.max(0, roundCurrency(Number(body.unit_price) || 0));
   const location = String(body.location ?? "").trim().slice(0, 100) || null;
+  const rawExpiry = String(body.expiry_date ?? "").trim();
+  const expiryDate = rawExpiry || null;
 
   if (!itemCode || name.length < 2) {
     return NextResponse.json(
       { error: "Item code and name are required." },
+      { status: 400 }
+    );
+  }
+  if (expiryDate && !isValidIsoDate(expiryDate)) {
+    return NextResponse.json(
+      { error: "Expiry date must be a valid YYYY-MM-DD date." },
       { status: 400 }
     );
   }
@@ -111,10 +138,11 @@ export async function POST(request: Request) {
       min_stock_level: minStockLevel,
       unit_price: unitPrice,
       location,
+      expiry_date: expiryDate,
       is_active: true,
     })
     .select(
-      "id, item_code, name, category, unit, current_qty, min_stock_level, unit_price, location, is_active, created_at"
+      "id, item_code, name, category, unit, current_qty, min_stock_level, unit_price, location, expiry_date, is_active, created_at"
     )
     .single();
 

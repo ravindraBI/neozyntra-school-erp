@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
   Bell,
@@ -12,12 +13,14 @@ import {
   Pin,
   PinOff,
   Plus,
+  Printer,
   Search,
   Trash2,
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { formatShortDate } from "@/components/super-admin/helpers";
+import { getTodayIstString } from "@/lib/attendance/format";
 import { toTitleCase } from "@/lib/format/text";
 import {
   buildWhatsAppUrl,
@@ -50,6 +53,7 @@ export function NoticesWorkspace() {
 
   const [notices, setNotices] = useState<NoticeItem[]>([]);
   const [classes, setClasses] = useState<ClassOption[]>([]);
+  const [suggestedRefNo, setSuggestedRefNo] = useState("");
   const [audienceFilter, setAudienceFilter] = useState("all_filter");
   const [priorityFilter, setPriorityFilter] = useState("all");
   const [search, setSearch] = useState("");
@@ -67,6 +71,8 @@ export function NoticesWorkspace() {
     class_id: "",
     priority: "normal" as NoticePriority,
     is_pinned: false,
+    ref_no: "",
+    expires_at: "",
   });
   const [isSaving, setIsSaving] = useState(false);
 
@@ -86,6 +92,7 @@ export function NoticesWorkspace() {
       const json = (await res.json().catch(() => ({}))) as {
         notices?: NoticeItem[];
         classes?: ClassOption[];
+        suggestedRefNo?: string;
         error?: string;
       };
       if (!res.ok || !json.notices) {
@@ -94,6 +101,7 @@ export function NoticesWorkspace() {
       }
       setNotices(json.notices);
       if (json.classes) setClasses(json.classes);
+      if (json.suggestedRefNo) setSuggestedRefNo(json.suggestedRefNo);
     } finally {
       setIsLoading(false);
     }
@@ -113,6 +121,8 @@ export function NoticesWorkspace() {
       class_id: classes[0]?.id ?? "",
       priority: "normal",
       is_pinned: false,
+      ref_no: suggestedRefNo,
+      expires_at: "",
     });
     setModalOpen(true);
   }
@@ -126,6 +136,8 @@ export function NoticesWorkspace() {
       class_id: item.class_id ?? "",
       priority: (item.priority as NoticePriority) || "normal",
       is_pinned: item.is_pinned,
+      ref_no: item.ref_no ?? "",
+      expires_at: item.expires_at ?? "",
     });
     setModalOpen(true);
   }
@@ -139,6 +151,8 @@ export function NoticesWorkspace() {
       const payload = {
         ...form,
         class_id: form.audience === "class" ? form.class_id : null,
+        ref_no: form.ref_no.trim() || null,
+        expires_at: form.expires_at.trim() || null,
         academic_session_id: activeSessionId,
       };
       const url = editingId
@@ -184,6 +198,8 @@ export function NoticesWorkspace() {
     }
   }
 
+  const todayIst = getTodayIstString();
+
   function formatCircularText(item: NoticeItem): string {
     const tag =
       item.priority === "urgent"
@@ -192,13 +208,14 @@ export function NoticesWorkspace() {
         ? "⚠️ IMPORTANT"
         : "📢 NOTICE";
     const dateStr = formatShortDate(item.created_at.slice(0, 10));
+    const refLine = item.ref_no ? `Ref: ${item.ref_no} | ` : "";
     const audienceLine =
       item.audience === "class" && item.class_label
         ? `For: Class ${item.class_label}`
         : item.audience === "teachers"
         ? "For: All Teachers & Staff"
         : "For: All Parents & Students";
-    return `${tag} — ${toTitleCase(school.name)}\n*${item.title}*\n${audienceLine} | Date: ${dateStr}\n\n${item.body}\n\n— School Administration`;
+    return `${tag} — ${toTitleCase(school.name)}\n*${item.title}*\n${refLine}${audienceLine} | Date: ${dateStr}\n\n${item.body}\n\n— School Administration`;
   }
 
   async function handleCopy(item: NoticeItem) {
@@ -302,13 +319,19 @@ export function NoticesWorkspace() {
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-4">
-          {notices.map((item) => (
+          {notices.map((item) => {
+            const isExpired = Boolean(
+              item.expires_at && item.expires_at < todayIst
+            );
+            return (
             <article
               key={item.id}
               className={`rounded-2xl border bg-white p-5 shadow-sm transition ${
-                item.is_pinned
-                  ? "border-indigo-300 ring-1 ring-indigo-100"
-                  : "border-slate-200/80"
+                isExpired
+                  ? "border-slate-200/80 opacity-85"
+                  : item.is_pinned
+                    ? "border-indigo-300 ring-1 ring-indigo-100"
+                    : "border-slate-200/80"
               }`}
             >
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
@@ -318,6 +341,11 @@ export function NoticesWorkspace() {
                       <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white">
                         <Pin className="h-2.5 w-2.5" />
                         Pinned
+                      </span>
+                    )}
+                    {item.ref_no && (
+                      <span className="rounded bg-slate-900 px-2 py-0.5 font-mono text-[10px] font-semibold text-white">
+                        {item.ref_no}
                       </span>
                     )}
                     <span
@@ -335,6 +363,15 @@ export function NoticesWorkspace() {
                     <span className="text-[11px] tabular-nums text-slate-400">
                       {formatShortDate(item.created_at.slice(0, 10))}
                     </span>
+                    {isExpired ? (
+                      <span className="rounded-full border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-rose-700">
+                        Expired · {formatShortDate(item.expires_at!)}
+                      </span>
+                    ) : item.expires_at ? (
+                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[10px] font-medium text-slate-500">
+                        Valid till {formatShortDate(item.expires_at)}
+                      </span>
+                    ) : null}
                   </div>
                   <h2 className="mt-2 text-base font-bold text-slate-900">
                     {item.title}
@@ -345,6 +382,14 @@ export function NoticesWorkspace() {
                 </div>
 
                 <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                  <Link
+                    href={`/dashboard/notices/print/${item.id}`}
+                    target="_blank"
+                    className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                  >
+                    <Printer className="h-3.5 w-3.5" />
+                    Print A4 PDF
+                  </Link>
                   <button
                     type="button"
                     onClick={() => void handleCopy(item)}
@@ -397,7 +442,8 @@ export function NoticesWorkspace() {
                 </div>
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -426,6 +472,32 @@ export function NoticesWorkspace() {
             </div>
 
             <div className="mt-4 space-y-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <label className="block text-xs font-semibold text-slate-700">
+                  Ref No (Optional)
+                  <input
+                    value={form.ref_no}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, ref_no: e.target.value }))
+                    }
+                    placeholder={suggestedRefNo || "CIR/2026-27/001"}
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm font-normal focus:border-indigo-400 focus:outline-none"
+                  />
+                </label>
+
+                <label className="block text-xs font-semibold text-slate-700">
+                  Expiry Date (Optional)
+                  <input
+                    type="date"
+                    value={form.expires_at}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, expires_at: e.target.value }))
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal focus:border-indigo-400 focus:outline-none"
+                  />
+                </label>
+              </div>
+
               <label className="block text-xs font-semibold text-slate-700">
                 Title *
                 <input

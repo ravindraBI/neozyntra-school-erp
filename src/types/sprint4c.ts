@@ -43,6 +43,8 @@ export interface NoticeItem {
   class_label: string | null;
   priority: NoticePriority | string;
   is_pinned: boolean;
+  ref_no?: string | null;
+  expires_at?: string | null;
   created_at: string;
 }
 
@@ -78,6 +80,14 @@ export const LESSON_PLAN_STATUSES = [
 ] as const;
 export type LessonPlanStatus = (typeof LESSON_PLAN_STATUSES)[number];
 
+export const LESSON_PLAN_REVIEW_STATUSES = [
+  "pending",
+  "approved",
+  "needs_revision",
+] as const;
+export type LessonPlanReviewStatus =
+  (typeof LESSON_PLAN_REVIEW_STATUSES)[number];
+
 export interface LessonPlanItem {
   id: string;
   teacher_id: string;
@@ -92,6 +102,11 @@ export interface LessonPlanItem {
   title: string;
   objectives: string | null;
   status: LessonPlanStatus | string;
+  review_status?: LessonPlanReviewStatus | string;
+  reviewed_by?: string | null;
+  reviewed_by_name?: string | null;
+  reviewed_at?: string | null;
+  reviewer_remarks?: string | null;
   created_at: string;
   updated_at: string;
 }

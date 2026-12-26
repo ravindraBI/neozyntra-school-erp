@@ -43,6 +43,7 @@ interface TcPrintData {
     principal_signature_url: string | null;
     school_stamp_url: string | null;
     tagline: string | null;
+    udise_code?: string | null;
   };
   student: {
     full_name: string;
@@ -188,7 +189,10 @@ export function PrintableTcView({ id }: { id: string }) {
           <div className="relative z-[1]">
             {/* Top School Code & Session Strip */}
             <div className="mb-2 flex items-center justify-between border-b border-slate-300 pb-1.5 font-sans text-[10.5px] font-bold text-[#0F172A]">
-              <span>School Code: {school.school_code}</span>
+              <span>
+                School Code: {school.school_code}
+                {settings.udise_code ? `  |  UDISE: ${settings.udise_code}` : ""}
+              </span>
               <span>Academic Session: {sessionName || "—"}</span>
             </div>
 

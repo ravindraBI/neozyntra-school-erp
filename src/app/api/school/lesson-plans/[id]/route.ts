@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { isValidIsoDate, isValidUuid } from "@/lib/super-admin/validation";
 import {
+  LESSON_PLAN_REVIEW_STATUSES,
   LESSON_PLAN_STATUSES,
   LESSON_PLAN_TYPES,
+  type LessonPlanReviewStatus,
   type LessonPlanStatus,
   type LessonPlanType,
 } from "@/types/sprint4c";
@@ -13,7 +16,7 @@ interface RouteContext {
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const auth = await requireSchoolUser(["school_admin", "teacher"]);
+  const auth = await requireSchoolUser(["school_admin", "supervisor", "teacher"]);
   if (!auth.authorized) return auth.response;
 
   const { id } = await context.params;
@@ -65,13 +68,58 @@ export async function PATCH(request: Request, context: RouteContext) {
     updates.end_date = ed && isValidIsoDate(ed) ? ed : null;
   }
 
+  let didReview = false;
+  if (
+    body.review_status !== undefined ||
+    body.reviewer_remarks !== undefined
+  ) {
+    if (
+      auth.profile.role !== "school_admin" &&
+      auth.profile.role !== "supervisor"
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Only School Admin or Supervisor can review or approve lesson plans.",
+        },
+        { status: 403 }
+      );
+    }
+
+    if (body.review_status !== undefined) {
+      const rs = String(body.review_status ?? "").trim().toLowerCase();
+      if (!LESSON_PLAN_REVIEW_STATUSES.includes(rs as LessonPlanReviewStatus)) {
+        return NextResponse.json(
+          {
+            error:
+              "Invalid review_status. Must be pending, approved, or needs_revision.",
+          },
+          { status: 400 }
+        );
+      }
+      updates.review_status = rs;
+      updates.reviewed_by = rs === "pending" ? null : auth.profile.id;
+      updates.reviewed_at = rs === "pending" ? null : new Date().toISOString();
+      didReview = true;
+    }
+
+    if (body.reviewer_remarks !== undefined) {
+      updates.reviewer_remarks =
+        String(body.reviewer_remarks ?? "").trim().slice(0, 600) || null;
+      if (!didReview && updates.reviewed_by === undefined) {
+        updates.reviewed_by = auth.profile.id;
+        updates.reviewed_at = new Date().toISOString();
+      }
+    }
+  }
+
   const { data: updated, error } = await auth.supabase
     .from("lesson_plans")
     .update(updates)
     .eq("id", id)
     .eq("school_id", auth.school.id)
     .select(
-      "id, teacher_id, class_id, subject_id, plan_type, start_date, end_date, title, objectives, status, created_at, updated_at"
+      "id, teacher_id, class_id, subject_id, plan_type, start_date, end_date, title, objectives, status, review_status, reviewed_by, reviewed_at, reviewer_remarks, created_at, updated_at"
     )
     .maybeSingle();
 
@@ -83,6 +131,22 @@ export async function PATCH(request: Request, context: RouteContext) {
   }
   if (!updated) {
     return NextResponse.json({ error: "Lesson plan not found." }, { status: 404 });
+  }
+
+  if (didReview) {
+    const supabaseAdmin = createAdminClient();
+    await supabaseAdmin.from("audit_logs").insert({
+      school_id: auth.school.id,
+      user_id: auth.profile.id,
+      action: "LESSON_PLAN_REVIEWED",
+      entity_type: "lesson_plan",
+      details: {
+        lesson_plan_id: id,
+        title: updated.title,
+        review_status: updated.review_status,
+        reviewer_remarks: updated.reviewer_remarks,
+      },
+    });
   }
 
   return NextResponse.json({ plan: updated }, { status: 200 });

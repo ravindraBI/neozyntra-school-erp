@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveSchoolSession } from "@/lib/school/active-session";
-import { isValidUuid } from "@/lib/super-admin/validation";
+import { isValidIsoDate, isValidUuid } from "@/lib/super-admin/validation";
 import {
   NOTICE_AUDIENCES,
   NOTICE_PRIORITIES,
@@ -19,7 +19,38 @@ interface NoticeRow {
   class_id: string | null;
   priority: string;
   is_pinned: boolean;
+  ref_no: string | null;
+  expires_at: string | null;
   created_at: string;
+}
+
+function buildShortSessionTag(sessionName: string | null | undefined): string {
+  const m = String(sessionName ?? "").match(/(\d{4})\s*[-–/]\s*(\d{2,4})/);
+  if (m) {
+    const startYr = m[1];
+    const endYr = m[2].slice(-2);
+    return `${startYr}-${endYr}`;
+  }
+  const yr = new Date().getFullYear();
+  return `${yr}-${String(yr + 1).slice(-2)}`;
+}
+
+function computeNextNoticeRefNo(
+  existingRefNos: (string | null | undefined)[],
+  sessionName: string | null | undefined
+): string {
+  const tag = buildShortSessionTag(sessionName);
+  const prefix = `CIR/${tag}/`;
+  let maxSeq = 0;
+  for (const raw of existingRefNos) {
+    const ref = String(raw ?? "").trim().toUpperCase();
+    const match = ref.match(/\/(\d{1,5})$/);
+    if (match && ref.startsWith(prefix.toUpperCase())) {
+      const n = Number.parseInt(match[1], 10);
+      if (Number.isFinite(n) && n > maxSeq) maxSeq = n;
+    }
+  }
+  return `${prefix}${String(maxSeq + 1).padStart(3, "0")}`;
 }
 
 interface ClassRow {
@@ -53,7 +84,7 @@ export async function GET(request: Request) {
   let query = auth.supabase
     .from("notices")
     .select(
-      "id, title, body, audience, class_id, priority, is_pinned, created_at"
+      "id, title, body, audience, class_id, priority, is_pinned, ref_no, expires_at, created_at"
     )
     .eq("school_id", schoolId)
     .order("is_pinned", { ascending: false })
@@ -99,12 +130,18 @@ export async function GET(request: Request) {
     items = items.filter(
       (n) =>
         n.title.toLowerCase().includes(search) ||
-        n.body.toLowerCase().includes(search)
+        n.body.toLowerCase().includes(search) ||
+        (n.ref_no ?? "").toLowerCase().includes(search)
     );
   }
 
+  const suggestedRefNo = computeNextNoticeRefNo(
+    (noticesRes.data ?? []).map((n) => n.ref_no),
+    sessionRes.session?.name
+  );
+
   return NextResponse.json(
-    { notices: items, classes: classesRes.data ?? [] },
+    { notices: items, classes: classesRes.data ?? [], suggestedRefNo },
     { status: 200 }
   );
 }
@@ -127,6 +164,16 @@ export async function POST(request: Request) {
   const priority = String(body.priority ?? "normal").trim().toLowerCase();
   const isPinned = Boolean(body.is_pinned);
   const rawClassId = String(body.class_id ?? "").trim();
+  const refNo = String(body.ref_no ?? "").trim().slice(0, 60) || null;
+  const rawExpiresAt = String(body.expires_at ?? "").trim();
+  const expiresAt = rawExpiresAt || null;
+
+  if (expiresAt && !isValidIsoDate(expiresAt)) {
+    return NextResponse.json(
+      { error: "Expiry date must be a valid YYYY-MM-DD date." },
+      { status: 400 }
+    );
+  }
 
   if (title.length < 3 || content.length < 5) {
     return NextResponse.json(
@@ -188,10 +235,12 @@ export async function POST(request: Request) {
       class_id: classId,
       priority,
       is_pinned: isPinned,
+      ref_no: refNo,
+      expires_at: expiresAt,
       created_by: auth.profile.id,
     })
     .select(
-      "id, title, body, audience, class_id, priority, is_pinned, created_at"
+      "id, title, body, audience, class_id, priority, is_pinned, ref_no, expires_at, created_at"
     )
     .single();
 

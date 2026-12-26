@@ -61,14 +61,18 @@ export async function GET(request: Request) {
     activeSession
       ? supabaseAdmin
           .from("notices")
-          .select("id, title, body, audience, class_id, priority, is_pinned, created_at")
+          .select(
+            "id, title, body, audience, class_id, priority, is_pinned, ref_no, expires_at, created_at"
+          )
           .eq("school_id", school.id)
           .eq("academic_session_id", activeSession.id)
           .order("is_pinned", { ascending: false })
           .order("created_at", { ascending: false })
           .limit(30)
-          .returns<PortalNoticeItem[]>()
-      : Promise.resolve({ data: [] as PortalNoticeItem[] }),
+          .returns<(PortalNoticeItem & { ref_no?: string | null; expires_at?: string | null })[]>()
+      : Promise.resolve({
+          data: [] as (PortalNoticeItem & { ref_no?: string | null; expires_at?: string | null })[],
+        }),
     activeSession && child.class_id
       ? supabaseAdmin
           .from("daily_logbooks")
@@ -200,12 +204,13 @@ export async function GET(request: Request) {
   }
   const marked_days = present + absent + half_day + leave + late;
 
-  // Notices strictly visible to parents/students (never staff/teachers-only)
+  // Notices strictly visible to parents/students (never staff/teachers-only or expired)
   const latestNotices = (noticesRes.data ?? [])
     .filter(
       (n) =>
-        n.audience === "all" ||
-        (n.audience === "class" && child.class_id && n.class_id === child.class_id)
+        (!n.expires_at || n.expires_at >= todayDate) &&
+        (n.audience === "all" ||
+          (n.audience === "class" && child.class_id && n.class_id === child.class_id))
     )
     .slice(0, 3);
 

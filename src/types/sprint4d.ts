@@ -234,8 +234,11 @@ export interface StockItemRecord {
   min_stock_level: number;
   unit_price: number;
   location: string | null;
+  expiry_date?: string | null;
   is_active: boolean;
   isLowStock: boolean;
+  isExpiringSoon?: boolean;
+  isExpired?: boolean;
   created_at: string;
 }
 

@@ -4,6 +4,7 @@ import { useCallback, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import {
+  CalendarClock,
   FileText,
   Layers,
   Lock,
@@ -22,6 +23,7 @@ import { FeeCollectionTab } from "./FeeCollectionTab";
 import { FeeHeadsStructureTab } from "./FeeHeadsStructureTab";
 import { GenerateDuesTab } from "./GenerateDuesTab";
 import { ReceiptsRefundsTab } from "./ReceiptsRefundsTab";
+import { SessionRolloverModal } from "./SessionRolloverModal";
 
 export type FeesTabKey = "family" | "receipts" | "eod" | "structure";
 export type StructureSubTabKey =
@@ -53,8 +55,10 @@ export function FeesWorkspace({
   const { activeSessionId, activeSession, profile } = useSchoolContext();
   const canAccess =
     profile.role === "school_admin" || profile.role === "accountant";
+  const isSchoolAdmin = profile.role === "school_admin";
 
   const [activeTab, setActiveTab] = useState<FeesTabKey>(initialTab);
+  const [rolloverOpen, setRolloverOpen] = useState(false);
   const [counterMode, setCounterMode] = useState<"family" | "student">(
     initialStudentId ? "student" : initialCounterMode
   );
@@ -242,18 +246,30 @@ export function FeesWorkspace({
               ))}
             </div>
 
-            <Link
-              href={`/dashboard/fees/defaulters-print${
-                activeSessionId
-                  ? `?sessionId=${encodeURIComponent(activeSessionId)}`
-                  : ""
-              }`}
-              target="_blank"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
-            >
-              <FileText className="h-4 w-4" />
-              Defaulter Call Sheet PDF
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              {isSchoolAdmin && (
+                <button
+                  type="button"
+                  onClick={() => setRolloverOpen(true)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 hover:bg-amber-100"
+                >
+                  <CalendarClock className="h-4 w-4 text-amber-600" />
+                  End-of-Year Fee Rollover
+                </button>
+              )}
+              <Link
+                href={`/dashboard/fees/defaulters-print${
+                  activeSessionId
+                    ? `?sessionId=${encodeURIComponent(activeSessionId)}`
+                    : ""
+                }`}
+                target="_blank"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+              >
+                <FileText className="h-4 w-4" />
+                Defaulter Call Sheet PDF
+              </Link>
+            </div>
           </div>
 
           {structureSubTab === "heads" && (
@@ -276,6 +292,11 @@ export function FeesWorkspace({
           )}
         </div>
       )}
+      <SessionRolloverModal
+        open={rolloverOpen}
+        onClose={() => setRolloverOpen(false)}
+        onCompleted={loadSummary}
+      />
     </div>
   );
 }

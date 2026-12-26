@@ -35,6 +35,9 @@ export interface SchoolSettingsRecord {
   fee_config?: Partial<FeePolicyConfig> | null;
   grading_scale?: GradingScaleTier[] | null;
   hall_ticket_config?: Partial<HallTicketConfig> | null;
+  udise_code?: string | null;
+  short_name?: string | null;
+  working_days?: string[] | null;
   whatsapp_config: Record<string, unknown>;
   updated_at: string;
 }
@@ -46,6 +49,8 @@ export interface AcademicSessionRecord {
   start_date: string;
   end_date: string;
   is_current: boolean;
+  fee_rollover_completed_at?: string | null;
+  fee_rollover_by?: string | null;
   created_at: string;
 }
 

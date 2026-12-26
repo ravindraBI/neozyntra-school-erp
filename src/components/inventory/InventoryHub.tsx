@@ -83,8 +83,11 @@ export function InventoryHub() {
   const [stockKpis, setStockKpis] = useState({
     totalSkus: 0,
     lowStockCount: 0,
+    expiringSoonCount: 0,
     valuation: 0,
   });
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [expiringOnly, setExpiringOnly] = useState(false);
   const [suggestedStockCode, setSuggestedStockCode] = useState("STK-001");
   const [stockLoading, setStockLoading] = useState(false);
 
@@ -133,6 +136,7 @@ export function InventoryHub() {
     min_stock_level: "5",
     unit_price: "0",
     location: "",
+    expiry_date: "",
   });
 
   const [moveForm, setMoveForm] = useState({
@@ -213,7 +217,12 @@ export function InventoryHub() {
       ]);
       const itemsJson = (await itemsRes.json().catch(() => ({}))) as {
         items?: StockItemRecord[];
-        kpis?: { totalSkus: number; lowStockCount: number; valuation: number };
+        kpis?: {
+          totalSkus: number;
+          lowStockCount: number;
+          expiringSoonCount?: number;
+          valuation: number;
+        };
         suggestedCode?: string;
         error?: string;
       };
@@ -225,7 +234,14 @@ export function InventoryHub() {
         return;
       }
       setStockItems(itemsJson.items);
-      if (itemsJson.kpis) setStockKpis(itemsJson.kpis);
+      if (itemsJson.kpis) {
+        setStockKpis({
+          totalSkus: itemsJson.kpis.totalSkus,
+          lowStockCount: itemsJson.kpis.lowStockCount,
+          expiringSoonCount: itemsJson.kpis.expiringSoonCount ?? 0,
+          valuation: itemsJson.kpis.valuation,
+        });
+      }
       if (itemsJson.suggestedCode) setSuggestedStockCode(itemsJson.suggestedCode);
       setStockTxns(txnsJson.transactions ?? []);
       setLoadedTabs((t) => ({ ...t, stock: true }));
@@ -322,6 +338,7 @@ export function InventoryHub() {
           current_qty: Number(stockForm.current_qty) || 0,
           min_stock_level: Number(stockForm.min_stock_level) || 0,
           unit_price: Number(stockForm.unit_price) || 0,
+          expiry_date: stockForm.expiry_date.trim() || null,
         }),
       });
       const json = (await res.json().catch(() => ({}))) as { error?: string };
@@ -425,6 +442,7 @@ export function InventoryHub() {
         "Unit Price (INR)": s.unit_price,
         "Valuation (INR)": s.current_qty * s.unit_price,
         "Low Stock": s.isLowStock ? "YES" : "NO",
+        "Expiry Date": s.expiry_date ?? "",
         Location: s.location ?? "",
       }))
     );
@@ -460,7 +478,12 @@ export function InventoryHub() {
                 }));
                 setMaintModalOpen(true);
               } else {
-                setStockForm((f) => ({ ...f, item_code: suggestedStockCode, name: "" }));
+                setStockForm((f) => ({
+                  ...f,
+                  item_code: suggestedStockCode,
+                  name: "",
+                  expiry_date: "",
+                }));
                 setStockModalOpen(true);
               }
             }}
@@ -798,9 +821,15 @@ export function InventoryHub() {
       )}
 
       {/* TAB 3: Stock & Store Ledger */}
-      {tab === "stock" && (
+      {tab === "stock" && (() => {
+        const visibleStockItems = stockItems.filter((it) => {
+          if (lowStockOnly && !it.isLowStock) return false;
+          if (expiringOnly && !it.isExpiringSoon && !it.isExpired) return false;
+          return true;
+        });
+        return (
         <div className="space-y-5">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
               <p className="text-xs font-medium text-slate-500">Total SKUs</p>
               <p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">
@@ -828,6 +857,27 @@ export function InventoryHub() {
                 {stockKpis.lowStockCount}
               </p>
             </div>
+            <div
+              className={`rounded-2xl border p-4 shadow-sm ${
+                stockKpis.expiringSoonCount > 0
+                  ? "border-amber-200 bg-amber-50/70"
+                  : "border-slate-200/80 bg-white"
+              }`}
+            >
+              <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+                <span>Expiring ≤ 30d</span>
+                {stockKpis.expiringSoonCount > 0 && (
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                )}
+              </div>
+              <p
+                className={`mt-1 text-2xl font-bold tabular-nums ${
+                  stockKpis.expiringSoonCount > 0 ? "text-amber-700" : "text-emerald-700"
+                }`}
+              >
+                {stockKpis.expiringSoonCount}
+              </p>
+            </div>
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
               <p className="text-xs font-medium text-slate-500">Stock Valuation</p>
               <p className="mt-1 text-2xl font-bold tabular-nums text-indigo-700">
@@ -836,7 +886,34 @@ export function InventoryHub() {
             </div>
           </div>
 
-          <div className="flex justify-end">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={lowStockOnly}
+                onClick={() => setLowStockOnly((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                  lowStockOnly
+                    ? "border-rose-600 bg-rose-600 text-white shadow-xs"
+                    : "border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                }`}
+              >
+                <AlertTriangle className="h-3.5 w-3.5" />
+                Low Stock Only ({stockKpis.lowStockCount})
+              </button>
+              <button
+                type="button"
+                aria-pressed={expiringOnly}
+                onClick={() => setExpiringOnly((v) => !v)}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition ${
+                  expiringOnly
+                    ? "border-amber-600 bg-amber-600 text-white shadow-xs"
+                    : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+                }`}
+              >
+                Expiring ≤ 30d ({stockKpis.expiringSoonCount})
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => void exportStock()}
@@ -854,9 +931,11 @@ export function InventoryHub() {
                 <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
                 Loading store inventory...
               </div>
-            ) : stockItems.length === 0 ? (
+            ) : visibleStockItems.length === 0 ? (
               <div className="py-14 text-center text-sm text-slate-500">
-                No stock items added yet.
+                {lowStockOnly || expiringOnly
+                  ? "No stock items match the selected alert filter."
+                  : "No stock items added yet."}
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -865,14 +944,24 @@ export function InventoryHub() {
                     <tr>
                       <th className="px-4 py-3">Item</th>
                       <th className="px-4 py-3">Category</th>
+                      <th className="px-4 py-3">Expiry</th>
                       <th className="px-4 py-3 text-right">Available</th>
                       <th className="px-4 py-3 text-right">Unit Price</th>
                       <th className="px-4 py-3 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {stockItems.map((it) => (
-                      <tr key={it.id} className="hover:bg-slate-50/70">
+                    {visibleStockItems.map((it) => (
+                      <tr
+                        key={it.id}
+                        className={`hover:bg-slate-50/70 ${
+                          it.isExpired
+                            ? "bg-rose-50/35"
+                            : it.isExpiringSoon
+                              ? "bg-amber-50/35"
+                              : ""
+                        }`}
+                      >
                         <td className="px-4 py-3 text-xs">
                           <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-700">
                             {it.item_code}
@@ -882,21 +971,51 @@ export function InventoryHub() {
                         <td className="px-4 py-3 text-xs capitalize text-slate-600">
                           {it.category.replace("_", " ")}
                         </td>
-                        <td className="px-4 py-3 text-right text-xs tabular-nums">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 font-bold ${
-                              it.isLowStock
-                                ? "bg-rose-50 text-rose-700"
-                                : "bg-emerald-50 text-emerald-700"
-                            }`}
-                          >
-                            {it.current_qty} {it.unit}
-                          </span>
-                          {it.isLowStock && (
-                            <p className="mt-0.5 text-[10px] font-semibold text-rose-600">
-                              Min: {it.min_stock_level}
-                            </p>
+                        <td className="px-4 py-3 text-xs tabular-nums">
+                          {it.expiry_date ? (
+                            <div className="space-y-0.5">
+                              <span
+                                className={
+                                  it.isExpired
+                                    ? "font-bold text-rose-700"
+                                    : it.isExpiringSoon
+                                      ? "font-bold text-amber-800"
+                                      : "text-slate-600"
+                                }
+                              >
+                                {formatShortDate(it.expiry_date)}
+                              </span>
+                              {it.isExpired ? (
+                                <span className="block w-fit rounded-full border border-rose-200 bg-rose-100 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                                  Expired
+                                </span>
+                              ) : it.isExpiringSoon ? (
+                                <span className="block w-fit rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                  Expiring Soon
+                                </span>
+                              ) : null}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">—</span>
                           )}
+                        </td>
+                        <td className="px-4 py-3 text-right text-xs tabular-nums">
+                          <div className="flex flex-col items-end gap-1">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 font-bold ${
+                                it.isLowStock
+                                  ? "bg-rose-50 text-rose-700"
+                                  : "bg-emerald-50 text-emerald-700"
+                              }`}
+                            >
+                              {it.current_qty} {it.unit}
+                            </span>
+                            {it.isLowStock && (
+                              <span className="inline-flex items-center gap-1 rounded-full border border-rose-200 bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                                Low Stock · Min {it.min_stock_level}
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-3 text-right text-xs tabular-nums text-slate-700">
                           {formatINR(it.unit_price)}
@@ -1029,7 +1148,8 @@ export function InventoryHub() {
             )}
           </div>
         </div>
-      )}
+        );
+      })()}
 
       {/* Add Asset Modal */}
       {assetModalOpen && (
@@ -1431,6 +1551,20 @@ export function InventoryHub() {
                     setStockForm((f) => ({
                       ...f,
                       min_stock_level: e.target.value,
+                    }))
+                  }
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"
+                />
+              </label>
+              <label className="block text-xs font-semibold text-slate-700 col-span-2">
+                Expiry Date (Optional — for consumables / lab / medical)
+                <input
+                  type="date"
+                  value={stockForm.expiry_date}
+                  onChange={(e) =>
+                    setStockForm((f) => ({
+                      ...f,
+                      expiry_date: e.target.value,
                     }))
                   }
                   className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal"

@@ -9,7 +9,24 @@ const FINANCE_REPORTS = new Set([
   "fee_collection",
   "fee_defaulters",
   "cashbook",
+  "income_expense",
 ]);
+
+function formatIstTimestamp(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
 
 export async function GET(request: Request) {
   const auth = await requireSchoolUser();
@@ -25,11 +42,20 @@ export async function GET(request: Request) {
   const to = isValidIsoDate(toParam) ? toParam : todayIst;
   const classId = (searchParams.get("classId") ?? "").trim();
   const examId = (searchParams.get("examId") ?? "").trim();
+  const stageFilter = (searchParams.get("stage") ?? "all").trim().toLowerCase();
+  const actionFilter = (searchParams.get("action") ?? "all").trim();
   const schoolId = auth.school.id;
 
   if (FINANCE_REPORTS.has(report) && auth.profile.role === "teacher") {
     return NextResponse.json(
       { error: "Teachers cannot export financial reports." },
+      { status: 403 }
+    );
+  }
+
+  if (report === "activity_log" && auth.profile.role !== "school_admin") {
+    return NextResponse.json(
+      { error: "Admin & Staff Audit Trail export is restricted to School Admin only." },
       { status: 403 }
     );
   }
@@ -328,6 +354,488 @@ export async function GET(request: Request) {
       Status: t.status,
     }));
     return NextResponse.json({ rows, filename: `TC_Records_${todayIst}.xlsx` });
+  }
+
+  // 1. Income & Expense Statement (Fees Cash/Online - Refunds + account_transactions)
+  if (report === "income_expense") {
+    const [feeTxRes, refundsRes, accTxRes] = await Promise.all([
+      auth.supabase
+        .from("fee_transactions")
+        .select(
+          "receipt_no, payment_date, payment_mode, total_amount, cash_amount, online_amount, status"
+        )
+        .eq("school_id", schoolId)
+        .neq("status", "cancelled")
+        .gte("payment_date", from)
+        .lte("payment_date", to)
+        .returns<
+          {
+            receipt_no: string;
+            payment_date: string;
+            payment_mode: string;
+            total_amount: number;
+            cash_amount: number;
+            online_amount: number;
+            status: string;
+          }[]
+        >(),
+      auth.supabase
+        .from("fee_refunds")
+        .select("refund_amount, refund_mode, reason, created_at")
+        .eq("school_id", schoolId)
+        .gte("created_at", `${from}T00:00:00+05:30`)
+        .lte("created_at", `${to}T23:59:59+05:30`)
+        .returns<
+          {
+            refund_amount: number;
+            refund_mode: string;
+            reason: string;
+            created_at: string;
+          }[]
+        >(),
+      auth.supabase
+        .from("account_transactions")
+        .select("txn_date, txn_type, category, title, amount, payment_mode, status")
+        .eq("school_id", schoolId)
+        .eq("status", "completed")
+        .gte("txn_date", from)
+        .lte("txn_date", to)
+        .returns<
+          {
+            txn_date: string;
+            txn_type: string;
+            category: string;
+            title: string;
+            amount: number;
+            payment_mode: string;
+            status: string;
+          }[]
+        >(),
+    ]);
+
+    const firstErr = feeTxRes.error || refundsRes.error || accTxRes.error;
+    if (firstErr) {
+      return NextResponse.json(
+        { error: `Failed to generate Income & Expense statement: ${firstErr.message}` },
+        { status: 500 }
+      );
+    }
+
+    let feeCashGross = 0;
+    let feeOnlineGross = 0;
+    let feeReceiptCount = 0;
+    for (const tx of feeTxRes.data ?? []) {
+      feeReceiptCount += 1;
+      const total = Number(tx.total_amount) || 0;
+      let cash = Number(tx.cash_amount) || 0;
+      let online = Number(tx.online_amount) || 0;
+      if (cash === 0 && online === 0 && total > 0) {
+        if (tx.payment_mode === "cash") cash = total;
+        else online = total;
+      }
+      feeCashGross = roundCurrency(feeCashGross + cash);
+      feeOnlineGross = roundCurrency(feeOnlineGross + online);
+    }
+
+    let refundsCash = 0;
+    let refundsOnline = 0;
+    let refundCount = 0;
+    for (const rf of refundsRes.data ?? []) {
+      refundCount += 1;
+      const amt = Number(rf.refund_amount) || 0;
+      if (rf.refund_mode === "cash") {
+        refundsCash = roundCurrency(refundsCash + amt);
+      } else {
+        refundsOnline = roundCurrency(refundsOnline + amt);
+      }
+    }
+
+    const otherIncomeByCat = new Map<string, { cash: number; online: number; count: number }>();
+    const expenseByCat = new Map<string, { cash: number; online: number; count: number }>();
+
+    for (const m of accTxRes.data ?? []) {
+      const cat = (m.category || "General").trim();
+      const amt = Number(m.amount) || 0;
+      const isCash = m.payment_mode === "cash";
+      const targetMap = m.txn_type === "expense" ? expenseByCat : otherIncomeByCat;
+      const prev = targetMap.get(cat) ?? { cash: 0, online: 0, count: 0 };
+      if (isCash) prev.cash = roundCurrency(prev.cash + amt);
+      else prev.online = roundCurrency(prev.online + amt);
+      prev.count += 1;
+      targetMap.set(cat, prev);
+    }
+
+    const rows: Record<string, unknown>[] = [];
+    rows.push({
+      Section: "INCOME",
+      Category: "Fee Collections (Cash)",
+      Entries: feeReceiptCount,
+      Cash: feeCashGross,
+      Online: 0,
+      Total: feeCashGross,
+    });
+    rows.push({
+      Section: "INCOME",
+      Category: "Fee Collections (Online / UPI / Bank)",
+      Entries: feeReceiptCount,
+      Cash: 0,
+      Online: feeOnlineGross,
+      Total: feeOnlineGross,
+    });
+    if (refundsCash > 0 || refundsOnline > 0) {
+      rows.push({
+        Section: "INCOME (LESS)",
+        Category: "Less: Fee Refunds",
+        Entries: refundCount,
+        Cash: -refundsCash,
+        Online: -refundsOnline,
+        Total: -roundCurrency(refundsCash + refundsOnline),
+      });
+    }
+
+    let otherIncomeTotal = 0;
+    for (const [cat, v] of Array.from(otherIncomeByCat.entries()).sort((a, b) =>
+      a[0].localeCompare(b[0])
+    )) {
+      const t = roundCurrency(v.cash + v.online);
+      otherIncomeTotal = roundCurrency(otherIncomeTotal + t);
+      rows.push({
+        Section: "INCOME",
+        Category: cat,
+        Entries: v.count,
+        Cash: v.cash,
+        Online: v.online,
+        Total: t,
+      });
+    }
+
+    let totalExpense = 0;
+    for (const [cat, v] of Array.from(expenseByCat.entries()).sort((a, b) =>
+      a[0].localeCompare(b[0])
+    )) {
+      const t = roundCurrency(v.cash + v.online);
+      totalExpense = roundCurrency(totalExpense + t);
+      rows.push({
+        Section: "EXPENSE",
+        Category: cat,
+        Entries: v.count,
+        Cash: v.cash,
+        Online: v.online,
+        Total: t,
+      });
+    }
+
+    const netFeeIncome = roundCurrency(
+      feeCashGross + feeOnlineGross - refundsCash - refundsOnline
+    );
+    const totalIncome = roundCurrency(netFeeIncome + otherIncomeTotal);
+    const netSurplus = roundCurrency(totalIncome - totalExpense);
+
+    return NextResponse.json({
+      title: "Income & Expense Statement",
+      period: `${from} to ${to}`,
+      summary: [
+        { label: "Fee Cash / Online", value: `₹${feeCashGross.toLocaleString("en-IN")} / ₹${feeOnlineGross.toLocaleString("en-IN")}` },
+        { label: "Less: Refunds", value: `₹${roundCurrency(refundsCash + refundsOnline).toLocaleString("en-IN")}` },
+        { label: "Total Income", value: `₹${totalIncome.toLocaleString("en-IN")}` },
+        { label: "Total Expense", value: `₹${totalExpense.toLocaleString("en-IN")}` },
+        {
+          label: netSurplus >= 0 ? "Net Surplus" : "Net Deficit",
+          value: `₹${Math.abs(netSurplus).toLocaleString("en-IN")}`,
+        },
+      ],
+      rows,
+      filename: `Income_Expense_Statement_${from}_${to}.xlsx`,
+    });
+  }
+
+  // 2. Complete Staff & Teachers Directory
+  if (report === "staff_list") {
+    const [teachersRes, profilesRes] = await Promise.all([
+      auth.supabase
+        .from("teachers")
+        .select(
+          "id, user_profile_id, emp_code, full_name, designation, specialization, phone, email, joining_date, is_active"
+        )
+        .eq("school_id", schoolId)
+        .order("full_name", { ascending: true })
+        .returns<
+          {
+            id: string;
+            user_profile_id: string | null;
+            emp_code: string | null;
+            full_name: string;
+            designation: string | null;
+            specialization: string | null;
+            phone: string | null;
+            email: string | null;
+            joining_date: string | null;
+            is_active: boolean;
+          }[]
+        >(),
+      auth.supabase
+        .from("user_profiles")
+        .select(
+          "id, full_name, emp_code, designation, role, phone, email, is_active, created_at"
+        )
+        .eq("school_id", schoolId)
+        .in("role", ["school_admin", "accountant", "supervisor", "clerk"])
+        .order("full_name", { ascending: true })
+        .returns<
+          {
+            id: string;
+            full_name: string;
+            emp_code: string | null;
+            designation: string | null;
+            role: string;
+            phone: string | null;
+            email: string | null;
+            is_active: boolean;
+            created_at: string;
+          }[]
+        >(),
+    ]);
+
+    if (teachersRes.error || profilesRes.error) {
+      return NextResponse.json(
+        {
+          error: `Failed to load staff directory: ${
+            teachersRes.error?.message || profilesRes.error?.message
+          }`,
+        },
+        { status: 500 }
+      );
+    }
+
+    const teacherProfileIds = new Set(
+      (teachersRes.data ?? [])
+        .map((t) => t.user_profile_id)
+        .filter((v): v is string => Boolean(v))
+    );
+
+    const teachingRows = (teachersRes.data ?? []).map((t) => ({
+      Name: t.full_name,
+      "Emp Code": t.emp_code ?? "",
+      Group: "Teaching",
+      Role: "teacher",
+      Designation: t.designation || "Teacher",
+      Phone: t.phone ?? "",
+      Email: t.email ?? "",
+      "Joining Date": t.joining_date ?? "",
+      Status: t.is_active ? "Active" : "Inactive",
+    }));
+
+    const officeRows = (profilesRes.data ?? [])
+      .filter((p) => !teacherProfileIds.has(p.id))
+      .map((p) => ({
+        Name: p.full_name,
+        "Emp Code": p.emp_code ?? "",
+        Group: "Office Staff",
+        Role: p.role,
+        Designation: p.designation || p.role.replace("_", " "),
+        Phone: p.phone ?? "",
+        Email: p.email ?? "",
+        "Joining Date": p.created_at ? p.created_at.slice(0, 10) : "",
+        Status: p.is_active ? "Active" : "Inactive",
+      }));
+
+    const rows = [...officeRows, ...teachingRows];
+    const activeCount = rows.filter((r) => r.Status === "Active").length;
+
+    return NextResponse.json({
+      title: "Complete Staff & Teachers Directory",
+      period: `As of ${todayIst}`,
+      summary: [
+        { label: "Total Personnel", value: String(rows.length) },
+        { label: "Teaching Staff", value: String(teachingRows.length) },
+        { label: "Office Staff", value: String(officeRows.length) },
+        { label: "Active", value: String(activeCount) },
+      ],
+      rows,
+      filename: `Staff_Directory_${todayIst}.xlsx`,
+    });
+  }
+
+  // 3. Admissions Pipeline & Enrollments
+  if (report === "admissions_report") {
+    const validStages = new Set([
+      "registered",
+      "admitted",
+      "enrolled",
+      "rejected",
+      "cancelled",
+    ]);
+
+    let query = auth.supabase
+      .from("admission_applications")
+      .select(
+        "reg_no, stage, student_name, father_name, phone, village, applying_class_id, reg_fee_amount, reg_receipt_no, admission_fee_amount, admission_receipt_no, payment_mode, created_at"
+      )
+      .eq("school_id", schoolId)
+      .gte("created_at", `${from}T00:00:00+05:30`)
+      .lte("created_at", `${to}T23:59:59+05:30`)
+      .order("created_at", { ascending: false });
+
+    if (stageFilter && stageFilter !== "all" && validStages.has(stageFilter)) {
+      query = query.eq("stage", stageFilter);
+    }
+
+    const [appsRes, classesRes] = await Promise.all([
+      query.returns<
+        {
+          reg_no: string;
+          stage: string;
+          student_name: string;
+          father_name: string | null;
+          phone: string;
+          village: string | null;
+          applying_class_id: string | null;
+          reg_fee_amount: number;
+          reg_receipt_no: string | null;
+          admission_fee_amount: number;
+          admission_receipt_no: string | null;
+          payment_mode: string | null;
+          created_at: string;
+        }[]
+      >(),
+      auth.supabase
+        .from("classes")
+        .select("id, name, section")
+        .eq("school_id", schoolId)
+        .returns<{ id: string; name: string; section: string }[]>(),
+    ]);
+
+    if (appsRes.error) {
+      return NextResponse.json(
+        { error: `Failed to generate admissions report: ${appsRes.error.message}` },
+        { status: 500 }
+      );
+    }
+
+    const classMap = new Map(
+      (classesRes.data ?? []).map((c) => [c.id, `${c.name} - ${c.section}`])
+    );
+
+    const apps = appsRes.data ?? [];
+    let totalRegFee = 0;
+    let totalAdmFee = 0;
+    let enrolledCount = 0;
+
+    const rows = apps.map((a) => {
+      const regFee = roundCurrency(Number(a.reg_fee_amount) || 0);
+      const admFee = roundCurrency(Number(a.admission_fee_amount) || 0);
+      totalRegFee = roundCurrency(totalRegFee + regFee);
+      totalAdmFee = roundCurrency(totalAdmFee + admFee);
+      if (a.stage === "enrolled") enrolledCount += 1;
+      return {
+        "Reg No": a.reg_no,
+        Date: a.created_at ? a.created_at.slice(0, 10) : "",
+        Student: a.student_name,
+        "Father Name": a.father_name ?? "",
+        Phone: a.phone,
+        Village: a.village ?? "",
+        Class: a.applying_class_id ? classMap.get(a.applying_class_id) ?? "" : "",
+        Stage: a.stage.toUpperCase(),
+        "Reg Fee": regFee,
+        "Reg Receipt": a.reg_receipt_no ?? "",
+        "Admission Fee": admFee,
+        "Adm Receipt": a.admission_receipt_no ?? "",
+        "Total Fee": roundCurrency(regFee + admFee),
+        Mode: a.payment_mode ?? "",
+      };
+    });
+
+    const convRate =
+      apps.length > 0
+        ? Math.round((enrolledCount / apps.length) * 1000) / 10
+        : 0;
+
+    return NextResponse.json({
+      title: "Admissions Pipeline & Enrollments Report",
+      period: `${from} to ${to}${stageFilter !== "all" ? ` · Stage: ${stageFilter.toUpperCase()}` : ""}`,
+      summary: [
+        { label: "Total Applications", value: String(apps.length) },
+        { label: "Enrolled", value: String(enrolledCount) },
+        { label: "Conversion Rate", value: `${convRate}%` },
+        { label: "Reg Fee Collected", value: `₹${totalRegFee.toLocaleString("en-IN")}` },
+        { label: "Adm Fee Collected", value: `₹${totalAdmFee.toLocaleString("en-IN")}` },
+        {
+          label: "Total Collected",
+          value: `₹${roundCurrency(totalRegFee + totalAdmFee).toLocaleString("en-IN")}`,
+        },
+      ],
+      rows,
+      filename: `Admissions_Report_${from}_${to}.xlsx`,
+    });
+  }
+
+  // 4. Admin & Staff Audit Trail (strictly school_admin only)
+  if (report === "activity_log") {
+    let query = auth.supabase
+      .from("audit_logs")
+      .select("id, user_id, action, entity_type, details, created_at")
+      .eq("school_id", schoolId)
+      .gte("created_at", `${from}T00:00:00+05:30`)
+      .lte("created_at", `${to}T23:59:59+05:30`)
+      .order("created_at", { ascending: false })
+      .limit(500);
+
+    if (actionFilter && actionFilter !== "all") {
+      query = query.eq("action", actionFilter);
+    }
+
+    const [logsRes, profilesRes] = await Promise.all([
+      query.returns<
+        {
+          id: string;
+          user_id: string | null;
+          action: string;
+          entity_type: string | null;
+          details: Record<string, unknown> | null;
+          created_at: string;
+        }[]
+      >(),
+      auth.supabase
+        .from("user_profiles")
+        .select("id, full_name, role")
+        .eq("school_id", schoolId)
+        .returns<{ id: string; full_name: string; role: string }[]>(),
+    ]);
+
+    if (logsRes.error) {
+      return NextResponse.json(
+        { error: `Failed to fetch audit trail: ${logsRes.error.message}` },
+        { status: 500 }
+      );
+    }
+
+    const profileMap = new Map((profilesRes.data ?? []).map((p) => [p.id, p]));
+    const actionSet = new Set<string>();
+
+    const rows = (logsRes.data ?? []).map((l) => {
+      actionSet.add(l.action);
+      const actor = l.user_id ? profileMap.get(l.user_id) : undefined;
+      return {
+        "Timestamp (IST)": formatIstTimestamp(l.created_at),
+        Action: l.action,
+        Actor: actor?.full_name ?? "System / Super Admin",
+        Role: actor?.role ?? "",
+        Entity: l.entity_type ?? "",
+        Details: JSON.stringify(l.details ?? {}).slice(0, 240),
+      };
+    });
+
+    return NextResponse.json({
+      title: "Admin & Staff Activity Audit Trail",
+      period: `${from} to ${to}${actionFilter !== "all" ? ` · Action: ${actionFilter}` : ""}`,
+      actions: Array.from(actionSet).sort(),
+      summary: [
+        { label: "Total Events", value: String(rows.length) },
+        { label: "Distinct Actions", value: String(actionSet.size) },
+      ],
+      rows,
+      filename: `Audit_Trail_${from}_${to}.xlsx`,
+    });
   }
 
   return NextResponse.json(

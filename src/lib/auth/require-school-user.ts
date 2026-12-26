@@ -26,6 +26,8 @@ export interface PrefetchedSchoolSession {
   start_date: string;
   end_date: string;
   is_current: boolean;
+  fee_rollover_completed_at?: string | null;
+  fee_rollover_by?: string | null;
   created_at: string;
 }
 
@@ -117,7 +119,7 @@ export const loadSessionSchoolJoin = cache(async () => {
   const { data: profileRow, error: profileError } = await supabase
     .from("user_profiles")
     .select(
-      "id, school_id, full_name, email, phone, emp_code, role, is_active, schools(id, school_code, name, logo_url, address, phone, email, plan_type, max_students, subscription_status, valid_until, created_at, updated_at, academic_sessions(id, school_id, name, start_date, end_date, is_current, created_at))"
+      "id, school_id, full_name, email, phone, emp_code, role, is_active, schools(id, school_code, name, logo_url, address, phone, email, plan_type, max_students, subscription_status, valid_until, created_at, updated_at, academic_sessions(id, school_id, name, start_date, end_date, is_current, fee_rollover_completed_at, fee_rollover_by, created_at))"
     )
     .eq("id", user.id)
     .maybeSingle<RawSchoolUserProfileJoinRow>();

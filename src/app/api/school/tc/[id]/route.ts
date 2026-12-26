@@ -44,12 +44,13 @@ export async function GET(_request: Request, context: RouteContext) {
       .single(),
     auth.supabase
       .from("school_settings")
-      .select("principal_signature_url, school_stamp_url, tagline")
+      .select("principal_signature_url, school_stamp_url, tagline, udise_code")
       .eq("school_id", schoolId)
       .maybeSingle<{
         principal_signature_url: string | null;
         school_stamp_url: string | null;
         tagline: string | null;
+        udise_code: string | null;
       }>(),
     auth.supabase
       .from("students")
@@ -75,6 +76,7 @@ export async function GET(_request: Request, context: RouteContext) {
         principal_signature_url: null,
         school_stamp_url: null,
         tagline: null,
+        udise_code: null,
       },
       student: studentRes.data,
       sessionName: sessionRes.data?.name ?? "",

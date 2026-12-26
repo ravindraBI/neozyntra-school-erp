@@ -21,7 +21,7 @@ export async function GET() {
     supabase
       .from("lesson_plans")
       .select(
-        "id, class_id, subject_id, plan_type, start_date, end_date, title, objectives, status, created_at"
+        "id, class_id, subject_id, plan_type, start_date, end_date, title, objectives, status, review_status, reviewed_by, reviewed_at, reviewer_remarks, created_at"
       )
       .eq("school_id", school.id)
       .eq("academic_session_id", session.id)
@@ -38,6 +38,10 @@ export async function GET() {
           title: string;
           objectives: string | null;
           status: string;
+          review_status: string | null;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          reviewer_remarks: string | null;
           created_at: string;
         }[]
       >(),

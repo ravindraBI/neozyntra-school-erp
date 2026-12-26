@@ -12,6 +12,10 @@ import {
   type FeePolicyConfig,
 } from "@/types/fees";
 import {
+  ALL_WEEKDAYS,
+  type WeekdayShort,
+} from "@/lib/school/working-days";
+import {
   normalizeUiPreferences,
   normalizeWhatsAppTemplates,
   type UiPreferences,
@@ -48,6 +52,9 @@ export interface SchoolSettingsUpdateInput {
     fee_config?: FeePolicyConfig;
     grading_scale?: GradingScaleTier[];
     hall_ticket_config?: HallTicketConfig;
+    udise_code?: string | null;
+    short_name?: string | null;
+    working_days?: WeekdayShort[];
   };
 }
 
@@ -174,6 +181,47 @@ export function validateSchoolSettingsPatch(
     settingsUpdates.hall_ticket_config = normalizeHallTicketConfig(
       body.hall_ticket_config
     );
+  }
+
+  if ("udise_code" in body) {
+    const rawUdise = String(body.udise_code ?? "").trim().toUpperCase().slice(0, 20);
+    if (rawUdise && !/^[A-Z0-9-]{4,20}$/.test(rawUdise)) {
+      return {
+        ok: false,
+        error: "UDISE Code must be 4-20 alphanumeric characters (letters, digits, or '-').",
+      };
+    }
+    settingsUpdates.udise_code = rawUdise || null;
+  }
+
+  if ("short_name" in body) {
+    const rawShort = String(body.short_name ?? "").trim().slice(0, 30);
+    settingsUpdates.short_name = rawShort || null;
+  }
+
+  if ("working_days" in body && body.working_days !== undefined) {
+    if (!Array.isArray(body.working_days)) {
+      return {
+        ok: false,
+        error: "Working days must be an array of weekday names (e.g., Mon–Sat).",
+      };
+    }
+    const validSet = new Set<string>(ALL_WEEKDAYS.map((d) => d.toLowerCase()));
+    const picked = new Set<WeekdayShort>();
+    for (const item of body.working_days) {
+      const k = String(item ?? "").trim().toLowerCase().slice(0, 3);
+      if (validSet.has(k)) {
+        const canonical = ALL_WEEKDAYS.find((d) => d.toLowerCase() === k);
+        if (canonical) picked.add(canonical);
+      }
+    }
+    if (picked.size === 0) {
+      return {
+        ok: false,
+        error: "Select at least one working day for the school week.",
+      };
+    }
+    settingsUpdates.working_days = ALL_WEEKDAYS.filter((d) => picked.has(d));
   }
 
   if ("address" in body) {

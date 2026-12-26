@@ -6,14 +6,21 @@ import {
   AlertCircle,
   ArrowRight,
   Award,
+  BarChart3,
   ClipboardCheck,
   Download,
+  Eye,
   FileCheck2,
   GraduationCap,
   IdCard,
   IndianRupee,
   Loader2,
+  Printer,
+  ScrollText,
+  UserPlus,
+  Users,
   Wallet,
+  X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { getTodayIstString } from "@/lib/attendance/format";
@@ -23,17 +30,38 @@ interface ExamOption {
   name: string;
 }
 
+interface ReportSummaryMetric {
+  label: string;
+  value: string;
+}
+
+interface PreviewState {
+  key: string;
+  title: string;
+  period: string;
+  filename: string;
+  summary: ReportSummaryMetric[];
+  rows: Record<string, unknown>[];
+  columns: string[];
+}
+
 export function ReportsHub() {
-  const { activeSessionId, profile } = useSchoolContext();
+  const { activeSessionId, profile, school, settings } = useSchoolContext();
   const isTeacher = profile.role === "teacher";
+  const isAdmin = profile.role === "school_admin";
 
   const today = getTodayIstString();
   const [from, setFrom] = useState(`${today.slice(0, 7)}-01`);
   const [to, setTo] = useState(today);
   const [examId, setExamId] = useState("");
+  const [stageFilter, setStageFilter] = useState("all");
+  const [actionFilter, setActionFilter] = useState("all");
+  const [availableActions, setAvailableActions] = useState<string[]>([]);
   const [exams, setExams] = useState<ExamOption[]>([]);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [previewBusyKey, setPreviewBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewState | null>(null);
 
   useEffect(() => {
     const qs = activeSessionId
@@ -50,41 +78,125 @@ export function ReportsHub() {
       .catch(() => undefined);
   }, [activeSessionId]);
 
+  async function fetchReportPayload(key: string) {
+    const params = new URLSearchParams({ report: key, from, to });
+    if (activeSessionId) params.set("sessionId", activeSessionId);
+    if (key === "exam_results" && examId) params.set("examId", examId);
+    if (key === "admissions_report" && stageFilter !== "all") {
+      params.set("stage", stageFilter);
+    }
+    if (key === "activity_log" && actionFilter !== "all") {
+      params.set("action", actionFilter);
+    }
+
+    const res = await fetch(`/api/school/reports/export?${params.toString()}`, {
+      cache: "no-store",
+    });
+    const json = (await res.json().catch(() => ({}))) as {
+      title?: string;
+      period?: string;
+      summary?: ReportSummaryMetric[];
+      actions?: string[];
+      rows?: Record<string, unknown>[];
+      filename?: string;
+      error?: string;
+    };
+    if (!res.ok || !json.rows) {
+      throw new Error(json.error || "Failed to generate report.");
+    }
+    if (json.actions && json.actions.length > 0 && actionFilter === "all") {
+      setAvailableActions(json.actions);
+    }
+    return json;
+  }
+
+  async function exportToExcel(rows: Record<string, unknown>[], filename: string) {
+    const XLSX = await import("xlsx");
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Report");
+    XLSX.writeFile(wb, filename);
+  }
+
   async function downloadReport(key: string) {
     setBusyKey(key);
     setError(null);
     try {
-      const params = new URLSearchParams({ report: key, from, to });
-      if (activeSessionId) params.set("sessionId", activeSessionId);
-      if (key === "exam_results" && examId) params.set("examId", examId);
-
-      const res = await fetch(`/api/school/reports/export?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        rows?: Record<string, unknown>[];
-        filename?: string;
-        error?: string;
-      };
-      if (!res.ok || !json.rows) {
-        setError(json.error || "Failed to export report.");
+      const json = await fetchReportPayload(key);
+      if (!json.rows || json.rows.length === 0) {
+        setError("No data rows found for the selected filters.");
         return;
       }
-      if (json.rows.length === 0) {
-        setError("No data rows found for the selected range.");
-        return;
-      }
-      const XLSX = await import("xlsx");
-      const ws = XLSX.utils.json_to_sheet(json.rows);
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, "Report");
-      XLSX.writeFile(wb, json.filename || `${key}.xlsx`);
+      await exportToExcel(json.rows, json.filename || `${key}.xlsx`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to export report.");
     } finally {
       setBusyKey(null);
     }
   }
 
+  async function previewReport(key: string, fallbackTitle: string) {
+    setPreviewBusyKey(key);
+    setError(null);
+    try {
+      const json = await fetchReportPayload(key);
+      const rows = json.rows ?? [];
+      const columns = rows.length > 0 ? Object.keys(rows[0]) : [];
+      setPreview({
+        key,
+        title: json.title || fallbackTitle,
+        period: json.period || `${from} to ${to}`,
+        filename: json.filename || `${key}.xlsx`,
+        summary: json.summary ?? [
+          { label: "Total Rows", value: String(rows.length) },
+        ],
+        rows,
+        columns,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load preview.");
+    } finally {
+      setPreviewBusyKey(null);
+    }
+  }
+
   const reports = [
+    {
+      key: "income_expense",
+      title: "Income & Expense Statement",
+      desc: "Combines Fee Collections (Cash vs Online, minus Refunds) + account transactions with Net Surplus/Deficit.",
+      icon: BarChart3,
+      color: "bg-teal-50 text-teal-600",
+      disabled: isTeacher,
+      isNew: true,
+    },
+    {
+      key: "staff_list",
+      title: "Complete Staff & Teachers Directory",
+      desc: "Combined roster of Teachers and Office Staff (Admin, Accountant, Supervisor, Clerk) with roles & joining dates.",
+      icon: Users,
+      color: "bg-blue-50 text-blue-600",
+      disabled: false,
+      isNew: true,
+    },
+    {
+      key: "admissions_report",
+      title: "Admissions Pipeline & Enrollments",
+      desc: "Filterable by stage & date range with Registration/Admission fees collected and conversion rate.",
+      icon: UserPlus,
+      color: "bg-fuchsia-50 text-fuchsia-600",
+      disabled: isTeacher,
+      isNew: true,
+    },
+    {
+      key: "activity_log",
+      title: "Admin & Staff Audit Trail",
+      desc: "Date-range and action filter over audit logs for Principal accountability (School Admin only).",
+      icon: ScrollText,
+      color: "bg-orange-50 text-orange-600",
+      disabled: !isAdmin,
+      isNew: true,
+    },
     {
       key: "students",
       title: "Students Master Register",
@@ -92,6 +204,7 @@ export function ReportsHub() {
       icon: GraduationCap,
       color: "bg-indigo-50 text-indigo-600",
       disabled: false,
+      isNew: false,
     },
     {
       key: "fee_collection",
@@ -100,6 +213,7 @@ export function ReportsHub() {
       icon: IndianRupee,
       color: "bg-emerald-50 text-emerald-600",
       disabled: isTeacher,
+      isNew: false,
     },
     {
       key: "fee_defaulters",
@@ -108,6 +222,7 @@ export function ReportsHub() {
       icon: IndianRupee,
       color: "bg-rose-50 text-rose-600",
       disabled: isTeacher,
+      isNew: false,
     },
     {
       key: "attendance_summary",
@@ -116,6 +231,7 @@ export function ReportsHub() {
       icon: ClipboardCheck,
       color: "bg-sky-50 text-sky-600",
       disabled: false,
+      isNew: false,
     },
     {
       key: "exam_results",
@@ -124,6 +240,7 @@ export function ReportsHub() {
       icon: Award,
       color: "bg-amber-50 text-amber-600",
       disabled: !examId,
+      isNew: false,
     },
     {
       key: "cashbook",
@@ -132,6 +249,7 @@ export function ReportsHub() {
       icon: Wallet,
       color: "bg-violet-50 text-violet-600",
       disabled: isTeacher,
+      isNew: false,
     },
     {
       key: "tc_records",
@@ -140,142 +258,360 @@ export function ReportsHub() {
       icon: FileCheck2,
       color: "bg-slate-100 text-slate-700",
       disabled: false,
+      isNew: false,
     },
   ];
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-          Reports Hub
-        </h1>
-        <p className="mt-0.5 text-sm text-slate-500">
-          One-click Excel exports and direct access to printable certificates,
-          report cards, hall tickets &amp; ID cards.
-        </p>
-      </div>
-
-      {/* Filters */}
-      <div className="erp-card flex flex-wrap items-end gap-3 rounded-2xl p-4 text-xs">
+      <div className="print:hidden space-y-5">
         <div>
-          <label className="mb-1 block font-semibold text-slate-500">From</label>
-          <input
-            type="date"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 font-medium"
-          />
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Reports Hub
+          </h1>
+          <p className="mt-0.5 text-sm text-slate-500">
+            On-screen previews, 1-click Excel exports (.xlsx), Print PDF statements,
+            and direct access to certificates, report cards &amp; ID cards.
+          </p>
         </div>
-        <div>
-          <label className="mb-1 block font-semibold text-slate-500">To</label>
-          <input
-            type="date"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-            className="rounded-xl border border-slate-200 px-3 py-2 font-medium"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block font-semibold text-slate-500">
-            Exam (for Marks Export)
-          </label>
-          <select
-            value={examId}
-            onChange={(e) => setExamId(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-semibold"
-          >
-            {exams.length === 0 ? (
-              <option value="">No exams</option>
-            ) : (
-              exams.map((ex) => (
-                <option key={ex.id} value={ex.id}>
-                  {ex.name}
-                </option>
-              ))
-            )}
-          </select>
-        </div>
-      </div>
 
-      {error && (
-        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
-          <span>{error}</span>
-        </div>
-      )}
-
-      {/* 7 Export Cards */}
-      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
-        {reports.map((r) => {
-          const Icon = r.icon;
-          const busy = busyKey === r.key;
-          return (
-            <div
-              key={r.key}
-              className="erp-card erp-card-interactive flex flex-col justify-between rounded-2xl p-5"
+        {/* Filters */}
+        <div className="erp-card flex flex-wrap items-end gap-3 rounded-2xl p-4 text-xs">
+          <div>
+            <label className="mb-1 block font-semibold text-slate-500">From</label>
+            <input
+              type="date"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+              className="rounded-xl border border-slate-200 px-3 py-2 font-medium"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold text-slate-500">To</label>
+            <input
+              type="date"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+              className="rounded-xl border border-slate-200 px-3 py-2 font-medium"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block font-semibold text-slate-500">
+              Admission Stage
+            </label>
+            <select
+              value={stageFilter}
+              onChange={(e) => setStageFilter(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-semibold"
             >
-              <div>
-                <span
-                  className={`flex h-10 w-10 items-center justify-center rounded-xl ${r.color}`}
-                >
-                  <Icon className="h-5 w-5" />
-                </span>
-                <h2 className="mt-3 text-sm font-bold text-slate-900">
-                  {r.title}
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">{r.desc}</p>
+              <option value="all">All Stages</option>
+              <option value="registered">Registered</option>
+              <option value="admitted">Admitted</option>
+              <option value="enrolled">Enrolled</option>
+              <option value="rejected">Rejected</option>
+              <option value="cancelled">Cancelled</option>
+            </select>
+          </div>
+          {isAdmin && (
+            <div>
+              <label className="mb-1 block font-semibold text-slate-500">
+                Audit Action
+              </label>
+              <select
+                value={actionFilter}
+                onChange={(e) => setActionFilter(e.target.value)}
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-semibold"
+              >
+                <option value="all">All Actions</option>
+                {availableActions.map((a) => (
+                  <option key={a} value={a}>
+                    {a}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+          <div>
+            <label className="mb-1 block font-semibold text-slate-500">
+              Exam (Marks Export)
+            </label>
+            <select
+              value={examId}
+              onChange={(e) => setExamId(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 font-semibold"
+            >
+              {exams.length === 0 ? (
+                <option value="">No exams</option>
+              ) : (
+                exams.map((ex) => (
+                  <option key={ex.id} value={ex.id}>
+                    {ex.name}
+                  </option>
+                ))
+              )}
+            </select>
+          </div>
+        </div>
+
+        {error && (
+          <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* 11 Export Cards */}
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          {reports.map((r) => {
+            const Icon = r.icon;
+            const busy = busyKey === r.key;
+            const pBusy = previewBusyKey === r.key;
+            const isSelected = preview?.key === r.key;
+            return (
+              <div
+                key={r.key}
+                className={`erp-card erp-card-interactive flex flex-col justify-between rounded-2xl p-5 ${
+                  isSelected ? "ring-2 ring-indigo-500/40 border-indigo-400" : ""
+                }`}
+              >
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <span
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl ${r.color}`}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    {r.isNew && (
+                      <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700 border border-indigo-200">
+                        Preview + PDF
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="mt-3 text-sm font-bold text-slate-900">
+                    {r.title}
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500">{r.desc}</p>
+                </div>
+                <div className="mt-4 flex gap-2">
+                  <button
+                    type="button"
+                    disabled={r.disabled || pBusy}
+                    onClick={() => void previewReport(r.key, r.title)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {pBusy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Eye className="h-3.5 w-3.5" />
+                    )}
+                    <span>Preview</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={r.disabled || busy}
+                    onClick={() => void downloadReport(r.key)}
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0B1120] px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    {busy ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Download className="h-3.5 w-3.5" />
+                    )}
+                    <span>.xlsx</span>
+                  </button>
+                </div>
               </div>
+            );
+          })}
+        </div>
+
+        {/* Quick Links to Printable Views */}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Link
+            href="/dashboard/exams?tab=reports"
+            className="erp-card erp-card-interactive flex items-center justify-between rounded-2xl p-4 text-xs font-semibold text-slate-800"
+          >
+            <span className="inline-flex items-center gap-2">
+              <Award className="h-4 w-4 text-amber-600" />
+              Printable Hall Tickets &amp; Report Cards
+            </span>
+            <ArrowRight className="h-4 w-4 text-slate-400" />
+          </Link>
+          <Link
+            href="/dashboard/id-cards"
+            className="erp-card erp-card-interactive flex items-center justify-between rounded-2xl p-4 text-xs font-semibold text-slate-800"
+          >
+            <span className="inline-flex items-center gap-2">
+              <IdCard className="h-4 w-4 text-indigo-600" />
+              WYSIWYG ID Card Studio
+            </span>
+            <ArrowRight className="h-4 w-4 text-slate-400" />
+          </Link>
+          <Link
+            href="/dashboard/tc"
+            className="erp-card erp-card-interactive flex items-center justify-between rounded-2xl p-4 text-xs font-semibold text-slate-800"
+          >
+            <span className="inline-flex items-center gap-2">
+              <FileCheck2 className="h-4 w-4 text-emerald-600" />
+              TC, Bonafide &amp; Character Print
+            </span>
+            <ArrowRight className="h-4 w-4 text-slate-400" />
+          </Link>
+        </div>
+      </div>
+
+      {/* On-Screen Preview & Forced-White Printable Report Sheet */}
+      {preview && (
+        <section className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 print:hidden">
+            <div>
+              <p className="text-sm font-bold text-slate-900">
+                Preview: {preview.title}
+              </p>
+              <p className="text-[11px] text-slate-600">
+                {preview.period} · {preview.rows.length} row(s)
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                disabled={r.disabled || busy}
-                onClick={() => void downloadReport(r.key)}
-                className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0B1120] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={preview.rows.length === 0}
+                onClick={() =>
+                  void exportToExcel(preview.rows, preview.filename)
+                }
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
               >
-                {busy ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Download className="h-3.5 w-3.5" />
-                )}
-                <span>Download .xlsx</span>
+                <Download className="h-3.5 w-3.5" />
+                Export Excel (.xlsx)
+              </button>
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B1120] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                Print PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => setPreview(null)}
+                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
+                aria-label="Close preview"
+              >
+                <X className="h-4 w-4" />
               </button>
             </div>
-          );
-        })}
-      </div>
+          </div>
 
-      {/* Quick Links to Printable Views */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Link
-          href="/dashboard/exams?tab=reports"
-          className="erp-card erp-card-interactive flex items-center justify-between rounded-2xl p-4 text-xs font-semibold text-slate-800"
-        >
-          <span className="inline-flex items-center gap-2">
-            <Award className="h-4 w-4 text-amber-600" />
-            Printable Hall Tickets &amp; Report Cards
-          </span>
-          <ArrowRight className="h-4 w-4 text-slate-400" />
-        </Link>
-        <Link
-          href="/dashboard/id-cards"
-          className="erp-card erp-card-interactive flex items-center justify-between rounded-2xl p-4 text-xs font-semibold text-slate-800"
-        >
-          <span className="inline-flex items-center gap-2">
-            <IdCard className="h-4 w-4 text-indigo-600" />
-            WYSIWYG ID Card Studio
-          </span>
-          <ArrowRight className="h-4 w-4 text-slate-400" />
-        </Link>
-        <Link
-          href="/dashboard/tc"
-          className="erp-card erp-card-interactive flex items-center justify-between rounded-2xl p-4 text-xs font-semibold text-slate-800"
-        >
-          <span className="inline-flex items-center gap-2">
-            <FileCheck2 className="h-4 w-4 text-emerald-600" />
-            TC, Bonafide &amp; Character Print
-          </span>
-          <ArrowRight className="h-4 w-4 text-slate-400" />
-        </Link>
-      </div>
+          <div
+            className="print-paper rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none"
+            style={{
+              WebkitPrintColorAdjust: "exact",
+              printColorAdjust: "exact",
+            }}
+          >
+            {/* Printable Header */}
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b-2 border-slate-900 pb-3">
+              <div>
+                <h2 className="text-lg font-black uppercase tracking-tight text-slate-900">
+                  {school.name}
+                </h2>
+                <p className="text-xs font-bold text-indigo-700">
+                  {preview.title}
+                </p>
+                {school.address && (
+                  <p className="text-[11px] text-slate-600">{school.address}</p>
+                )}
+              </div>
+              <div className="text-right text-[11px] text-slate-600">
+                <p>
+                  <strong>Period:</strong> {preview.period}
+                </p>
+                <p>
+                  <strong>Code:</strong> {school.school_code}
+                  {settings?.udise_code ? ` · UDISE: ${settings.udise_code}` : ""}
+                </p>
+                <p>
+                  <strong>Generated:</strong> {today}
+                </p>
+              </div>
+            </div>
+
+            {/* Summary Metrics */}
+            {preview.summary.length > 0 && (
+              <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                {preview.summary.map((s) => (
+                  <div
+                    key={s.label}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2"
+                  >
+                    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                      {s.label}
+                    </p>
+                    <p className="mt-0.5 font-mono text-sm font-bold tabular-nums text-slate-900">
+                      {s.value}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Preview Table */}
+            {preview.rows.length === 0 ? (
+              <p className="py-12 text-center text-xs text-slate-500">
+                No rows matched the selected filters.
+              </p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="min-w-full border-collapse border border-slate-300 text-left text-[11px]">
+                  <thead className="bg-slate-100 text-[10px] font-bold uppercase tracking-wide text-slate-700">
+                    <tr>
+                      <th className="border border-slate-300 px-2 py-2 text-center w-9">
+                        #
+                      </th>
+                      {preview.columns.map((col) => (
+                        <th
+                          key={col}
+                          className="border border-slate-300 px-2.5 py-2 whitespace-nowrap"
+                        >
+                          {col}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preview.rows.map((row, idx) => (
+                      <tr key={idx} className="even:bg-slate-50/50 break-inside-avoid">
+                        <td className="border border-slate-300 px-2 py-1.5 text-center font-mono text-slate-500">
+                          {idx + 1}
+                        </td>
+                        {preview.columns.map((col) => {
+                          const val = row[col];
+                          const isNum = typeof val === "number";
+                          return (
+                            <td
+                              key={col}
+                              className={`border border-slate-300 px-2.5 py-1.5 ${
+                                isNum
+                                  ? "text-right font-mono tabular-nums font-medium"
+                                  : "max-w-[260px] break-words"
+                              }`}
+                            >
+                              {isNum
+                                ? val.toLocaleString("en-IN")
+                                : String(val ?? "")}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { roundCurrency } from "@/lib/fees/calc";
-import { isValidUuid } from "@/lib/super-admin/validation";
+import { isValidIsoDate, isValidUuid } from "@/lib/super-admin/validation";
 
 interface RouteContext {
   params: Promise<{ id: string }>;
@@ -39,13 +39,23 @@ export async function PATCH(request: Request, context: RouteContext) {
   if (body.location !== undefined) {
     updates.location = String(body.location ?? "").trim().slice(0, 100) || null;
   }
+  if (body.expiry_date !== undefined) {
+    const rawExp = String(body.expiry_date ?? "").trim();
+    if (rawExp && !isValidIsoDate(rawExp)) {
+      return NextResponse.json(
+        { error: "Expiry date must be a valid YYYY-MM-DD date." },
+        { status: 400 }
+      );
+    }
+    updates.expiry_date = rawExp || null;
+  }
 
   const { data: updated, error } = await auth.supabase
     .from("stock_items")
     .update(updates)
     .eq("id", id)
     .eq("school_id", auth.school.id)
-    .select("id, min_stock_level, unit_price, location")
+    .select("id, min_stock_level, unit_price, location, expiry_date")
     .maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });

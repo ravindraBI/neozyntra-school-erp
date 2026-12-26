@@ -21,6 +21,7 @@ import {
   getCurrentIstMonth,
   getTodayIstString,
 } from "@/lib/attendance/format";
+import { normalizeWorkingDays } from "@/lib/school/working-days";
 import type { CalendarEventItem, CalendarEventType } from "@/types/sprint4c";
 
 const EVENT_COLORS: Record<string, { pill: string; dot: string; label: string }> = {
@@ -72,8 +73,12 @@ function formatMonthHeading(month: string): string {
 }
 
 export function CalendarWorkspace() {
-  const { activeSessionId, profile } = useSchoolContext();
+  const { activeSessionId, profile, settings } = useSchoolContext();
   const isAdmin = profile.role === "school_admin";
+  const workingDaysSet = useMemo(
+    () => new Set<string>(normalizeWorkingDays(settings?.working_days)),
+    [settings?.working_days]
+  );
 
   const [view, setView] = useState<"grid" | "list">("grid");
   const [month, setMonth] = useState(getCurrentIstMonth());
@@ -385,11 +390,22 @@ export function CalendarWorkspace() {
       ) : view === "grid" ? (
         <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
           <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-              <div key={d} className="py-2.5">
-                {d}
-              </div>
-            ))}
+            {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => {
+              const isOff = !workingDaysSet.has(d);
+              return (
+                <div
+                  key={d}
+                  className={`py-2.5 ${isOff ? "bg-rose-50/70 text-rose-600" : ""}`}
+                >
+                  {d}
+                  {isOff && (
+                    <span className="ml-1 hidden text-[9px] font-bold sm:inline">
+                      (Off)
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
           <div className="grid grid-cols-7 divide-x divide-y divide-slate-100">
             {calendarCells.map((cell, idx) => {
@@ -406,23 +422,39 @@ export function CalendarWorkspace() {
                   e.start_date <= cell.dateStr! && e.end_date >= cell.dateStr!
               );
               const isToday = cell.dateStr === today;
+              const weekdayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+              const dow = new Date(`${cell.dateStr}T00:00:00Z`).getUTCDay();
+              const isWeeklyOff = !workingDaysSet.has(weekdayNames[dow]);
               return (
                 <div
                   key={cell.dateStr}
                   className={`group min-h-[96px] p-1.5 transition hover:bg-slate-50/80 ${
-                    isToday ? "bg-indigo-50/40" : ""
+                    isToday
+                      ? "bg-indigo-50/40"
+                      : isWeeklyOff
+                        ? "bg-rose-50/25"
+                        : ""
                   }`}
                 >
                   <div className="flex items-center justify-between px-1">
-                    <span
-                      className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
-                        isToday
-                          ? "bg-indigo-600 text-white"
-                          : "text-slate-700"
-                      }`}
-                    >
-                      {cell.day}
-                    </span>
+                    <div className="flex items-center gap-1">
+                      <span
+                        className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
+                          isToday
+                            ? "bg-indigo-600 text-white"
+                            : isWeeklyOff
+                              ? "text-rose-600"
+                              : "text-slate-700"
+                        }`}
+                      >
+                        {cell.day}
+                      </span>
+                      {isWeeklyOff && (
+                        <span className="hidden rounded bg-rose-100/80 px-1 py-0.5 text-[9px] font-semibold text-rose-700 sm:inline">
+                          Off
+                        </span>
+                      )}
+                    </div>
                     {isAdmin && (
                       <button
                         type="button"

@@ -21,6 +21,10 @@ interface PlanRow {
   title: string;
   objectives: string | null;
   status: string;
+  review_status: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  reviewer_remarks: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -49,7 +53,7 @@ export async function GET(request: Request) {
   let planQuery = auth.supabase
     .from("lesson_plans")
     .select(
-      "id, teacher_id, class_id, subject_id, plan_type, start_date, end_date, title, objectives, status, created_at, updated_at"
+      "id, teacher_id, class_id, subject_id, plan_type, start_date, end_date, title, objectives, status, review_status, reviewed_by, reviewed_at, reviewer_remarks, created_at, updated_at"
     )
     .eq("school_id", schoolId)
     .order("start_date", { ascending: false })
@@ -60,31 +64,37 @@ export async function GET(request: Request) {
   if (isValidUuid(classId)) planQuery = planQuery.eq("class_id", classId);
   if (isValidUuid(subjectId)) planQuery = planQuery.eq("subject_id", subjectId);
 
-  const [plansRes, teachersRes, classesRes, subjectsRes] = await Promise.all([
-    planQuery.returns<PlanRow[]>(),
-    auth.supabase
-      .from("teachers")
-      .select("id, full_name, emp_code")
-      .eq("school_id", schoolId)
-      .eq("is_active", true)
-      .order("full_name", { ascending: true })
-      .returns<{ id: string; full_name: string; emp_code: string | null }[]>(),
-    auth.supabase
-      .from("classes")
-      .select("id, name, section")
-      .eq("school_id", schoolId)
-      .eq("is_active", true)
-      .order("display_order", { ascending: true })
-      .order("name", { ascending: true })
-      .returns<{ id: string; name: string; section: string }[]>(),
-    auth.supabase
-      .from("subjects")
-      .select("id, name")
-      .eq("school_id", schoolId)
-      .eq("is_active", true)
-      .order("name", { ascending: true })
-      .returns<{ id: string; name: string }[]>(),
-  ]);
+  const [plansRes, teachersRes, classesRes, subjectsRes, profilesRes] =
+    await Promise.all([
+      planQuery.returns<PlanRow[]>(),
+      auth.supabase
+        .from("teachers")
+        .select("id, full_name, emp_code")
+        .eq("school_id", schoolId)
+        .eq("is_active", true)
+        .order("full_name", { ascending: true })
+        .returns<{ id: string; full_name: string; emp_code: string | null }[]>(),
+      auth.supabase
+        .from("classes")
+        .select("id, name, section")
+        .eq("school_id", schoolId)
+        .eq("is_active", true)
+        .order("display_order", { ascending: true })
+        .order("name", { ascending: true })
+        .returns<{ id: string; name: string; section: string }[]>(),
+      auth.supabase
+        .from("subjects")
+        .select("id, name")
+        .eq("school_id", schoolId)
+        .eq("is_active", true)
+        .order("name", { ascending: true })
+        .returns<{ id: string; name: string }[]>(),
+      auth.supabase
+        .from("user_profiles")
+        .select("id, full_name")
+        .eq("school_id", schoolId)
+        .returns<{ id: string; full_name: string }[]>(),
+    ]);
 
   if (plansRes.error) {
     return NextResponse.json(
@@ -102,9 +112,16 @@ export async function GET(request: Request) {
   const subjectMap = new Map(
     (subjectsRes.data ?? []).map((s) => [s.id, s.name])
   );
+  const profileMap = new Map(
+    (profilesRes.data ?? []).map((pr) => [pr.id, pr.full_name])
+  );
 
   const allPlans: LessonPlanItem[] = (plansRes.data ?? []).map((p) => ({
     ...p,
+    review_status: p.review_status || "pending",
+    reviewed_by_name: p.reviewed_by
+      ? profileMap.get(p.reviewed_by) ?? null
+      : null,
     teacher_name: teacherMap.get(p.teacher_id) ?? "Teacher",
     class_label: classMap.get(p.class_id) ?? "Class",
     subject_name: subjectMap.get(p.subject_id) ?? "Subject",
@@ -115,6 +132,9 @@ export async function GET(request: Request) {
     completed: allPlans.filter((p) => p.status === "completed").length,
     in_progress: allPlans.filter((p) => p.status === "in_progress").length,
     planned: allPlans.filter((p) => p.status === "planned").length,
+    approved: allPlans.filter((p) => p.review_status === "approved").length,
+    needs_revision: allPlans.filter((p) => p.review_status === "needs_revision")
+      .length,
   };
 
   const filtered = LESSON_PLAN_STATUSES.includes(status as LessonPlanStatus)
@@ -245,7 +265,7 @@ export async function POST(request: Request) {
       status,
     })
     .select(
-      "id, teacher_id, class_id, subject_id, plan_type, start_date, end_date, title, objectives, status, created_at, updated_at"
+      "id, teacher_id, class_id, subject_id, plan_type, start_date, end_date, title, objectives, status, review_status, reviewed_by, reviewed_at, reviewer_remarks, created_at, updated_at"
     )
     .single();
 

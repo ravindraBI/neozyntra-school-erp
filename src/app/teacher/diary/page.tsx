@@ -30,6 +30,8 @@ interface PlanItem {
   title: string;
   start_date: string;
   status: string;
+  review_status?: string | null;
+  reviewer_remarks?: string | null;
 }
 
 interface NoticeItem {
@@ -457,33 +459,60 @@ export default function TeacherDiaryPage() {
           {loading ? (
             <Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-400" />
           ) : (
-            plans.map((p) => (
-              <div key={p.id} className="erp-card flex items-center justify-between gap-2 rounded-2xl p-3.5 text-xs">
-                <div>
-                  <p className="font-bold text-slate-900">{p.title}</p>
-                  <p className="text-slate-500">
-                    {p.class_label} · {p.subject_name} · {formatShortDate(p.start_date)}
-                  </p>
+            plans.map((p) => {
+              const reviewKey = p.review_status || "pending";
+              return (
+              <div key={p.id} className="erp-card space-y-2 rounded-2xl p-3.5 text-xs">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <p className="font-bold text-slate-900">{p.title}</p>
+                    <p className="text-slate-500">
+                      {p.class_label} · {p.subject_name} · {formatShortDate(p.start_date)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch("/api/teacher/lesson-plans", {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          id: p.id,
+                          status: NEXT_STATUS[p.status] ?? "in_progress",
+                        }),
+                      });
+                      await loadData();
+                    }}
+                    className="shrink-0 rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold capitalize text-indigo-700"
+                  >
+                    {p.status.replace("_", " ")}
+                  </button>
                 </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await fetch("/api/teacher/lesson-plans", {
-                      method: "PATCH",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        id: p.id,
-                        status: NEXT_STATUS[p.status] ?? "in_progress",
-                      }),
-                    });
-                    await loadData();
-                  }}
-                  className="shrink-0 rounded-full bg-indigo-50 px-2.5 py-1 text-[10px] font-bold capitalize text-indigo-700"
-                >
-                  {p.status.replace("_", " ")}
-                </button>
+                <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                      reviewKey === "approved"
+                        ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        : reviewKey === "needs_revision"
+                          ? "border-rose-200 bg-rose-50 text-rose-700"
+                          : "border-slate-200 bg-slate-100 text-slate-600"
+                    }`}
+                  >
+                    {reviewKey === "approved"
+                      ? "Approved"
+                      : reviewKey === "needs_revision"
+                        ? "Needs Revision"
+                        : "Pending Review"}
+                  </span>
+                </div>
+                {p.reviewer_remarks && (
+                  <p className="rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1.5 text-[11px] text-amber-900">
+                    <strong>Supervisor Remark:</strong> {p.reviewer_remarks}
+                  </p>
+                )}
               </div>
-            ))
+              );
+            })
           )}
         </div>
       )}

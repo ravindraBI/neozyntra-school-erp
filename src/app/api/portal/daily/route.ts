@@ -148,13 +148,15 @@ export async function GET(request: Request) {
         }),
     supabaseAdmin
       .from("notices")
-      .select("id, title, body, audience, class_id, priority, is_pinned, created_at")
+      .select(
+        "id, title, body, audience, class_id, priority, is_pinned, ref_no, expires_at, created_at"
+      )
       .eq("school_id", school.id)
       .eq("academic_session_id", activeSession.id)
       .order("is_pinned", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(40)
-      .returns<PortalNoticeItem[]>(),
+      .returns<(PortalNoticeItem & { ref_no?: string | null; expires_at?: string | null })[]>(),
     supabaseAdmin
       .from("school_calendar")
       .select("id, title, event_type, start_date, end_date, audience, description")
@@ -236,11 +238,12 @@ export async function GET(request: Request) {
     completion_status: d.completion_status,
   }));
 
-  // Strictly exclude staff/teachers notices
+  // Strictly exclude staff/teachers notices and past-expiry notices in /portal
   const notices = (noticesRes.data ?? []).filter(
     (n) =>
-      n.audience === "all" ||
-      (n.audience === "class" && child.class_id && n.class_id === child.class_id)
+      (!n.expires_at || n.expires_at >= todayDate) &&
+      (n.audience === "all" ||
+        (n.audience === "class" && child.class_id && n.class_id === child.class_id))
   );
 
   const holidays: PortalCalendarHoliday[] = (calendarRes.data ?? [])
