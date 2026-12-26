@@ -12,8 +12,14 @@ import type {
   StaffAttendanceSummary,
 } from "@/types/attendance";
 
-const READ_ROLES = ["school_admin", "staff", "teacher"] as const;
-const WRITE_ROLES = ["school_admin"] as const;
+const READ_ROLES = [
+  "school_admin",
+  "supervisor",
+  "clerk",
+  "staff",
+  "teacher",
+] as const;
+const WRITE_ROLES = ["school_admin", "supervisor"] as const;
 
 function computeStaffSummary(
   rows: { status: StaffAttendanceStatus | null }[]

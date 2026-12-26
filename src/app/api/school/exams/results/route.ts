@@ -3,7 +3,7 @@ import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { computeExamResults } from "@/lib/exams/results-server";
 import { isValidUuid } from "@/lib/super-admin/validation";
 
-const RESULTS_ROLES = ["school_admin", "teacher"] as const;
+const RESULTS_ROLES = ["school_admin", "supervisor", "teacher"] as const;
 
 export async function GET(request: Request) {
   const auth = await requireSchoolUser(RESULTS_ROLES);

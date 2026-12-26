@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ChevronDown, Sparkles } from "lucide-react";
 import { getPlanMeta } from "@/components/super-admin/helpers";
+import { canAccessDashboardPath } from "@/lib/auth/rbac";
 import { toTitleCase } from "@/lib/format/text";
 import { DASHBOARD_NAV_GROUPS } from "./navigation";
 import { useSchoolContext } from "./SchoolContextProvider";
@@ -42,8 +43,15 @@ interface SidebarProps {
 
 export function Sidebar({ onNavigate }: SidebarProps) {
   const pathname = usePathname();
-  const { school, activeSession, subscription } = useSchoolContext();
+  const { school, activeSession, subscription, profile } = useSchoolContext();
   const [logoFailed, setLogoFailed] = useState(false);
+
+  const visibleGroups = DASHBOARD_NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((item) =>
+      canAccessDashboardPath(profile.role, item.href)
+    ),
+  })).filter((g) => g.items.length > 0);
 
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => {
     const defaults: Record<string, boolean> = {};
@@ -136,7 +144,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         aria-label="School ERP Navigation"
         className="sidebar-scroll relative flex-1 space-y-3 overflow-y-auto px-3 py-4"
       >
-        {DASHBOARD_NAV_GROUPS.map((group) => {
+        {visibleGroups.map((group) => {
           const isOpen = openGroups[group.id] ?? true;
           const groupHasActive = group.items.some((item) =>
             isNavItemActive(pathname, item.href)

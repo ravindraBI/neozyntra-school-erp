@@ -119,23 +119,23 @@ export function PrintableReportCardView({
 
   return (
     <div className="space-y-6">
-      <style>{`@media print { @page { size: A4 portrait; margin: 7mm; } }`}</style>
+      <style>{`@media print { @page { size: A4 portrait; margin: 7mm; } body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; background: #ffffff !important; } }`}</style>
 
-      {/* Non-printable Action Bar */}
-      <div className="mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-xs print:hidden">
-        <div>
-          <p className="text-sm font-bold text-slate-900">
+      {/* Non-printable Sticky Action Toolbar */}
+      <div className="sticky top-2 z-30 mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-md backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95 print:hidden sm:px-5">
+        <div className="min-w-0">
+          <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
             {targetStudents.length} Progress Report Card
             {targetStudents.length === 1 ? "" : "s"} Ready
           </p>
-          <p className="text-xs text-slate-500">
+          <p className="truncate text-xs text-slate-500 dark:text-slate-400">
             {data.exam.name} · {data.classItem.name} - {data.classItem.section}
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex shrink-0 gap-2">
           <Link
             href={backHref}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             <span>{backLabel}</span>
@@ -143,7 +143,7 @@ export function PrintableReportCardView({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#0F172A] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
           >
             <Printer className="h-3.5 w-3.5" />
             <span>Print / Save PDF</span>
@@ -164,10 +164,14 @@ export function PrintableReportCardView({
           return (
             <article
               key={student.student_id}
-              className={`mx-auto w-full max-w-[210mm] bg-white p-3 text-slate-900 shadow-sm print:max-w-none print:p-0 print:shadow-none ${
+              className={`print-paper mx-auto w-full max-w-[210mm] overflow-hidden rounded-xl bg-white p-3 text-slate-900 shadow-md ring-1 ring-slate-200 print:max-w-none print:rounded-none print:p-0 print:shadow-none print:ring-0 [print-color-adjust:exact] [-webkit-print-color-adjust:exact] ${
                 !isLast ? "break-after-page" : ""
               }`}
-              style={{ pageBreakAfter: !isLast ? "always" : "auto" }}
+              style={{
+                pageBreakAfter: !isLast ? "always" : "auto",
+                backgroundColor: "#ffffff",
+                color: "#0f172a",
+              }}
             >
               {/* Formal Double-Border Frame */}
               <div className="border-[3px] border-double border-slate-900 p-5 print:p-6">
@@ -270,132 +274,154 @@ export function PrintableReportCardView({
                   </div>
                 </div>
 
-                {/* Marks Table */}
-                <table className="mt-4 w-full border-collapse border border-slate-800 text-xs">
-                  <thead>
-                    <tr className="bg-slate-100 text-slate-900">
-                      <th className="border border-slate-700 px-2.5 py-2 text-left font-bold">
-                        Subject
-                      </th>
-                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
-                        Max Th.
-                      </th>
-                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
-                        Max Pr.
-                      </th>
-                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
-                        Max Tot.
-                      </th>
-                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
-                        Theory
-                      </th>
-                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
-                        Practical
-                      </th>
-                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
-                        Obtained
-                      </th>
-                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
-                        Grade
-                      </th>
-                      <th className="border border-slate-700 px-2 py-2 text-center font-bold">
-                        Status
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {student.subjects.map((sub) => {
-                      const excluded =
-                        !sub.include_in_total ||
-                        !sub.include_in_percentage ||
-                        !sub.include_in_result;
-                      return (
-                        <tr key={sub.schedule_id}>
-                          <td className="border border-slate-700 px-2.5 py-2 font-semibold">
-                            {sub.subject_name}
-                            {excluded ? "*" : ""}
-                          </td>
-                          <td className="border border-slate-700 px-2 py-2 text-center font-mono">
-                            {sub.max_theory}
-                          </td>
-                          <td className="border border-slate-700 px-2 py-2 text-center font-mono">
-                            {sub.max_practical}
-                          </td>
-                          <td className="border border-slate-700 px-2 py-2 text-center font-mono font-semibold">
-                            {sub.max_total}
-                          </td>
-                          <td className="border border-slate-700 px-2 py-2 text-center font-mono">
-                            {!sub.entered
+                {/* Marks Table (Responsive Scroll Wrapper on Mobile, Full Width on Print) */}
+                <div className="mt-4 overflow-x-auto print:overflow-visible">
+                  <table className="w-full min-w-[650px] border-collapse border border-slate-800 text-xs print:min-w-0">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-900">
+                        <th className="border border-slate-700 px-2.5 py-2 text-left font-bold">
+                          Subject
+                        </th>
+                        <th className="border border-slate-700 px-1.5 py-2 text-center font-bold">
+                          Max Th.
+                        </th>
+                        <th className="border border-slate-700 px-1.5 py-2 text-center font-bold">
+                          Max Pr.
+                        </th>
+                        <th className="border border-slate-700 px-1.5 py-2 text-center font-bold">
+                          Max Tot.
+                        </th>
+                        <th className="border border-slate-700 px-1.5 py-2 text-center font-bold">
+                          Theory
+                        </th>
+                        <th className="border border-slate-700 px-1.5 py-2 text-center font-bold">
+                          Practical
+                        </th>
+                        <th className="border border-slate-700 px-1.5 py-2 text-center font-bold">
+                          Obtained
+                        </th>
+                        <th className="border border-slate-700 px-1.5 py-2 text-center font-bold">
+                          %
+                        </th>
+                        <th className="border border-slate-700 px-1.5 py-2 text-center font-bold">
+                          Grade
+                        </th>
+                        <th className="border border-slate-700 px-1.5 py-2 text-center font-bold">
+                          Status
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {student.subjects.map((sub) => {
+                        const excluded =
+                          !sub.include_in_total ||
+                          !sub.include_in_percentage ||
+                          !sub.include_in_result;
+                        const subPct =
+                          sub.entered &&
+                          !sub.is_absent &&
+                          sub.max_total > 0 &&
+                          sub.total_marks !== null
+                            ? `${((sub.total_marks / sub.max_total) * 100).toFixed(1)}%`
+                            : !sub.entered
                               ? "—"
                               : sub.is_absent
                                 ? "AB"
-                                : sub.theory_marks ?? 0}
-                          </td>
-                          <td className="border border-slate-700 px-2 py-2 text-center font-mono">
-                            {!sub.entered
-                              ? "—"
-                              : sub.max_practical === 0
+                                : "—";
+                        return (
+                          <tr key={sub.schedule_id}>
+                            <td className="border border-slate-700 px-2.5 py-2 font-semibold">
+                              {sub.subject_name}
+                              {excluded ? "*" : ""}
+                            </td>
+                            <td className="border border-slate-700 px-1.5 py-2 text-center font-mono">
+                              {sub.max_theory}
+                            </td>
+                            <td className="border border-slate-700 px-1.5 py-2 text-center font-mono">
+                              {sub.max_practical}
+                            </td>
+                            <td className="border border-slate-700 px-1.5 py-2 text-center font-mono font-semibold">
+                              {sub.max_total}
+                            </td>
+                            <td className="border border-slate-700 px-1.5 py-2 text-center font-mono">
+                              {!sub.entered
                                 ? "—"
                                 : sub.is_absent
                                   ? "AB"
-                                  : sub.practical_marks ?? 0}
-                          </td>
-                          <td className="border border-slate-700 px-2 py-2 text-center font-mono font-bold">
-                            {!sub.entered
-                              ? "—"
-                              : sub.is_absent
-                                ? "AB"
-                                : sub.total_marks}
-                          </td>
-                          <td className="border border-slate-700 px-2 py-2 text-center font-mono font-bold">
-                            {sub.grade || "—"}
-                          </td>
-                          <td className="border border-slate-700 px-2 py-2 text-center font-semibold">
-                            {!sub.entered
-                              ? "Pending"
-                              : sub.is_absent
-                                ? "AB"
-                                : sub.passed
-                                  ? "Pass"
-                                  : "Fail"}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                    <tr className="bg-slate-100 font-bold">
-                      <td
-                        colSpan={3}
-                        className="border border-slate-700 px-2.5 py-2 text-right uppercase"
-                      >
-                        Grand Total
-                      </td>
-                      <td className="border border-slate-700 px-2 py-2 text-center font-mono">
-                        {student.totalMax}
-                      </td>
-                      <td
-                        colSpan={2}
-                        className="border border-slate-700 px-2 py-2 text-center text-[11px]"
-                      >
-                        {student.percentage.toFixed(2)}%
-                      </td>
-                      <td className="border border-slate-700 px-2 py-2 text-center font-mono">
-                        {student.totalObtained}
-                      </td>
-                      <td className="border border-slate-700 px-2 py-2 text-center font-mono">
-                        {student.overallGrade}
-                      </td>
-                      <td className="border border-slate-700 px-2 py-2 text-center uppercase">
-                        {student.resultStatus === "PASS"
-                          ? "PASS"
-                          : student.resultStatus === "INCOMPLETE"
-                            ? "INCOMPLETE"
-                            : student.resultStatus === "PENDING"
-                              ? "PENDING"
-                              : "NEEDS IMP."}
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                                  : sub.theory_marks ?? 0}
+                            </td>
+                            <td className="border border-slate-700 px-1.5 py-2 text-center font-mono">
+                              {!sub.entered
+                                ? "—"
+                                : sub.max_practical === 0
+                                  ? "—"
+                                  : sub.is_absent
+                                    ? "AB"
+                                    : sub.practical_marks ?? 0}
+                            </td>
+                            <td className="border border-slate-700 px-1.5 py-2 text-center font-mono font-bold">
+                              {!sub.entered
+                                ? "—"
+                                : sub.is_absent
+                                  ? "AB"
+                                  : sub.total_marks}
+                            </td>
+                            <td className="border border-slate-700 px-1.5 py-2 text-center font-mono">
+                              {subPct}
+                            </td>
+                            <td className="border border-slate-700 px-1.5 py-2 text-center font-mono font-bold">
+                              {sub.grade || "—"}
+                            </td>
+                            <td className="border border-slate-700 px-1.5 py-2 text-center font-semibold">
+                              {!sub.entered
+                                ? "Pending"
+                                : sub.is_absent
+                                  ? "AB"
+                                  : sub.passed
+                                    ? "Pass"
+                                    : "Fail"}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      <tr className="bg-slate-100 font-bold">
+                        <td
+                          colSpan={3}
+                          className="border border-slate-700 px-2.5 py-2 text-right uppercase"
+                        >
+                          Grand Total
+                        </td>
+                        <td className="border border-slate-700 px-1.5 py-2 text-center font-mono">
+                          {student.totalMax}
+                        </td>
+                        <td
+                          colSpan={2}
+                          className="border border-slate-700 px-1.5 py-2 text-center text-slate-400"
+                        >
+                          —
+                        </td>
+                        <td className="border border-slate-700 px-1.5 py-2 text-center font-mono">
+                          {student.totalObtained}
+                        </td>
+                        <td className="border border-slate-700 px-1.5 py-2 text-center font-mono">
+                          {student.percentage.toFixed(2)}%
+                        </td>
+                        <td className="border border-slate-700 px-1.5 py-2 text-center font-mono">
+                          {student.overallGrade}
+                        </td>
+                        <td className="border border-slate-700 px-1.5 py-2 text-center uppercase">
+                          {student.resultStatus === "PASS"
+                            ? "PASS"
+                            : student.resultStatus === "INCOMPLETE"
+                              ? "INCOMPLETE"
+                              : student.resultStatus === "PENDING"
+                                ? "PENDING"
+                                : "NEEDS IMP."}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
 
                 {hasExcluded && (
                   <p className="mt-1.5 text-[9.5px] italic text-slate-600">

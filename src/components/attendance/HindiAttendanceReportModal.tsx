@@ -14,6 +14,7 @@ interface HindiAttendanceReportModalProps {
   leave: number;
   late: number;
   reportText: string;
+  isUnsaved?: boolean;
 }
 
 export function HindiAttendanceReportModal({
@@ -27,6 +28,7 @@ export function HindiAttendanceReportModal({
   leave,
   late,
   reportText,
+  isUnsaved = false,
 }: HindiAttendanceReportModalProps) {
   const [copied, setCopied] = useState(false);
 
@@ -71,13 +73,28 @@ export function HindiAttendanceReportModal({
         onClick={(e) => e.stopPropagation()}
         className="w-full max-w-lg overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl dark:border-slate-800 dark:bg-[#111827]"
       >
-        <div className="flex items-center justify-between border-b border-slate-100 bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-4 text-white">
+        <div
+          className={`flex items-center justify-between border-b border-slate-100 px-5 py-4 text-white ${
+            isUnsaved
+              ? "bg-gradient-to-r from-amber-500 to-orange-500"
+              : "bg-gradient-to-r from-emerald-600 to-teal-600"
+          }`}
+        >
           <div>
             <p className="text-sm font-extrabold tracking-tight">
-              Attendance Saved — दैनिक उपस्थिति रिपोर्ट
+              {isUnsaved
+                ? "Attendance Preview (Unsaved) — दैनिक उपस्थिति रिपोर्ट"
+                : "Attendance Saved — दैनिक उपस्थिति रिपोर्ट"}
             </p>
-            <p className="text-[11px] font-medium text-emerald-100">
-              {classLabel} · Ready to share on class WhatsApp group
+            <p
+              className={`text-[11px] font-medium ${
+                isUnsaved ? "text-amber-50" : "text-emerald-100"
+              }`}
+            >
+              {classLabel} ·{" "}
+              {isUnsaved
+                ? "Preview only — save attendance to persist records"
+                : "Ready to share on class WhatsApp group"}
             </p>
           </div>
           <button
@@ -157,15 +174,15 @@ export function HindiAttendanceReportModal({
             <button
               type="button"
               onClick={handleShareWhatsApp}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#25D366] px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#1ebe5a] active:scale-[0.98]"
+              className="inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#25D366] px-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#1ebe5a] active:scale-[0.98]"
             >
-              <MessageCircle className="h-4 w-4" />
-              Share on WhatsApp Group
+              <MessageCircle className="h-4 w-4 shrink-0" />
+              <span>Share on WhatsApp</span>
             </button>
             <button
               type="button"
               onClick={() => void handleCopy()}
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-extrabold text-white shadow-sm transition active:scale-[0.98] ${
+              className={`inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl px-3 text-xs font-extrabold text-white shadow-sm transition active:scale-[0.98] ${
                 copied
                   ? "bg-emerald-600"
                   : "bg-[#0F172A] hover:bg-slate-800 dark:bg-indigo-600 dark:hover:bg-indigo-500"
@@ -173,13 +190,13 @@ export function HindiAttendanceReportModal({
             >
               {copied ? (
                 <>
-                  <Check className="h-4 w-4" />
-                  Copied!
+                  <Check className="h-4 w-4 shrink-0" />
+                  <span>Copied!</span>
                 </>
               ) : (
                 <>
-                  <Copy className="h-4 w-4" />
-                  Copy Report
+                  <Copy className="h-4 w-4 shrink-0" />
+                  <span>Copy Report</span>
                 </>
               )}
             </button>

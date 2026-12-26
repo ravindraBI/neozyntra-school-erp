@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
+import { stripSensitiveStudentFieldsForClerk } from "@/lib/auth/rbac";
 import { computeAttendancePercentage } from "@/lib/attendance/format";
 import {
   getGradeFromPercentage,
@@ -428,11 +429,17 @@ export async function GET(request: Request, context: RouteContext) {
     });
   }
 
-  const masked = maskAadhaar(rawStudent.aadhaar_no);
+  const isClerk = auth.profile.role === "clerk";
+  const masked = isClerk ? null : maskAadhaar(rawStudent.aadhaar_no);
+  const safeStudentBase = isClerk
+    ? stripSensitiveStudentFieldsForClerk(rawStudent)
+    : {
+        ...rawStudent,
+        aadhaar_no: isAdmin ? rawStudent.aadhaar_no : masked,
+      };
   const response: StudentOverviewResponse = {
     student: {
-      ...rawStudent,
-      aadhaar_no: isAdmin ? rawStudent.aadhaar_no : masked,
+      ...(safeStudentBase as StudentRecord),
       aadhaar_masked: masked,
       aadhaar_restricted: !isAdmin,
     },

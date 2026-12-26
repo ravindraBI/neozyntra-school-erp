@@ -7,7 +7,7 @@ import { validateMarksSavePayload } from "@/lib/exams/validation";
 import { isValidUuid } from "@/lib/super-admin/validation";
 import type { MarksEntryGetResponse, MarksEntryRow } from "@/types/exams";
 
-const MARKS_ROLES = ["school_admin", "teacher"] as const;
+const MARKS_ROLES = ["school_admin", "supervisor", "teacher"] as const;
 
 export async function GET(request: Request) {
   const auth = await requireSchoolUser(MARKS_ROLES);

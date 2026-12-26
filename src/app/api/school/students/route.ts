@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
+import { stripSensitiveStudentFieldsForClerk } from "@/lib/auth/rbac";
 import { resolveSchoolSession } from "@/lib/school/active-session";
 import { isValidUuid } from "@/lib/super-admin/validation";
 import {
@@ -263,7 +264,17 @@ export async function GET(request: Request) {
 
   const total = filtered.length;
   const start = (page - 1) * pageSize;
-  const paged = filtered.slice(start, start + pageSize);
+  const isClerk = auth.profile.role === "clerk";
+  const paged = filtered.slice(start, start + pageSize).map((item) =>
+    isClerk
+      ? ({
+          ...stripSensitiveStudentFieldsForClerk(item),
+          aadhaar_masked: null,
+          has_aadhaar: false,
+          has_bank: false,
+        } as unknown as StudentDirectoryItem)
+      : item
+  );
 
   const response: StudentsListResponse = {
     students: paged,

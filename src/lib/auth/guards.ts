@@ -113,8 +113,11 @@ export const requireActiveSchoolContext = cache(
       redirect("/teacher");
     }
 
+    if (profileRow.is_active === false) {
+      redirect("/login?error=account_deactivated");
+    }
+
     if (
-      profileRow.is_active === false ||
       !profileRow.school_id ||
       !isUserRole(profileRow.role) ||
       !isSchoolRole(profileRow.role)

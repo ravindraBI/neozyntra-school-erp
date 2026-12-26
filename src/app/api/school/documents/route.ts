@@ -60,7 +60,12 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireSchoolUser(["school_admin", "staff", "accountant"]);
+  const auth = await requireSchoolUser([
+    "school_admin",
+    "clerk",
+    "staff",
+    "accountant",
+  ]);
   if (!auth.authorized) return auth.response;
 
   const contentType = request.headers.get("content-type") ?? "";

@@ -17,7 +17,13 @@ import type {
   StudentAttendanceStatus,
 } from "@/types/attendance";
 
-const READ_ROLES = ["school_admin", "teacher", "staff"] as const;
+const READ_ROLES = [
+  "school_admin",
+  "supervisor",
+  "clerk",
+  "teacher",
+  "staff",
+] as const;
 
 export async function GET(request: Request) {
   const auth = await requireSchoolUser(READ_ROLES);

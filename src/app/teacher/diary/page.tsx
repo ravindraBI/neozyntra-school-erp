@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import { AlertCircle, CheckCircle2, Loader2, Plus, Trash2 } from "lucide-react";
@@ -60,6 +60,7 @@ export default function TeacherDiaryPage() {
   const [tab, setTab] = useState<"logbook" | "plans" | "notices">(initialTab);
   const [classes, setClasses] = useState<Opt[]>([]);
   const [subjects, setSubjects] = useState<Opt[]>([]);
+  const [classSubjectIds, setClassSubjectIds] = useState<Record<string, string[]>>({});
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [plans, setPlans] = useState<PlanItem[]>([]);
   const [notices, setNotices] = useState<NoticeItem[]>([]);
@@ -107,6 +108,7 @@ export default function TeacherDiaryPage() {
     notices?: NoticeItem[];
     classes?: Opt[];
     subjects?: Opt[];
+    classSubjectIds?: Record<string, string[]>;
   }>(diaryKey);
 
   useEffect(() => {
@@ -117,20 +119,39 @@ export default function TeacherDiaryPage() {
     if (!swrDiary) return;
     if (swrDiary.classes) setClasses(swrDiary.classes);
     if (swrDiary.subjects) setSubjects(swrDiary.subjects);
+    if (swrDiary.classSubjectIds) setClassSubjectIds(swrDiary.classSubjectIds);
+    const map = swrDiary.classSubjectIds ?? {};
+    const allSubs = swrDiary.subjects ?? [];
+    const pickFirstSubject = (cid: string, current: string) => {
+      const mapped = map[cid];
+      const pool =
+        mapped && mapped.length > 0
+          ? allSubs.filter((s) => mapped.includes(s.id))
+          : allSubs;
+      const list = pool.length > 0 ? pool : allSubs;
+      if (current && list.some((s) => s.id === current)) return current;
+      return list[0]?.id || "";
+    };
     if (tab === "logbook") {
       setLogs(swrDiary.entries ?? []);
-      setLogForm((f) => ({
-        ...f,
-        class_id: f.class_id || swrDiary.classes?.[0]?.id || "",
-        subject_id: f.subject_id || swrDiary.subjects?.[0]?.id || "",
-      }));
+      setLogForm((f) => {
+        const nextClass = f.class_id || swrDiary.classes?.[0]?.id || "";
+        return {
+          ...f,
+          class_id: nextClass,
+          subject_id: pickFirstSubject(nextClass, f.subject_id),
+        };
+      });
     } else if (tab === "plans") {
       setPlans(swrDiary.plans ?? []);
-      setPlanForm((f) => ({
-        ...f,
-        class_id: f.class_id || swrDiary.classes?.[0]?.id || "",
-        subject_id: f.subject_id || swrDiary.subjects?.[0]?.id || "",
-      }));
+      setPlanForm((f) => {
+        const nextClass = f.class_id || swrDiary.classes?.[0]?.id || "";
+        return {
+          ...f,
+          class_id: nextClass,
+          subject_id: pickFirstSubject(nextClass, f.subject_id),
+        };
+      });
     } else {
       setNotices(swrDiary.notices ?? []);
       setNoticeForm((f) => ({
@@ -139,6 +160,26 @@ export default function TeacherDiaryPage() {
       }));
     }
   }, [swrDiary, tab]);
+
+  const getSubjectsForClass = useMemo(() => {
+    return (cid: string): Opt[] => {
+      const mapped = classSubjectIds[cid];
+      if (mapped && mapped.length > 0) {
+        const filtered = subjects.filter((s) => mapped.includes(s.id));
+        if (filtered.length > 0) return filtered;
+      }
+      return subjects;
+    };
+  }, [classSubjectIds, subjects]);
+
+  const logSubjects = useMemo(
+    () => getSubjectsForClass(logForm.class_id),
+    [getSubjectsForClass, logForm.class_id]
+  );
+  const planSubjects = useMemo(
+    () => getSubjectsForClass(planForm.class_id),
+    [getSubjectsForClass, planForm.class_id]
+  );
 
   const loadData = async () => {
     await mutateDiary();
@@ -256,7 +297,17 @@ export default function TeacherDiaryPage() {
               <select
                 required
                 value={logForm.class_id}
-                onChange={(e) => setLogForm((f) => ({ ...f, class_id: e.target.value }))}
+                onChange={(e) => {
+                  const nextClass = e.target.value;
+                  const nextPool = getSubjectsForClass(nextClass);
+                  setLogForm((f) => ({
+                    ...f,
+                    class_id: nextClass,
+                    subject_id: nextPool.some((s) => s.id === f.subject_id)
+                      ? f.subject_id
+                      : nextPool[0]?.id || "",
+                  }));
+                }}
                 className="rounded-xl border border-slate-200 px-2 py-2 text-xs"
               >
                 {classes.map((c) => (
@@ -271,7 +322,7 @@ export default function TeacherDiaryPage() {
                 onChange={(e) => setLogForm((f) => ({ ...f, subject_id: e.target.value }))}
                 className="rounded-xl border border-slate-200 px-2 py-2 text-xs"
               >
-                {subjects.map((s) => (
+                {logSubjects.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>
@@ -355,7 +406,17 @@ export default function TeacherDiaryPage() {
               <select
                 required
                 value={planForm.class_id}
-                onChange={(e) => setPlanForm((f) => ({ ...f, class_id: e.target.value }))}
+                onChange={(e) => {
+                  const nextClass = e.target.value;
+                  const nextPool = getSubjectsForClass(nextClass);
+                  setPlanForm((f) => ({
+                    ...f,
+                    class_id: nextClass,
+                    subject_id: nextPool.some((s) => s.id === f.subject_id)
+                      ? f.subject_id
+                      : nextPool[0]?.id || "",
+                  }));
+                }}
                 className="rounded-xl border border-slate-200 px-2 py-2 text-xs"
               >
                 {classes.map((c) => (
@@ -370,7 +431,7 @@ export default function TeacherDiaryPage() {
                 onChange={(e) => setPlanForm((f) => ({ ...f, subject_id: e.target.value }))}
                 className="rounded-xl border border-slate-200 px-2 py-2 text-xs"
               >
-                {subjects.map((s) => (
+                {planSubjects.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
                   </option>

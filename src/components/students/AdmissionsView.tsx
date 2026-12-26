@@ -15,10 +15,13 @@ import {
   Lock,
   Plus,
   ShieldCheck,
+  UserPlus,
   Users,
+  Workflow,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { compressImageFile } from "@/lib/utils/compress-image";
+import { AdmissionsPipelineTab } from "./AdmissionsPipelineTab";
 import type { ClassDirectoryItem } from "@/types/academics";
 import {
   STUDENT_BLOOD_GROUPS,
@@ -58,8 +61,10 @@ function normalizeTenDigit(raw: string): string {
 
 export function AdmissionsView() {
   const { activeSessionId, activeSession, profile } = useSchoolContext();
-  const isSchoolAdmin = profile.role === "school_admin";
+  const isSchoolAdmin =
+    profile.role === "school_admin" || profile.role === "clerk";
 
+  const [mainTab, setMainTab] = useState<"pipeline" | "direct">("pipeline");
   const [tab, setTab] = useState<AdmTab>("basic");
   const [classes, setClasses] = useState<ClassDirectoryItem[]>([]);
   const [isLoadingClasses, setIsLoadingClasses] = useState(true);
@@ -390,15 +395,15 @@ export function AdmissionsView() {
   const currentTabIdx = ADM_TABS.findIndex((t) => t.key === tab);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="mx-auto max-w-6xl space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            New Student Admission
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+            Admissions &amp; Pipeline
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            MP-ready admission form organized cleanly into 4 compact sections
-            with auto photo compression and phone-based sibling linking.
+            Track multi-stage registrations with fee receipts and 1-click
+            student conversion, or use the quick direct admission form.
           </p>
         </div>
 
@@ -411,11 +416,42 @@ export function AdmissionsView() {
         </Link>
       </div>
 
+      {isSchoolAdmin && (
+        <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+          <button
+            type="button"
+            onClick={() => setMainTab("pipeline")}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+              mainTab === "pipeline"
+                ? "bg-[#0F172A] text-white shadow-xs dark:bg-indigo-600"
+                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            <Workflow className="h-4 w-4" />
+            <span>Admissions Pipeline</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMainTab("direct")}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold transition sm:text-sm ${
+              mainTab === "direct"
+                ? "bg-[#0F172A] text-white shadow-xs dark:bg-indigo-600"
+                : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>Quick Direct Admission</span>
+          </button>
+        </div>
+      )}
+
       {!isSchoolAdmin ? (
         <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <Lock className="h-4 w-4 shrink-0 text-amber-600" />
-          <span>Only School Admin accounts can admit new students.</span>
+          <span>Only School Admin or Clerk accounts can manage admissions.</span>
         </div>
+      ) : mainTab === "pipeline" ? (
+        <AdmissionsPipelineTab />
       ) : success ? (
         <section className="erp-card space-y-5 rounded-2xl border-emerald-200 p-6 sm:p-8">
           <div className="flex items-start gap-3">

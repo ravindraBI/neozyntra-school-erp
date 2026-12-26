@@ -235,3 +235,69 @@ html.dark main section.text-white .text-slate-300 {
     background-color: #ffffff !important;
   }
 }
+
+/* Force crisp light printable paper even when Dark Mode is active */
+.print-paper,
+html.dark .print-paper,
+html.dark main .print-paper {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+html.dark .print-paper .bg-white,
+html.dark main .print-paper .bg-white {
+  background-color: #ffffff !important;
+}
+html.dark .print-paper .bg-slate-50,
+html.dark .print-paper .bg-slate-50\/70,
+html.dark main .print-paper .bg-slate-50,
+html.dark main .print-paper .bg-slate-50\/70 {
+  background-color: #f8fafc !important;
+}
+html.dark .print-paper .bg-slate-100,
+html.dark main .print-paper .bg-slate-100 {
+  background-color: #f1f5f9 !important;
+}
+html.dark .print-paper .bg-slate-900,
+html.dark main .print-paper .bg-slate-900 {
+  background-color: #0f172a !important;
+}
+html.dark .print-paper .text-slate-900,
+html.dark .print-paper .text-slate-800,
+html.dark main .print-paper .text-slate-900,
+html.dark main .print-paper .text-slate-800 {
+  color: #0f172a !important;
+}
+html.dark .print-paper .text-slate-700,
+html.dark .print-paper .text-slate-600,
+html.dark main .print-paper .text-slate-700,
+html.dark main .print-paper .text-slate-600 {
+  color: #334155 !important;
+}
+html.dark .print-paper .text-slate-500,
+html.dark main .print-paper .text-slate-500 {
+  color: #64748b !important;
+}
+html.dark .print-paper .text-white,
+html.dark main .print-paper .text-white {
+  color: #ffffff !important;
+}
+html.dark .print-paper .border-slate-900,
+html.dark .print-paper .border-slate-800,
+html.dark .print-paper .border-slate-700,
+html.dark main .print-paper .border-slate-900,
+html.dark main .print-paper .border-slate-800,
+html.dark main .print-paper .border-slate-700 {
+  border-color: #334155 !important;
+}
+html.dark .print-paper .border-slate-300,
+html.dark .print-paper .border-slate-200,
+html.dark main .print-paper .border-slate-300,
+html.dark main .print-paper .border-slate-200 {
+  border-color: #cbd5e1 !important;
+}
+html.dark .print-paper tbody tr:hover,
+html.dark main .print-paper tbody tr:hover {
+  background-color: transparent !important;
+}

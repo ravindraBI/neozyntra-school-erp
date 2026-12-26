@@ -103,10 +103,19 @@ export function TeacherAppShell({
   const isActive = (href: string, exact = false) =>
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
+  const isPrintIsolated = pathname.startsWith("/teacher/report-cards");
+
   return (
     <TeacherCtx.Provider
       value={{ ...initialContext, refreshTick, triggerRefresh }}
     >
+      {isPrintIsolated ? (
+        <div className="min-h-screen bg-slate-100 p-2 sm:p-5 dark:bg-slate-950 print:bg-white print:p-0">
+          <div className="mx-auto w-full max-w-[216mm] print:max-w-none">
+            {children}
+          </div>
+        </div>
+      ) : (
       <div className="min-h-screen bg-[#F5F7FF] dark:bg-[#0B1120] print:bg-white">
         <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col bg-[#F5F7FF] dark:bg-[#0B1120] sm:shadow-2xl sm:shadow-slate-950/10 print:max-w-none print:bg-white print:shadow-none">
           {/* Clean Airy Native Header */}
@@ -266,6 +275,7 @@ export function TeacherAppShell({
           </nav>
         </div>
       </div>
+      )}
     </TeacherCtx.Provider>
   );
 }

@@ -1,4 +1,5 @@
 import { formatShortDate } from "@/components/super-admin/helpers";
+import { toTitleCase } from "@/lib/format/text";
 import type {
   StaffAttendanceStatus,
   StudentAttendanceStatus,
@@ -197,8 +198,9 @@ export function buildHindiDailyAttendanceReport(params: {
           })
           .join("\n");
 
+  const displaySchoolName = toTitleCase(params.schoolName) || params.schoolName;
   const lines = [
-    `🏫 *${params.schoolName.toUpperCase()}* 🏫`,
+    `🏫 *${displaySchoolName}* 🏫`,
     `📋 *दैनिक उपस्थिति रिपोर्ट (Daily Attendance Report)*`,
     `━━━━━━━━━━━━━━━━━━━━`,
     `📅 *दिनांक:* ${formattedDate}`,
@@ -229,7 +231,7 @@ export function buildHindiDailyAttendanceReport(params: {
     `*"शिक्षा सफलता की कुंजी है। नियमित रूप से विद्यालय आने से बच्चों के ज्ञान, अनुशासन और आत्मविश्वास में निरंतर वृद्धि होती है। सभी अभिभावकों से विनम्र अनुरोध है कि अपने बच्चों को प्रतिदिन समय पर विद्यालय अवश्य भेजें।"* 📚✨`,
     ``,
     `🙏 *सादर,*`,
-    `*${params.schoolName}*`
+    `*${displaySchoolName}*`
   );
 
   return lines.join("\n");

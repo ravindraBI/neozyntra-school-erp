@@ -1,5 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
+import {
+  CLERK_REDACTED_STUDENT_FIELDS,
+  stripSensitiveStudentFieldsForClerk,
+} from "@/lib/auth/rbac";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveSchoolSession } from "@/lib/school/active-session";
 import { validateStudentPatchPayload } from "@/lib/school/students-validation";
@@ -62,12 +66,17 @@ export async function GET(request: Request, context: RouteContext) {
   }
 
   const isAdmin = auth.profile.role === "school_admin";
-  const student: StudentRecord = isAdmin
-    ? studentRes.data
-    : {
-        ...studentRes.data,
-        aadhaar_no: maskAadhaar(studentRes.data.aadhaar_no),
-      };
+  const isClerk = auth.profile.role === "clerk";
+  const student = isClerk
+    ? (stripSensitiveStudentFieldsForClerk(
+        studentRes.data
+      ) as unknown as StudentRecord)
+    : isAdmin
+      ? studentRes.data
+      : ({
+          ...studentRes.data,
+          aadhaar_no: maskAadhaar(studentRes.data.aadhaar_no),
+        } as StudentRecord);
   const session = sessionRes.session;
 
   let enrollment: StudentEnrollmentRecord | null = null;
@@ -167,7 +176,7 @@ export async function GET(request: Request, context: RouteContext) {
 }
 
 export async function PATCH(request: Request, context: RouteContext) {
-  const auth = await requireSchoolUser(["school_admin"]);
+  const auth = await requireSchoolUser(["school_admin", "clerk"]);
   if (!auth.authorized) return auth.response;
 
   const { id } = await context.params;
@@ -190,7 +199,15 @@ export async function PATCH(request: Request, context: RouteContext) {
     return NextResponse.json({ error: validation.error }, { status: 400 });
   }
 
-  const { studentUpdates, enrollmentUpdates } = validation.data;
+  const { studentUpdates: rawStudentUpdates, enrollmentUpdates } =
+    validation.data;
+  // Clerks may edit general front-office student info but can NEVER overwrite sensitive restricted fields
+  const studentUpdates = { ...rawStudentUpdates };
+  if (auth.profile.role === "clerk") {
+    for (const key of CLERK_REDACTED_STUDENT_FIELDS) {
+      delete (studentUpdates as Record<string, unknown>)[key];
+    }
+  }
   const schoolId = auth.school.id;
 
   const { data: existing, error: fetchError } = await auth.supabase
@@ -378,9 +395,16 @@ export async function PATCH(request: Request, context: RouteContext) {
     },
   });
 
+  const safeResponseStudent =
+    auth.profile.role === "clerk"
+      ? (stripSensitiveStudentFieldsForClerk(
+          updatedStudent
+        ) as unknown as StudentRecord)
+      : updatedStudent;
+
   return NextResponse.json(
     {
-      student: updatedStudent,
+      student: safeResponseStudent,
       enrollment: updatedEnrollment,
       ...(auditError
         ? {

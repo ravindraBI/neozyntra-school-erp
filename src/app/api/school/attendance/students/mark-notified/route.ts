@@ -3,7 +3,7 @@ import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { resolveSchoolSession } from "@/lib/school/active-session";
 import { isValidIsoDate, isValidUuid } from "@/lib/super-admin/validation";
 
-const ALLOWED_ROLES = ["school_admin", "teacher"] as const;
+const ALLOWED_ROLES = ["school_admin", "supervisor", "teacher"] as const;
 
 export async function POST(request: Request) {
   const auth = await requireSchoolUser(ALLOWED_ROLES);

@@ -150,6 +150,8 @@ export function getAuthErrorMessage(
       return "Your user profile could not be found in the database. Please contact your administrator.";
     case "invalid_role":
       return "Your account has an unrecognized role. Please contact your administrator.";
+    case "account_deactivated":
+      return "Your account has been deactivated. Please contact your School Admin to reactivate access.";
     case "profile_error":
       return "Unable to verify your account profile right now. Please try signing in again or contact support.";
     case "session_expired":

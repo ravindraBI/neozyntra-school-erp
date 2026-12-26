@@ -86,6 +86,7 @@ export default function TeacherAttendancePage() {
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
 
   const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [reportIsUnsaved, setReportIsUnsaved] = useState(false);
   const [lastReportText, setLastReportText] = useState("");
   const [lastReportStats, setLastReportStats] = useState({
     total: 0,
@@ -322,6 +323,7 @@ export default function TeacherAttendancePage() {
 
       setIsDirty(false);
       setSavedMsg("Attendance saved successfully!");
+      setReportIsUnsaved(false);
       setLastReportText(report);
       setLastReportStats({
         total: counts.total,
@@ -332,7 +334,20 @@ export default function TeacherAttendancePage() {
         late: counts.late,
       });
       setReportModalOpen(true);
-      await mutateRoster();
+      if (rosterData) {
+        await mutateRoster(
+          {
+            ...rosterData,
+            students: rows.map((s) => ({
+              ...s,
+              status: draft[s.student_id] ?? s.status,
+            })),
+          },
+          { revalidate: true }
+        );
+      } else {
+        await mutateRoster();
+      }
     } finally {
       setSaving(false);
     }
@@ -382,6 +397,7 @@ export default function TeacherAttendancePage() {
       leave: counts.leave,
       late: counts.late,
     });
+    setReportIsUnsaved(isDirty);
     setReportModalOpen(true);
   }
 
@@ -556,13 +572,13 @@ export default function TeacherAttendancePage() {
       {/* Instant Student Search Bar */}
       {rows.length > 0 && (
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search by name, roll no, adm or scholar no..."
-            className="erp-card w-full rounded-2xl py-2.5 pl-9 pr-3 text-xs font-semibold text-slate-800 placeholder:font-normal placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            className="w-full rounded-2xl border border-slate-200/90 bg-white py-2.5 pl-10 pr-3 text-xs font-semibold text-slate-800 shadow-xs placeholder:font-normal placeholder:text-slate-400 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           />
         </div>
       )}
@@ -716,6 +732,7 @@ export default function TeacherAttendancePage() {
         leave={lastReportStats.leave}
         late={lastReportStats.late}
         reportText={lastReportText}
+        isUnsaved={reportIsUnsaved}
       />
     </div>
   );

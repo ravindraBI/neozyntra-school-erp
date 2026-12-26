@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   const logDate = isValidIsoDate(dateParam) ? dateParam : getTodayDateString();
   const { supabase, school, teacher, session } = auth;
 
-  const [entriesRes, classesRes, subjectsRes, assigned] = await Promise.all([
+  const [entriesRes, classesRes, subjectsRes, assigned, ttSubjectsRes, assignSubjectsRes] = await Promise.all([
     supabase
       .from("daily_logbooks")
       .select(
@@ -60,6 +60,19 @@ export async function GET(request: Request) {
       .order("name", { ascending: true })
       .returns<{ id: string; name: string }[]>(),
     getTeacherAssignedClassIds(supabase, school.id, session.id, teacher.id),
+    supabase
+      .from("timetable_entries")
+      .select("class_id, subject_id")
+      .eq("school_id", school.id)
+      .eq("academic_session_id", session.id)
+      .returns<{ class_id: string; subject_id: string }[]>(),
+    supabase
+      .from("teacher_assignments")
+      .select("class_id, subject_id")
+      .eq("school_id", school.id)
+      .eq("academic_session_id", session.id)
+      .not("subject_id", "is", null)
+      .returns<{ class_id: string; subject_id: string }[]>(),
   ]);
 
   const classMap = new Map(
@@ -77,12 +90,29 @@ export async function GET(request: Request) {
     assigned.classIds.includes(c.id)
   );
 
+  // Map each class_id -> unique subject IDs taught in that class (from timetable + teacher assignments)
+  const classSubjectSets = new Map<string, Set<string>>();
+  for (const row of [...(ttSubjectsRes.data ?? []), ...(assignSubjectsRes.data ?? [])]) {
+    if (!row.class_id || !row.subject_id) continue;
+    let set = classSubjectSets.get(row.class_id);
+    if (!set) {
+      set = new Set<string>();
+      classSubjectSets.set(row.class_id, set);
+    }
+    set.add(row.subject_id);
+  }
+  const classSubjectIds: Record<string, string[]> = {};
+  for (const [cid, set] of classSubjectSets.entries()) {
+    classSubjectIds[cid] = Array.from(set);
+  }
+
   return NextResponse.json(
     {
       date: logDate,
       entries,
       classes: assignedClasses,
       subjects: subjectsRes.data ?? [],
+      classSubjectIds,
     },
     { status: 200 }
   );

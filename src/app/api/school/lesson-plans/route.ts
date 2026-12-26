@@ -134,7 +134,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireSchoolUser(["school_admin", "teacher"]);
+  const auth = await requireSchoolUser(["school_admin", "supervisor", "teacher"]);
   if (!auth.authorized) return auth.response;
 
   let rawBody: unknown;

@@ -6,7 +6,7 @@ import { getDayName, getDayOfWeekFromIsoDate } from "@/lib/timetable/helpers";
 import { validateSubstitutionPayload } from "@/lib/timetable/validation";
 
 export async function POST(request: Request) {
-  const auth = await requireSchoolUser(["school_admin"]);
+  const auth = await requireSchoolUser(["school_admin", "supervisor"]);
   if (!auth.authorized) return auth.response;
 
   let rawBody: unknown;

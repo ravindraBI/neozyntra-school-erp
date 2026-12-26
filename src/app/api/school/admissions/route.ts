@@ -16,7 +16,7 @@ import {
 } from "@/types/students";
 
 export async function POST(request: Request) {
-  const auth = await requireSchoolUser(["school_admin"]);
+  const auth = await requireSchoolUser(["school_admin", "clerk"]);
   if (!auth.authorized) return auth.response;
 
   let rawBody: unknown;

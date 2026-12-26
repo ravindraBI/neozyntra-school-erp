@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { fetchUserProfile } from "@/lib/auth/profile";
+import { canAccessDashboardPath } from "@/lib/auth/rbac";
 import { resolveHomePath } from "@/lib/auth/routing";
 
 function matchesRoute(pathname: string, base: string): boolean {
@@ -131,6 +132,16 @@ export async function middleware(request: NextRequest) {
 
   if (isDashboardRoute && destination !== "/dashboard") {
     return redirectWithCookies(request, destination, supabaseResponse);
+  }
+
+  if (
+    isDashboardRoute &&
+    destination === "/dashboard" &&
+    !canAccessDashboardPath(profile.role, pathname)
+  ) {
+    return redirectWithCookies(request, "/dashboard", supabaseResponse, {
+      denied: "1",
+    });
   }
 
   if (isTeacherRoute && destination !== "/teacher") {

@@ -1,8 +1,10 @@
 export const USER_ROLES = [
   "super_admin",
   "school_admin",
-  "teacher",
+  "supervisor",
+  "clerk",
   "accountant",
+  "teacher",
   "staff",
 ] as const;
 
@@ -10,12 +12,29 @@ export type UserRole = (typeof USER_ROLES)[number];
 
 export const SCHOOL_ROLES = [
   "school_admin",
-  "teacher",
+  "supervisor",
+  "clerk",
   "accountant",
+  "teacher",
   "staff",
 ] as const;
 
 export type SchoolRole = (typeof SCHOOL_ROLES)[number];
+
+export const STAFF_CREATABLE_ROLES = [
+  "supervisor",
+  "clerk",
+  "accountant",
+] as const;
+export type StaffCreatableRole = (typeof STAFF_CREATABLE_ROLES)[number];
+
+export const STAFF_EDITABLE_ROLES = [
+  "school_admin",
+  "supervisor",
+  "clerk",
+  "accountant",
+] as const;
+export type StaffEditableRole = (typeof STAFF_EDITABLE_ROLES)[number];
 
 export type SubscriptionStatus = "active" | "trial" | "expired" | "suspended";
 
@@ -67,6 +86,10 @@ export function formatRoleLabel(role: UserRole): string {
       return "Super Admin";
     case "school_admin":
       return "School Admin";
+    case "supervisor":
+      return "Supervisor";
+    case "clerk":
+      return "Clerk";
     case "teacher":
       return "Teacher";
     case "accountant":

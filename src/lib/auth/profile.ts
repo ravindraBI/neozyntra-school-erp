@@ -8,6 +8,7 @@ import {
 export type ProfileErrorCode =
   | "profile_missing"
   | "invalid_role"
+  | "account_deactivated"
   | "profile_error";
 
 export interface FetchUserProfileResult {
@@ -85,7 +86,7 @@ export async function fetchUserProfile(
     return {
       profile: null,
       error: "Your account has been deactivated. Please contact your administrator.",
-      errorCode: "invalid_role",
+      errorCode: "account_deactivated",
     };
   }
 

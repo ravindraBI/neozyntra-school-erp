@@ -385,12 +385,12 @@ export default function TeacherMorePage() {
       {section === "students" && (
         <div className="space-y-3">
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search student, scholar no, father, phone..."
-              className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-xs"
+              className="w-full rounded-2xl border border-slate-200 bg-white py-2.5 pl-10 pr-3 text-xs"
             />
           </div>
 

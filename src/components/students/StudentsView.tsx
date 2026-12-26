@@ -84,7 +84,8 @@ function getStatusBadge(status: string) {
 
 export function StudentsView() {
   const { activeSessionId, activeSession, profile } = useSchoolContext();
-  const isSchoolAdmin = profile.role === "school_admin";
+  const isSchoolAdmin =
+    profile.role === "school_admin" || profile.role === "clerk";
 
   const [students, setStudents] = useState<StudentDirectoryItem[]>([]);
   const [classes, setClasses] = useState<

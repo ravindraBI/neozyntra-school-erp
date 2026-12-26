@@ -29,6 +29,10 @@ import { getFirstNameTitleCase, toTitleCase } from "@/lib/format/text";
 import { formatExamStatusLabel } from "@/types/exams";
 import type { DashboardStatsResponse } from "@/types/students";
 import { DashboardCharts } from "./DashboardCharts";
+import {
+  ClassCapacityHeatmapCard,
+  DashboardQuickOpsPills,
+} from "./DashboardQuickOps";
 import { LivePeriodGrid } from "./LivePeriodGrid";
 import { useSchoolContext } from "./SchoolContextProvider";
 
@@ -75,7 +79,6 @@ export function DashboardHome() {
     school,
     settings,
     sessions,
-    activeSession,
     activeSessionId,
     profile,
     subscription,
@@ -106,7 +109,9 @@ export function DashboardHome() {
   const canFees =
     profile.role === "school_admin" || profile.role === "accountant";
   const canAttendance =
-    profile.role === "school_admin" || profile.role === "teacher";
+    profile.role === "school_admin" ||
+    profile.role === "supervisor" ||
+    profile.role === "teacher";
 
   const activeStudents = stats?.activeStudents ?? 0;
   const maxStudents = stats?.maxStudents ?? school.max_students;
@@ -192,11 +197,6 @@ export function DashboardHome() {
   const completedCount = checklistItems.filter((item) => item.done).length;
   const progressPercent = Math.round(
     (completedCount / checklistItems.length) * 100
-  );
-
-  const maxClassCount = Math.max(
-    1,
-    ...(stats?.classStrength.map((c) => c.enrolled_count) ?? [1])
   );
 
   const examPct =
@@ -453,6 +453,12 @@ export function DashboardHome() {
         </Link>
       </section>
 
+      {/* Quick Ops Action Pills (Absent Today, Unmarked Classes, Birthdays) */}
+      <DashboardQuickOpsPills
+        sessionId={activeSessionId}
+        schoolName={school.name}
+      />
+
       {/* Smart Alert Pills */}
       {stats && (
         <section className="grid gap-2.5 sm:grid-cols-3">
@@ -675,57 +681,7 @@ export function DashboardHome() {
           )}
         </section>
 
-        <section className="erp-card rounded-3xl p-5 lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                Class-wise Strength
-              </h2>
-              <p className="text-xs text-slate-500">
-                Active enrollments ({activeSession?.name ?? "Session"})
-              </p>
-            </div>
-            <Link
-              href="/dashboard/students"
-              className="text-xs font-bold text-[#3B5BFD] hover:underline"
-            >
-              View All
-            </Link>
-          </div>
-          {!stats || stats.classStrength.length === 0 ? (
-            <p className="py-10 text-center text-xs text-slate-400">
-              No active classes yet.
-            </p>
-          ) : (
-            <ul className="mt-3 max-h-60 space-y-2.5 overflow-y-auto pr-1">
-              {stats.classStrength.map((cls) => {
-                const pct = Math.round(
-                  (cls.enrolled_count / maxClassCount) * 100
-                );
-                return (
-                  <li key={cls.id} className="space-y-1">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="font-semibold text-slate-800">
-                        {cls.name} - {cls.section}
-                      </span>
-                      <span className="font-mono font-bold tabular-nums text-slate-600">
-                        {cls.enrolled_count}
-                      </span>
-                    </div>
-                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#3B5BFD] to-violet-500"
-                        style={{
-                          width: `${cls.enrolled_count > 0 ? Math.max(pct, 6) : 0}%`,
-                        }}
-                      />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
+        <ClassCapacityHeatmapCard sessionId={activeSessionId} />
       </div>
     </div>
   );
