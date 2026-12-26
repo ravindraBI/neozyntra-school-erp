@@ -94,7 +94,8 @@ export async function POST(request: Request) {
     .from("school-assets")
     .upload(storagePath, buffer, {
       contentType: file.type,
-      upsert: false,
+      cacheControl: "31536000",
+      upsert: true,
     });
 
   if (uploadErr) {

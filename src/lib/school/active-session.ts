@@ -2,6 +2,7 @@ import "server-only";
 
 import { cookies } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadSessionSchoolJoin } from "@/lib/auth/require-school-user";
 import { ACTIVE_SESSION_COOKIE } from "@/lib/school/context";
 import { isValidUuid } from "@/lib/super-admin/validation";
 
@@ -13,6 +14,8 @@ export interface ResolvedSession {
 
 /**
  * Resolves the active academic session strictly belonging to `schoolId`.
+ * Reuses per-request joined `academic_sessions` from `loadSessionSchoolJoin()`
+ * so API routes avoid an extra round-trip to Postgres.
  * Priority: explicit query/body sessionId -> `active_session_id` cookie -> `is_current` session -> newest session.
  */
 export async function resolveSchoolSession(
@@ -20,19 +23,38 @@ export async function resolveSchoolSession(
   schoolId: string,
   explicitSessionId?: string | null
 ): Promise<{ session: ResolvedSession | null; error: string | null }> {
-  const { data: sessions, error } = await supabase
-    .from("academic_sessions")
-    .select("id, name, is_current")
-    .eq("school_id", schoolId)
-    .order("start_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .returns<ResolvedSession[]>();
+  let list: ResolvedSession[] | null = null;
+  let cookieId: string | undefined;
 
-  if (error) {
-    return { session: null, error: error.message };
+  const loaded = await loadSessionSchoolJoin();
+  if (loaded.status === "ok" && loaded.profileRow.school_id === schoolId) {
+    list = loaded.sessions.map((s) => ({
+      id: s.id,
+      name: s.name,
+      is_current: s.is_current,
+    }));
+    cookieId = loaded.cookieSessionId ?? undefined;
   }
 
-  const list = sessions ?? [];
+  if (list === null) {
+    const [sessionsRes, cookieStore] = await Promise.all([
+      supabase
+        .from("academic_sessions")
+        .select("id, name, is_current")
+        .eq("school_id", schoolId)
+        .order("start_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .returns<ResolvedSession[]>(),
+      cookies(),
+    ]);
+
+    if (sessionsRes.error) {
+      return { session: null, error: sessionsRes.error.message };
+    }
+    list = sessionsRes.data ?? [];
+    cookieId = cookieStore.get(ACTIVE_SESSION_COOKIE)?.value;
+  }
+
   if (list.length === 0) {
     return { session: null, error: null };
   }
@@ -48,8 +70,6 @@ export async function resolveSchoolSession(
     return { session: matched, error: null };
   }
 
-  const cookieStore = await cookies();
-  const cookieId = cookieStore.get(ACTIVE_SESSION_COOKIE)?.value;
   if (cookieId) {
     const fromCookie = list.find((s) => s.id === cookieId);
     if (fromCookie) {

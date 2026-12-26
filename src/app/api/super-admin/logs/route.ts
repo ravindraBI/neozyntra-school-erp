@@ -124,7 +124,12 @@ export async function GET(request: Request) {
       availableActions,
     };
 
-    return NextResponse.json(payload, { status: 200 });
+    return NextResponse.json(payload, {
+      status: 200,
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+      },
+    });
   } catch (err) {
     return NextResponse.json(
       {

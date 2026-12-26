@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import useSWR from "swr";
 import {
   AlertCircle,
   CheckCircle2,
@@ -36,12 +37,45 @@ export function FeeHeadsStructureTab({
 }) {
   const { activeSessionId, activeSession } = useSchoolContext();
 
-  const [heads, setHeads] = useState<FeeHeadRecord[]>([]);
-  const [classes, setClasses] = useState<ClassOption[]>([]);
-  const [structures, setStructures] = useState<FeeStructureItem[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const structuresKey = `/api/school/fees/structures${
+    activeSessionId ? `?sessionId=${encodeURIComponent(activeSessionId)}` : ""
+  }`;
+  const {
+    data: swrData,
+    error: swrError,
+    isLoading: swrLoading,
+    mutate: mutateStructures,
+  } = useSWR<{
+    heads?: FeeHeadRecord[];
+    classes?: ClassOption[];
+    structures?: FeeStructureItem[];
+  }>(structuresKey, { keepPreviousData: true });
+
+  const heads = useMemo(() => swrData?.heads ?? [], [swrData?.heads]);
+  const classes = useMemo(() => swrData?.classes ?? [], [swrData?.classes]);
+  const structures = useMemo(
+    () => swrData?.structures ?? [],
+    [swrData?.structures]
+  );
+  const isLoading = swrLoading && !swrData;
+
+  useEffect(() => {
+    if (swrError) {
+      setError(
+        swrError instanceof Error
+          ? swrError.message
+          : "Failed to load fee setup."
+      );
+    }
+  }, [swrError]);
+
+  const loadData = useCallback(async () => {
+    setError(null);
+    await mutateStructures();
+  }, [mutateStructures]);
 
   // Fee Head modal
   const [headModalOpen, setHeadModalOpen] = useState(false);
@@ -69,42 +103,6 @@ export function FeeHeadsStructureTab({
   const [isCopying, setIsCopying] = useState(false);
 
   const [selectedClassFilter, setSelectedClassFilter] = useState("all");
-
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const qs = activeSessionId
-        ? `?sessionId=${encodeURIComponent(activeSessionId)}`
-        : "";
-      const res = await fetch(`/api/school/fees/structures${qs}`, {
-        cache: "no-store",
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        heads?: FeeHeadRecord[];
-        classes?: ClassOption[];
-        structures?: FeeStructureItem[];
-        error?: string;
-      };
-      if (!res.ok) {
-        setError(data.error || `Failed to load fee setup (HTTP ${res.status}).`);
-        return;
-      }
-      setHeads(data.heads ?? []);
-      setClasses(data.classes ?? []);
-      setStructures(data.structures ?? []);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Network error loading fee setup."
-      );
-    } finally {
-      setIsLoading(false);
-    }
-  }, [activeSessionId]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData]);
 
   const activeClasses = useMemo(
     () => classes.filter((c) => c.is_active),

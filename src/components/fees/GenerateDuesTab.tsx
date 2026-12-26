@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import useSWR from "swr";
 import {
   AlertCircle,
   CheckCircle2,
@@ -54,12 +55,6 @@ export function GenerateDuesTab({
 }) {
   const { activeSessionId, activeSession } = useSchoolContext();
 
-  const [classes, setClasses] = useState<ClassOption[]>([]);
-  const [heads, setHeads] = useState<FeeHeadRecord[]>([]);
-  const [dues, setDues] = useState<StudentFeeDueItem[]>([]);
-  const [billingPeriods, setBillingPeriods] = useState<string[]>([]);
-  const [summary, setSummary] = useState<FeesSummaryStats | null>(null);
-
   // Generator form
   const [billingPeriod, setBillingPeriod] = useState("Apr 2026");
   const [dueDate, setDueDate] = useState("2026-04-10");
@@ -80,7 +75,6 @@ export function GenerateDuesTab({
   const [filterPeriod, setFilterPeriod] = useState("all");
   const [filterStatus, setFilterStatus] = useState("all");
   const [search, setSearch] = useState("");
-  const [isLoadingDues, setIsLoadingDues] = useState(true);
 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -88,7 +82,7 @@ export function GenerateDuesTab({
   // Custom Due Modal
   const [customOpen, setCustomOpen] = useState(false);
   const [studentQuery, setStudentQuery] = useState("");
-  const [studentOptions, setStudentOptions] = useState<StudentPickerItem[]>([]);
+  const [debouncedStudentQuery, setDebouncedStudentQuery] = useState("");
   const [customStudentId, setCustomStudentId] = useState("");
   const [customHeadId, setCustomHeadId] = useState("");
   const [customPeriod, setCustomPeriod] = useState("Apr 2026");
@@ -98,85 +92,92 @@ export function GenerateDuesTab({
   const [customRemarks, setCustomRemarks] = useState("");
   const [isSavingCustom, setIsSavingCustom] = useState(false);
 
-  const loadMeta = useCallback(async () => {
-    const qs = activeSessionId
-      ? `?sessionId=${encodeURIComponent(activeSessionId)}`
-      : "";
-    const [clsRes, headRes] = await Promise.all([
-      fetch(`/api/school/classes${qs}`, { cache: "no-store" }),
-      fetch("/api/school/fees/heads", { cache: "no-store" }),
-    ]);
-    const clsData = (await clsRes.json().catch(() => ({}))) as {
-      classes?: (ClassOption & { is_active?: boolean })[];
-    };
-    const headData = (await headRes.json().catch(() => ({}))) as {
-      heads?: FeeHeadRecord[];
-    };
-    setClasses((clsData.classes ?? []).filter((c) => c.is_active !== false));
-    const hList = (headData.heads ?? []).filter((h) => h.is_active);
-    setHeads(hList);
-    setCustomHeadId((prev) => prev || hList[0]?.id || "");
-  }, [activeSessionId]);
+  const classesKey = `/api/school/classes${
+    activeSessionId ? `?sessionId=${encodeURIComponent(activeSessionId)}` : ""
+  }`;
+  const { data: clsData } = useSWR<{
+    classes?: (ClassOption & { is_active?: boolean })[];
+  }>(classesKey, { keepPreviousData: true });
+  const { data: headData } = useSWR<{ heads?: FeeHeadRecord[] }>(
+    "/api/school/fees/heads",
+    { keepPreviousData: true }
+  );
 
-  const loadDues = useCallback(async () => {
-    setIsLoadingDues(true);
-    try {
-      const params = new URLSearchParams();
-      if (activeSessionId) params.set("sessionId", activeSessionId);
-      if (filterClass !== "all") params.set("classId", filterClass);
-      if (filterPeriod !== "all") params.set("billingPeriod", filterPeriod);
-      if (filterStatus !== "all") params.set("status", filterStatus);
-      if (search.trim()) params.set("search", search.trim());
+  const classes = useMemo(
+    () => (clsData?.classes ?? []).filter((c) => c.is_active !== false),
+    [clsData?.classes]
+  );
+  const heads = useMemo(
+    () => (headData?.heads ?? []).filter((h) => h.is_active),
+    [headData?.heads]
+  );
 
-      const res = await fetch(`/api/school/fees/dues?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        dues?: StudentFeeDueItem[];
-        billingPeriods?: string[];
-        summary?: FeesSummaryStats;
-        error?: string;
-      };
-      if (!res.ok) {
-        setError(data.error || "Failed to load fee dues.");
-        return;
-      }
-      setDues(data.dues ?? []);
-      setBillingPeriods(data.billingPeriods ?? []);
-      setSummary(data.summary ?? null);
-    } finally {
-      setIsLoadingDues(false);
+  useEffect(() => {
+    if (heads.length > 0) {
+      setCustomHeadId((prev) => prev || heads[0].id);
     }
+  }, [heads]);
+
+  const duesKey = useMemo(() => {
+    const params = new URLSearchParams();
+    if (activeSessionId) params.set("sessionId", activeSessionId);
+    if (filterClass !== "all") params.set("classId", filterClass);
+    if (filterPeriod !== "all") params.set("billingPeriod", filterPeriod);
+    if (filterStatus !== "all") params.set("status", filterStatus);
+    if (search.trim()) params.set("search", search.trim());
+    return `/api/school/fees/dues?${params.toString()}`;
   }, [activeSessionId, filterClass, filterPeriod, filterStatus, search]);
 
-  useEffect(() => {
-    void loadMeta();
-  }, [loadMeta]);
+  const {
+    data: duesRes,
+    error: duesError,
+    isLoading: duesLoading,
+    mutate: mutateDues,
+  } = useSWR<{
+    dues?: StudentFeeDueItem[];
+    billingPeriods?: string[];
+    summary?: FeesSummaryStats;
+  }>(duesKey, { keepPreviousData: true });
+
+  const dues = duesRes?.dues ?? [];
+  const billingPeriods = duesRes?.billingPeriods ?? [];
+  const summary = duesRes?.summary ?? null;
+  const isLoadingDues = duesLoading && !duesRes;
 
   useEffect(() => {
-    void loadDues();
-  }, [loadDues]);
+    if (duesError) {
+      setError(
+        duesError instanceof Error ? duesError.message : "Failed to load fee dues."
+      );
+    }
+  }, [duesError]);
 
-  // Student search for custom due modal
+  const loadDues = useCallback(async () => {
+    await mutateDues();
+  }, [mutateDues]);
+
   useEffect(() => {
     if (!customOpen) return;
-    let cancelled = false;
-    const t = window.setTimeout(async () => {
-      const params = new URLSearchParams({ status: "active", pageSize: "20" });
-      if (activeSessionId) params.set("sessionId", activeSessionId);
-      if (studentQuery.trim()) params.set("search", studentQuery.trim());
-      const res = await fetch(`/api/school/students?${params.toString()}`, {
-        cache: "no-store",
-      });
-      if (!res.ok || cancelled) return;
-      const data = (await res.json()) as { students?: StudentPickerItem[] };
-      if (!cancelled) setStudentOptions(data.students ?? []);
-    }, 200);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(t);
-    };
-  }, [customOpen, studentQuery, activeSessionId]);
+    const t = window.setTimeout(
+      () => setDebouncedStudentQuery(studentQuery.trim()),
+      200
+    );
+    return () => window.clearTimeout(t);
+  }, [customOpen, studentQuery]);
+
+  const studentOptsKey = customOpen
+    ? `/api/school/students?${new URLSearchParams({
+        status: "active",
+        pageSize: "20",
+        ...(activeSessionId ? { sessionId: activeSessionId } : {}),
+        ...(debouncedStudentQuery ? { search: debouncedStudentQuery } : {}),
+      }).toString()}`
+    : null;
+  const { data: studentOptsRes } = useSWR<{ students?: StudentPickerItem[] }>(
+    studentOptsKey,
+    { keepPreviousData: true }
+  );
+  const studentOptions = studentOptsRes?.students ?? [];
 
   async function handlePreview() {
     setError(null);

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import useSWR from "swr";
 import {
   Award,
   CalendarDays,
@@ -8,7 +9,7 @@ import {
   FileText,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
-import type { ExamDirectoryItem, ExamsListResponse } from "@/types/exams";
+import type { ExamsListResponse } from "@/types/exams";
 import { ExamScheduleTab } from "./ExamScheduleTab";
 import { ExamsStatusTab } from "./ExamsStatusTab";
 import { MarksEntryTab } from "./MarksEntryTab";
@@ -42,8 +43,6 @@ export function ExamsWorkspace({
     () => new Set([initialTab])
   );
 
-  const [exams, setExams] = useState<ExamDirectoryItem[]>([]);
-  const [isLoadingExams, setIsLoadingExams] = useState(true);
   const [selectedExamId, setSelectedExamId] = useState<string>(
     initialExamId ?? ""
   );
@@ -52,6 +51,25 @@ export function ExamsWorkspace({
     initialScheduleId ?? ""
   );
   const [refreshToken, setRefreshToken] = useState(0);
+
+  const examsKey = `/api/school/exams${
+    activeSessionId ? `?sessionId=${encodeURIComponent(activeSessionId)}` : ""
+  }`;
+  const {
+    data: examsData,
+    isLoading: swrLoadingExams,
+    mutate: mutateExams,
+  } = useSWR<ExamsListResponse>(examsKey, { keepPreviousData: true });
+
+  const exams = useMemo(() => examsData?.exams ?? [], [examsData?.exams]);
+  const isLoadingExams = swrLoadingExams && !examsData;
+
+  useEffect(() => {
+    if (exams.length === 0) return;
+    setSelectedExamId((prev) =>
+      prev && exams.some((e) => e.id === prev) ? prev : exams[0].id
+    );
+  }, [exams]);
 
   const selectTab = useCallback((tab: ExamsTabKey) => {
     setActiveTab(tab);
@@ -64,33 +82,13 @@ export function ExamsWorkspace({
   }, []);
 
   const loadExams = useCallback(async () => {
-    setIsLoadingExams(true);
-    try {
-      const qs = activeSessionId
-        ? `?sessionId=${encodeURIComponent(activeSessionId)}`
-        : "";
-      const res = await fetch(`/api/school/exams${qs}`, { cache: "no-store" });
-      if (!res.ok) return;
-      const data = (await res.json()) as ExamsListResponse;
-      setExams(data.exams ?? []);
-      setSelectedExamId((prev) =>
-        prev && (data.exams ?? []).some((e) => e.id === prev)
-          ? prev
-          : data.exams?.[0]?.id ?? ""
-      );
-    } finally {
-      setIsLoadingExams(false);
-    }
-  }, [activeSessionId]);
-
-  useEffect(() => {
-    void loadExams();
-  }, [loadExams]);
+    await mutateExams();
+  }, [mutateExams]);
 
   const handleDataChanged = useCallback(() => {
     setRefreshToken((n) => n + 1);
-    void loadExams();
-  }, [loadExams]);
+    void mutateExams();
+  }, [mutateExams]);
 
   return (
     <div className="mx-auto max-w-7xl space-y-6">

@@ -145,7 +145,7 @@ export function StudentsView() {
     error: swrError,
     isLoading: swrLoading,
     mutate: mutateStudents,
-  } = useSWR<StudentsListResponse>(swrKey);
+  } = useSWR<StudentsListResponse>(swrKey, { keepPreviousData: true });
 
   useEffect(() => {
     setIsLoading(swrLoading && !swrData);

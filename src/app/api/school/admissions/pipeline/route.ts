@@ -165,7 +165,12 @@ export async function GET(request: Request) {
       activeSessionId: sessionRes.session?.id ?? null,
       activeSessionName: sessionRes.session?.name ?? null,
     },
-    { status: 200 }
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+      },
+    }
   );
 }
 

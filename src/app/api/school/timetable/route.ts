@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { requireSchoolUser } from "@/lib/auth/require-school-user";
+import {
+  requireSchoolUser,
+  resolvePrefetchedSession,
+} from "@/lib/auth/require-school-user";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveSchoolSession } from "@/lib/school/active-session";
 import { isValidUuid } from "@/lib/super-admin/validation";
@@ -10,6 +13,10 @@ import type {
   TimetableEntryItem,
   TimetableGetResponse,
 } from "@/types/timetable";
+
+const PRIVATE_CACHE_HEADERS = {
+  "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+};
 
 interface RawTimetableRow {
   id: string;
@@ -33,9 +40,44 @@ export async function GET(request: Request) {
   const classId = (searchParams.get("classId") ?? "").trim();
   const teacherId = (searchParams.get("teacherId") ?? "").trim();
 
-  const [sessionRes, periodsRes, classesRes, subjectsRes, teachersRes] =
+  const sessionRes = resolvePrefetchedSession(
+    auth.sessions,
+    auth.activeSession,
+    searchParams.get("sessionId")
+  );
+  if (sessionRes.error) {
+    return NextResponse.json({ error: sessionRes.error }, { status: 400 });
+  }
+  const activeSession = sessionRes.session;
+
+  let entriesQuery = activeSession
+    ? auth.supabase
+        .from("timetable_entries")
+        .select(
+          "id, school_id, academic_session_id, day_of_week, period_id, class_id, subject_id, teacher_id, room_no"
+        )
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", activeSession.id)
+    : null;
+
+  if (entriesQuery) {
+    if (dayParam) {
+      const d = Number(dayParam);
+      if (Number.isInteger(d) && d >= 1 && d <= 6) {
+        entriesQuery = entriesQuery.eq("day_of_week", d);
+      }
+    }
+    if (classId && isValidUuid(classId)) {
+      entriesQuery = entriesQuery.eq("class_id", classId);
+    }
+    if (teacherId && isValidUuid(teacherId)) {
+      entriesQuery = entriesQuery.eq("teacher_id", teacherId);
+    }
+  }
+
+  // Single parallel wave — no sequential wait for entries after metadata
+  const [periodsRes, classesRes, subjectsRes, teachersRes, entryRes] =
     await Promise.all([
-      resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
       auth.supabase
         .from("school_periods")
         .select(
@@ -83,14 +125,20 @@ export async function GET(request: Request) {
             specialization: string | null;
           }[]
         >(),
+      entriesQuery
+        ? entriesQuery.returns<RawTimetableRow[]>()
+        : Promise.resolve({ data: [] as RawTimetableRow[], error: null }),
     ]);
 
-  if (sessionRes.error) {
-    return NextResponse.json({ error: sessionRes.error }, { status: 400 });
-  }
   if (periodsRes.error) {
     return NextResponse.json(
       { error: `Failed to fetch periods: ${periodsRes.error.message}` },
+      { status: 500 }
+    );
+  }
+  if (entryRes.error) {
+    return NextResponse.json(
+      { error: `Failed to fetch timetable entries: ${entryRes.error.message}` },
       { status: 500 }
     );
   }
@@ -99,7 +147,6 @@ export async function GET(request: Request) {
   const classes = classesRes.data ?? [];
   const subjects = subjectsRes.data ?? [];
   const teachers = teachersRes.data ?? [];
-  const activeSession = sessionRes.session;
 
   if (!activeSession) {
     const empty: TimetableGetResponse = {
@@ -111,38 +158,10 @@ export async function GET(request: Request) {
       subjects,
       teachers,
     };
-    return NextResponse.json(empty, { status: 200 });
-  }
-
-  let query = auth.supabase
-    .from("timetable_entries")
-    .select(
-      "id, school_id, academic_session_id, day_of_week, period_id, class_id, subject_id, teacher_id, room_no"
-    )
-    .eq("school_id", schoolId)
-    .eq("academic_session_id", activeSession.id);
-
-  if (dayParam) {
-    const d = Number(dayParam);
-    if (Number.isInteger(d) && d >= 1 && d <= 6) {
-      query = query.eq("day_of_week", d);
-    }
-  }
-  if (classId && isValidUuid(classId)) {
-    query = query.eq("class_id", classId);
-  }
-  if (teacherId && isValidUuid(teacherId)) {
-    query = query.eq("teacher_id", teacherId);
-  }
-
-  const { data: rawEntries, error: entryErr } =
-    await query.returns<RawTimetableRow[]>();
-
-  if (entryErr) {
-    return NextResponse.json(
-      { error: `Failed to fetch timetable entries: ${entryErr.message}` },
-      { status: 500 }
-    );
+    return NextResponse.json(empty, {
+      status: 200,
+      headers: PRIVATE_CACHE_HEADERS,
+    });
   }
 
   const periodMap = new Map(periods.map((p) => [p.id, p]));
@@ -150,7 +169,7 @@ export async function GET(request: Request) {
   const subjectMap = new Map(subjects.map((s) => [s.id, s]));
   const teacherMap = new Map(teachers.map((t) => [t.id, t]));
 
-  const entries: TimetableEntryItem[] = (rawEntries ?? []).map((row) => {
+  const entries: TimetableEntryItem[] = (entryRes.data ?? []).map((row) => {
     const p = periodMap.get(row.period_id);
     const c = classMap.get(row.class_id);
     const s = subjectMap.get(row.subject_id);
@@ -186,7 +205,10 @@ export async function GET(request: Request) {
     teachers,
   };
 
-  return NextResponse.json(payload, { status: 200 });
+  return NextResponse.json(payload, {
+    status: 200,
+    headers: PRIVATE_CACHE_HEADERS,
+  });
 }
 
 export async function POST(request: Request) {

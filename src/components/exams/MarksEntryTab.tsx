@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import useSWR from "swr";
 import {
   AlertCircle,
   CheckCircle2,
@@ -21,7 +22,6 @@ import {
 } from "@/lib/exams/grading";
 import type {
   ExamDirectoryItem,
-  ExamScheduleItem,
   ExamSchedulesResponse,
   MarksEntryGetResponse,
 } from "@/types/exams";
@@ -56,20 +56,13 @@ export function MarksEntryTab({
   const canAccessMarks =
     profile.role === "school_admin" || profile.role === "teacher";
 
-  const [classes, setClasses] = useState<
-    { id: string; name: string; section: string }[]
-  >([]);
-  const [schedules, setSchedules] = useState<ExamScheduleItem[]>([]);
   const [classId, setClassId] = useState(initialClassId);
   const [scheduleId, setScheduleId] = useState(initialScheduleId);
 
-  const [marksData, setMarksData] = useState<MarksEntryGetResponse | null>(null);
   const [drafts, setDrafts] = useState<Record<string, DraftMarkRow>>({});
   const [isDirty, setIsDirty] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const [isLoadingMeta, setIsLoadingMeta] = useState(false);
-  const [isLoadingMarks, setIsLoadingMarks] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -85,40 +78,49 @@ export function MarksEntryTab({
     if (initialScheduleId) setScheduleId(initialScheduleId);
   }, [initialScheduleId]);
 
-  const loadSchedulesMeta = useCallback(async () => {
-    if (!selectedExamId || !canAccessMarks) {
-      setSchedules([]);
-      setClasses([]);
-      return;
-    }
-    setIsLoadingMeta(true);
-    try {
-      const res = await fetch(
-        `/api/school/exams/schedules?examId=${encodeURIComponent(selectedExamId)}`,
-        { cache: "no-store" }
-      );
-      const json = (await res.json().catch(() => ({}))) as Partial<
-        ExamSchedulesResponse & { error?: string }
-      >;
-      if (!res.ok || !json.schedules) {
-        setError(json.error || "Failed to load exam subjects.");
-        return;
-      }
-      setSchedules(json.schedules);
-      setClasses(json.classes ?? []);
-      setClassId((prev) =>
-        prev && (json.classes ?? []).some((c) => c.id === prev)
-          ? prev
-          : json.classes?.[0]?.id ?? ""
-      );
-    } finally {
-      setIsLoadingMeta(false);
-    }
-  }, [selectedExamId, canAccessMarks]);
+  const schedMetaKey =
+    selectedExamId && canAccessMarks
+      ? `/api/school/exams/schedules?examId=${encodeURIComponent(selectedExamId)}`
+      : null;
+  const {
+    data: schedMetaData,
+    error: schedMetaError,
+    isLoading: schedMetaLoading,
+    mutate: mutateSchedMeta,
+  } = useSWR<ExamSchedulesResponse>(schedMetaKey, { keepPreviousData: true });
+
+  const schedules = useMemo(
+    () => schedMetaData?.schedules ?? [],
+    [schedMetaData?.schedules]
+  );
+  const classes = useMemo(
+    () => schedMetaData?.classes ?? [],
+    [schedMetaData?.classes]
+  );
+  const isLoadingMeta = schedMetaLoading && !schedMetaData;
 
   useEffect(() => {
-    void loadSchedulesMeta();
-  }, [loadSchedulesMeta, refreshToken]);
+    if (schedMetaError) {
+      setError(
+        schedMetaError instanceof Error
+          ? schedMetaError.message
+          : "Failed to load exam subjects."
+      );
+    }
+  }, [schedMetaError]);
+
+  useEffect(() => {
+    if (classes.length === 0) return;
+    setClassId((prev) =>
+      prev && classes.some((c) => c.id === prev) ? prev : classes[0].id
+    );
+  }, [classes]);
+
+  useEffect(() => {
+    if (refreshToken > 0) {
+      void mutateSchedMeta();
+    }
+  }, [refreshToken, mutateSchedMeta]);
 
   const classSchedules = useMemo(
     () => schedules.filter((s) => s.class_id === classId),
@@ -133,53 +135,57 @@ export function MarksEntryTab({
     );
   }, [classSchedules]);
 
-  const loadMarks = useCallback(async () => {
-    if (!scheduleId || !canAccessMarks) {
-      setMarksData(null);
-      setDrafts({});
-      return;
-    }
-    setIsLoadingMarks(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const res = await fetch(
-        `/api/school/exams/marks?examScheduleId=${encodeURIComponent(scheduleId)}`,
-        { cache: "no-store" }
-      );
-      const json = (await res.json().catch(() => ({}))) as Partial<
-        MarksEntryGetResponse & { error?: string }
-      >;
-      if (!res.ok || !json.schedule || !json.students) {
-        setError(json.error || "Failed to load marks sheet.");
-        return;
-      }
-      setMarksData(json as MarksEntryGetResponse);
-      const nextDrafts: Record<string, DraftMarkRow> = {};
-      for (const st of json.students) {
-        nextDrafts[st.student_id] = {
-          theory:
-            st.theory_marks !== null && !st.is_absent
-              ? String(st.theory_marks)
-              : "",
-          practical:
-            st.practical_marks !== null && !st.is_absent
-              ? String(st.practical_marks)
-              : "",
-          is_absent: st.is_absent,
-          remarks: st.remarks ?? "",
-        };
-      }
-      setDrafts(nextDrafts);
-      setIsDirty(false);
-    } finally {
-      setIsLoadingMarks(false);
-    }
-  }, [scheduleId, canAccessMarks]);
+  const marksKey =
+    scheduleId && canAccessMarks
+      ? `/api/school/exams/marks?examScheduleId=${encodeURIComponent(scheduleId)}`
+      : null;
+  const {
+    data: swrMarks,
+    error: swrMarksError,
+    isLoading: swrMarksLoading,
+    mutate: mutateMarks,
+  } = useSWR<MarksEntryGetResponse>(marksKey, { keepPreviousData: true });
+
+  const marksData = swrMarks ?? null;
+  const isLoadingMarks = swrMarksLoading && !swrMarks;
 
   useEffect(() => {
-    void loadMarks();
-  }, [loadMarks]);
+    if (swrMarksError) {
+      setError(
+        swrMarksError instanceof Error
+          ? swrMarksError.message
+          : "Failed to load marks sheet."
+      );
+    }
+  }, [swrMarksError]);
+
+  useEffect(() => {
+    if (!swrMarks?.students) return;
+    const nextDrafts: Record<string, DraftMarkRow> = {};
+    for (const st of swrMarks.students) {
+      nextDrafts[st.student_id] = {
+        theory:
+          st.theory_marks !== null && !st.is_absent
+            ? String(st.theory_marks)
+            : "",
+        practical:
+          st.practical_marks !== null && !st.is_absent
+            ? String(st.practical_marks)
+            : "",
+        is_absent: st.is_absent,
+        remarks: st.remarks ?? "",
+      };
+    }
+    setDrafts(nextDrafts);
+    setIsDirty(false);
+    setError(null);
+  }, [swrMarks]);
+
+  const loadMarks = useCallback(async () => {
+    setError(null);
+    setNotice(null);
+    await mutateMarks();
+  }, [mutateMarks]);
 
   useEffect(() => {
     function onBeforeUnload(e: BeforeUnloadEvent) {
@@ -645,7 +651,7 @@ export function MarksEntryTab({
                   ) {
                     return;
                   }
-                  void loadSchedulesMeta();
+                  void mutateSchedMeta();
                   void loadMarks();
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"

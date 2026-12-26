@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import useSWR from "swr";
 import {
   AlertCircle,
   ArrowRightLeft,
@@ -45,11 +46,42 @@ export function MasterMatrixTab({
 
   const [selectedDay, setSelectedDay] = useState<number>(1);
   const [spotlightTeacherId, setSpotlightTeacherId] = useState<string>("");
-  const [data, setData] = useState<TimetableGetResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const timetableKey = `/api/school/timetable${
+    activeSessionId ? `?sessionId=${encodeURIComponent(activeSessionId)}` : ""
+  }`;
+  const {
+    data: swrData,
+    error: swrError,
+    isLoading: swrLoading,
+    mutate: mutateTimetable,
+  } = useSWR<TimetableGetResponse>(timetableKey, { keepPreviousData: true });
+  const data = swrData ?? null;
+  const isLoading = swrLoading && !swrData;
+
+  useEffect(() => {
+    if (swrError) {
+      setError(
+        swrError instanceof Error
+          ? swrError.message
+          : "Failed to load timetable matrix."
+      );
+    }
+  }, [swrError]);
+
+  const loadData = useCallback(async () => {
+    setError(null);
+    await mutateTimetable();
+  }, [mutateTimetable]);
+
+  useEffect(() => {
+    if (refreshToken > 0) {
+      void mutateTimetable();
+    }
+  }, [refreshToken, mutateTimetable]);
 
   // Cell editor modal state
   const [cellTarget, setCellTarget] = useState<{
@@ -86,35 +118,6 @@ export function MasterMatrixTab({
   const [syncP1Open, setSyncP1Open] = useState(false);
   const [syncP1Overwrite, setSyncP1Overwrite] = useState(false);
   const [isSyncingP1, setIsSyncingP1] = useState(false);
-
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const qs = activeSessionId
-        ? `?sessionId=${encodeURIComponent(activeSessionId)}`
-        : "";
-      const res = await fetch(`/api/school/timetable${qs}`, {
-        cache: "no-store",
-      });
-      const json = (await res.json().catch(() => ({}))) as Partial<
-        TimetableGetResponse & { error?: string }
-      >;
-      if (!res.ok || !json.periods) {
-        setError(json.error || "Failed to load timetable matrix.");
-        return;
-      }
-      setData(json as TimetableGetResponse);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [activeSessionId]);
-
-  useEffect(() => {
-    void loadData();
-  }, [loadData, refreshToken]);
 
   const activePeriods = useMemo(
     () => (data?.periods ?? []).filter((p) => p.is_active),

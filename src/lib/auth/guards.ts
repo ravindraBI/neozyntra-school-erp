@@ -134,9 +134,20 @@ export const requireActiveSchoolContext = cache(
     }
 
     const normalizedSchool: SchoolDetails = {
-      ...joinedSchool,
+      id: joinedSchool.id,
+      school_code: joinedSchool.school_code,
+      name: joinedSchool.name,
+      logo_url: joinedSchool.logo_url,
+      address: joinedSchool.address,
+      phone: joinedSchool.phone,
+      email: joinedSchool.email,
+      plan_type: joinedSchool.plan_type,
+      max_students: joinedSchool.max_students,
+      subscription_status: joinedSchool.subscription_status,
       valid_until:
         extractDateOnly(joinedSchool.valid_until) ?? joinedSchool.valid_until,
+      created_at: joinedSchool.created_at,
+      updated_at: joinedSchool.updated_at,
     };
 
     const subscription = evaluateSubscription({
@@ -166,7 +177,8 @@ export const requireActiveSchoolContext = cache(
       supabase,
       normalizedSchool,
       schoolUser,
-      subscription
+      subscription,
+      loaded.sessions
     );
   }
 );

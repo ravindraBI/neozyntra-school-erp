@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import useSWR from "swr";
 import {
   AlertCircle,
   Ban,
@@ -23,7 +24,6 @@ import {
   PAYMENT_MODE_OPTIONS,
 } from "@/lib/fees/format";
 import type {
-  DefaulterItem,
   DefaultersListResponse,
   ReceiptListItem,
   ReceiptsListResponse,
@@ -55,20 +55,11 @@ export function DefaultersReceiptsTab({
   );
 
   // Receipts Register state
-  const [receipts, setReceipts] = useState<ReceiptListItem[]>([]);
-  const [receiptSummary, setReceiptSummary] = useState({
-    totalCollected: 0,
-    cashTotal: 0,
-    upiTotal: 0,
-    bankOtherTotal: 0,
-    cancelledCount: 0,
-  });
   const [recSearch, setRecSearch] = useState("");
   const [recMode, setRecMode] = useState("all");
   const [recStatus, setRecStatus] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [isLoadingRec, setIsLoadingRec] = useState(false);
 
   // Cancel Receipt modal
   const [cancelTarget, setCancelTarget] = useState<ReceiptListItem | null>(null);
@@ -77,80 +68,39 @@ export function DefaultersReceiptsTab({
   const [cancelError, setCancelError] = useState<string | null>(null);
 
   // Defaulters state
-  const [defaulters, setDefaulters] = useState<DefaulterItem[]>([]);
-  const [defClasses, setDefClasses] = useState<
-    { id: string; name: string; section: string }[]
-  >([]);
-  const [totalOverdue, setTotalOverdue] = useState(0);
   const [defClass, setDefClass] = useState("all");
   const [asOfDate, setAsOfDate] = useState(() => getTodayIst());
   const [includeUpcoming, setIncludeUpcoming] = useState(false);
   const [minPending, setMinPending] = useState("1");
   const [defSearch, setDefSearch] = useState("");
-  const [isLoadingDef, setIsLoadingDef] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const loadReceipts = useCallback(async () => {
-    setIsLoadingRec(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams();
-      if (activeSessionId) params.set("sessionId", activeSessionId);
-      if (recSearch.trim()) params.set("search", recSearch.trim());
-      if (recMode !== "all") params.set("paymentMode", recMode);
-      if (recStatus !== "all") params.set("status", recStatus);
-      if (dateFrom) params.set("dateFrom", dateFrom);
-      if (dateTo) params.set("dateTo", dateTo);
+  const receiptsKey = useMemo(() => {
+    if (subView !== "receipts") return null;
+    const params = new URLSearchParams();
+    if (activeSessionId) params.set("sessionId", activeSessionId);
+    if (recSearch.trim()) params.set("search", recSearch.trim());
+    if (recMode !== "all") params.set("paymentMode", recMode);
+    if (recStatus !== "all") params.set("status", recStatus);
+    if (dateFrom) params.set("dateFrom", dateFrom);
+    if (dateTo) params.set("dateTo", dateTo);
+    return `/api/school/fees/receipts?${params.toString()}`;
+  }, [subView, activeSessionId, recSearch, recMode, recStatus, dateFrom, dateTo]);
 
-      const res = await fetch(`/api/school/fees/receipts?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const data = (await res.json().catch(() => ({}))) as Partial<
-        ReceiptsListResponse & { error?: string }
-      >;
-      if (!res.ok || !data.receipts) {
-        setError(data.error || "Failed to load receipts register.");
-        return;
-      }
-      setReceipts(data.receipts);
-      if (data.summary) setReceiptSummary(data.summary);
-    } finally {
-      setIsLoadingRec(false);
-    }
-  }, [activeSessionId, recSearch, recMode, recStatus, dateFrom, dateTo]);
-
-  const loadDefaulters = useCallback(async () => {
-    setIsLoadingDef(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams();
-      if (activeSessionId) params.set("sessionId", activeSessionId);
-      if (defClass !== "all") params.set("classId", defClass);
-      if (asOfDate) params.set("asOfDate", asOfDate);
-      if (includeUpcoming) params.set("includeUpcoming", "true");
-      if (minPending) params.set("minPending", minPending);
-      if (defSearch.trim()) params.set("search", defSearch.trim());
-
-      const res = await fetch(
-        `/api/school/fees/defaulters?${params.toString()}`,
-        { cache: "no-store" }
-      );
-      const data = (await res.json().catch(() => ({}))) as Partial<
-        DefaultersListResponse & { error?: string }
-      >;
-      if (!res.ok || !data.defaulters) {
-        setError(data.error || "Failed to load defaulters list.");
-        return;
-      }
-      setDefaulters(data.defaulters);
-      setDefClasses(data.classes ?? []);
-      setTotalOverdue(data.totalOverdueAmount ?? 0);
-    } finally {
-      setIsLoadingDef(false);
-    }
+  const defaultersKey = useMemo(() => {
+    if (subView !== "defaulters") return null;
+    const params = new URLSearchParams();
+    if (activeSessionId) params.set("sessionId", activeSessionId);
+    if (defClass !== "all") params.set("classId", defClass);
+    if (asOfDate) params.set("asOfDate", asOfDate);
+    if (includeUpcoming) params.set("includeUpcoming", "true");
+    if (minPending) params.set("minPending", minPending);
+    if (defSearch.trim()) params.set("search", defSearch.trim());
+    return `/api/school/fees/defaulters?${params.toString()}`;
   }, [
+    subView,
     activeSessionId,
     defClass,
     asOfDate,
@@ -159,13 +109,45 @@ export function DefaultersReceiptsTab({
     defSearch,
   ]);
 
-  useEffect(() => {
-    if (subView === "receipts") void loadReceipts();
-  }, [subView, loadReceipts]);
+  const {
+    data: recData,
+    error: recError,
+    isLoading: recLoading,
+    mutate: mutateReceipts,
+  } = useSWR<ReceiptsListResponse>(receiptsKey, { keepPreviousData: true });
+  const {
+    data: defData,
+    error: defError,
+    isLoading: defLoading,
+  } = useSWR<DefaultersListResponse>(defaultersKey, { keepPreviousData: true });
+
+  const receipts = recData?.receipts ?? [];
+  const receiptSummary = recData?.summary ?? {
+    totalCollected: 0,
+    cashTotal: 0,
+    upiTotal: 0,
+    bankOtherTotal: 0,
+    cancelledCount: 0,
+  };
+  const isLoadingRec = recLoading && !recData;
+
+  const defaulters = defData?.defaulters ?? [];
+  const defClasses = defData?.classes ?? [];
+  const totalOverdue = defData?.totalOverdueAmount ?? 0;
+  const isLoadingDef = defLoading && !defData;
 
   useEffect(() => {
-    if (subView === "defaulters") void loadDefaulters();
-  }, [subView, loadDefaulters]);
+    const activeErr = subView === "receipts" ? recError : defError;
+    if (activeErr) {
+      setError(
+        activeErr instanceof Error ? activeErr.message : "Failed to load data."
+      );
+    }
+  }, [subView, recError, defError]);
+
+  const loadReceipts = useCallback(async () => {
+    await mutateReceipts();
+  }, [mutateReceipts]);
 
   async function handleConfirmCancel(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

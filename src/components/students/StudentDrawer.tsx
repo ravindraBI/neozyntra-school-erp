@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import useSWR from "swr";
 import {
   AlertCircle,
   Award,
@@ -137,12 +138,24 @@ export function StudentDrawer({
   const [editTab, setEditTab] = useState<EditTab>("basic");
 
   const [overview, setOverview] = useState<StudentOverviewResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const [revealAadhaar, setRevealAadhaar] = useState(false);
+
+  const overviewKey = studentId
+    ? `/api/school/students/${studentId}/overview${
+        activeSessionId ? `?sessionId=${encodeURIComponent(activeSessionId)}` : ""
+      }`
+    : null;
+  const {
+    data: swrOverview,
+    error: swrOverviewError,
+    isLoading: swrOverviewLoading,
+    mutate: mutateOverview,
+  } = useSWR<StudentOverviewResponse>(overviewKey, { keepPreviousData: true });
+  const isLoading = swrOverviewLoading && !swrOverview;
 
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -243,43 +256,27 @@ export function StudentDrawer({
     setMedicalNotes(s.medical_notes ?? "");
   }, []);
 
-  const loadOverview = useCallback(async () => {
-    if (!studentId) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const qs = activeSessionId
-        ? `?sessionId=${encodeURIComponent(activeSessionId)}`
-        : "";
-      const res = await fetch(
-        `/api/school/students/${studentId}/overview${qs}`,
-        { cache: "no-store" }
-      );
-      const data = (await res.json().catch(() => ({}))) as Partial<
-        StudentOverviewResponse & { error?: string }
-      >;
-      if (!res.ok || !data.student) {
-        setError(
-          data.error || `Failed to load student 360° profile (HTTP ${res.status}).`
-        );
-        return;
-      }
-      const typed = data as StudentOverviewResponse;
-      setOverview(typed);
-      hydrateForm(typed);
-    } catch (err) {
+  useEffect(() => {
+    if (swrOverviewError) {
       setError(
-        err instanceof Error ? err.message : "Network error loading profile."
+        swrOverviewError instanceof Error
+          ? swrOverviewError.message
+          : "Failed to load student 360° profile."
       );
-    } finally {
-      setIsLoading(false);
     }
-  }, [studentId, activeSessionId, hydrateForm]);
+  }, [swrOverviewError]);
 
   useEffect(() => {
-    if (!studentId) return;
-    void loadOverview();
-  }, [studentId, loadOverview]);
+    if (!swrOverview?.student) return;
+    setError(null);
+    setOverview(swrOverview);
+    hydrateForm(swrOverview);
+  }, [swrOverview, hydrateForm]);
+
+  const loadOverview = useCallback(async () => {
+    setError(null);
+    await mutateOverview();
+  }, [mutateOverview]);
 
   useEffect(() => {
     if (!studentId) return;

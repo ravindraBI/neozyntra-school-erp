@@ -124,7 +124,11 @@ export async function POST(request: Request) {
 
     const { error: uploadErr } = await supabaseAdmin.storage
       .from("school-assets")
-      .upload(storagePath, buffer, { contentType: file.type, upsert: false });
+      .upload(storagePath, buffer, {
+        contentType: file.type,
+        cacheControl: "31536000",
+        upsert: true,
+      });
 
     if (uploadErr) {
       return NextResponse.json(

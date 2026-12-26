@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import useSWR from "swr";
 import {
   AlertCircle,
   ArrowRight,
@@ -41,10 +42,47 @@ export function ExamScheduleTab({
   const isAdmin = profile.role === "school_admin";
 
   const [classFilter, setClassFilter] = useState("");
-  const [data, setData] = useState<ExamSchedulesResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const scheduleKey = selectedExamId
+    ? `/api/school/exams/schedules?${new URLSearchParams({
+        examId: selectedExamId,
+        ...(classFilter ? { classId: classFilter } : {}),
+      }).toString()}`
+    : null;
+  const {
+    data: swrSchedule,
+    error: swrError,
+    isLoading: swrLoading,
+    mutate: mutateSchedules,
+  } = useSWR<ExamSchedulesResponse>(scheduleKey, { keepPreviousData: true });
+  const data = swrSchedule ?? null;
+  const isLoading = swrLoading && !swrSchedule;
+
+  useEffect(() => {
+    if (swrError) {
+      setError(
+        swrError instanceof Error
+          ? swrError.message
+          : "Failed to load exam schedule."
+      );
+    }
+  }, [swrError]);
+
+  useEffect(() => {
+    if (!swrSchedule?.classes || swrSchedule.classes.length === 0) return;
+    setClassFilter((prev) =>
+      prev && swrSchedule.classes.some((c) => c.id === prev)
+        ? prev
+        : swrSchedule.classes[0].id
+    );
+  }, [swrSchedule?.classes]);
+
+  const loadSchedules = useCallback(async () => {
+    setError(null);
+    await mutateSchedules();
+  }, [mutateSchedules]);
 
   // Add paper form
   const [showAddForm, setShowAddForm] = useState(false);
@@ -67,44 +105,6 @@ export function ExamScheduleTab({
   const [copyOpen, setCopyOpen] = useState(false);
   const [copyTargets, setCopyTargets] = useState<string[]>([]);
   const [isCopying, setIsCopying] = useState(false);
-
-  const loadSchedules = useCallback(async () => {
-    if (!selectedExamId) {
-      setData(null);
-      return;
-    }
-    setIsLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({ examId: selectedExamId });
-      if (classFilter) params.set("classId", classFilter);
-      const res = await fetch(
-        `/api/school/exams/schedules?${params.toString()}`,
-        { cache: "no-store" }
-      );
-      const json = (await res.json().catch(() => ({}))) as Partial<
-        ExamSchedulesResponse & { error?: string }
-      >;
-      if (!res.ok || !json.schedules) {
-        setError(json.error || "Failed to load exam schedule.");
-        return;
-      }
-      setData(json as ExamSchedulesResponse);
-      setClassFilter((prev) =>
-        prev && json.classes!.some((c) => c.id === prev)
-          ? prev
-          : json.classes?.[0]?.id ?? ""
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [selectedExamId, classFilter]);
-
-  useEffect(() => {
-    void loadSchedules();
-  }, [loadSchedules]);
 
   function applySubjectDefaults(subjectId: string) {
     const subj = data?.subjects.find((s) => s.id === subjectId);

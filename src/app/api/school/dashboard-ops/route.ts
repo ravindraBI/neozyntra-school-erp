@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
-import { requireSchoolUser } from "@/lib/auth/require-school-user";
+import {
+  requireSchoolUser,
+  resolvePrefetchedSession,
+} from "@/lib/auth/require-school-user";
 import { getTodayDateString } from "@/lib/auth/routing";
 import { compareRollNoThenName } from "@/lib/attendance/format";
-import { resolveSchoolSession } from "@/lib/school/active-session";
 import { isValidIsoDate } from "@/lib/super-admin/validation";
 
 const DEFAULT_SECTION_CAPACITY = 40;
@@ -88,8 +90,22 @@ export async function GET(request: Request) {
   const targetDate = isValidIsoDate(dateParam) ? dateParam : getTodayDateString();
   const targetMonthDay = targetDate.slice(5, 10); // MM-DD
 
-  const [sessionRes, classesRes, settingsRes] = await Promise.all([
-    resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
+  const activeSession = resolvePrefetchedSession(
+    auth.sessions,
+    auth.activeSession,
+    searchParams.get("sessionId")
+  ).session;
+
+  // Single parallel wave — eliminates sequential Wave 1 -> Wave 2 waterfall.
+  const [
+    classesRes,
+    settingsRes,
+    enrollRes,
+    studentsRes,
+    attRes,
+    ctAssignRes,
+    teachersRes,
+  ] = await Promise.all([
     auth.supabase
       .from("classes")
       .select("id, name, section, wing, display_order")
@@ -112,6 +128,83 @@ export async function GET(request: Request) {
       .select("ui_preferences")
       .eq("school_id", schoolId)
       .maybeSingle<{ ui_preferences: Record<string, unknown> | null }>(),
+    activeSession
+      ? auth.supabase
+          .from("student_enrollments")
+          .select("student_id, class_id, roll_no")
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .eq("enrollment_status", "active")
+          .returns<
+            { student_id: string; class_id: string; roll_no: string | null }[]
+          >()
+      : Promise.resolve({
+          data: [] as {
+            student_id: string;
+            class_id: string;
+            roll_no: string | null;
+          }[],
+        }),
+    activeSession
+      ? auth.supabase
+          .from("students")
+          .select("id, admission_no, full_name, father_name, phone, dob, status")
+          .eq("school_id", schoolId)
+          .eq("status", "active")
+          .returns<
+            {
+              id: string;
+              admission_no: string;
+              full_name: string;
+              father_name: string;
+              phone: string;
+              dob: string | null;
+              status: string;
+            }[]
+          >()
+      : Promise.resolve({
+          data: [] as {
+            id: string;
+            admission_no: string;
+            full_name: string;
+            father_name: string;
+            phone: string;
+            dob: string | null;
+            status: string;
+          }[],
+        }),
+    activeSession
+      ? auth.supabase
+          .from("student_attendance")
+          .select("student_id, class_id, status")
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .eq("attendance_date", targetDate)
+          .returns<{ student_id: string; class_id: string; status: string }[]>()
+      : Promise.resolve({
+          data: [] as { student_id: string; class_id: string; status: string }[],
+        }),
+    activeSession
+      ? auth.supabase
+          .from("teacher_assignments")
+          .select("class_id, teacher_id")
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .eq("is_class_teacher", true)
+          .returns<{ class_id: string; teacher_id: string }[]>()
+      : Promise.resolve({
+          data: [] as { class_id: string; teacher_id: string }[],
+        }),
+    activeSession
+      ? auth.supabase
+          .from("teachers")
+          .select("id, full_name, phone")
+          .eq("school_id", schoolId)
+          .eq("is_active", true)
+          .returns<{ id: string; full_name: string; phone: string }[]>()
+      : Promise.resolve({
+          data: [] as { id: string; full_name: string; phone: string }[],
+        }),
   ]);
 
   if (classesRes.error) {
@@ -122,7 +215,6 @@ export async function GET(request: Request) {
   }
 
   const classes = classesRes.data ?? [];
-  const activeSession = sessionRes.session;
   const rawCap = Number(settingsRes.data?.ui_preferences?.defaultClassCapacity);
   const defaultCap =
     Number.isFinite(rawCap) && rawCap >= 10 && rawCap <= 200
@@ -156,57 +248,13 @@ export async function GET(request: Request) {
         pct: 0,
       })),
     };
-    return NextResponse.json(empty, { status: 200 });
+    return NextResponse.json(empty, {
+      status: 200,
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+      },
+    });
   }
-
-  const [enrollRes, studentsRes, attRes, ctAssignRes, teachersRes] =
-    await Promise.all([
-      auth.supabase
-        .from("student_enrollments")
-        .select("student_id, class_id, roll_no")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", activeSession.id)
-        .eq("enrollment_status", "active")
-        .returns<
-          { student_id: string; class_id: string; roll_no: string | null }[]
-        >(),
-      auth.supabase
-        .from("students")
-        .select("id, admission_no, full_name, father_name, phone, dob, status")
-        .eq("school_id", schoolId)
-        .eq("status", "active")
-        .returns<
-          {
-            id: string;
-            admission_no: string;
-            full_name: string;
-            father_name: string;
-            phone: string;
-            dob: string | null;
-            status: string;
-          }[]
-        >(),
-      auth.supabase
-        .from("student_attendance")
-        .select("student_id, class_id, status")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", activeSession.id)
-        .eq("attendance_date", targetDate)
-        .returns<{ student_id: string; class_id: string; status: string }[]>(),
-      auth.supabase
-        .from("teacher_assignments")
-        .select("class_id, teacher_id")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", activeSession.id)
-        .eq("is_class_teacher", true)
-        .returns<{ class_id: string; teacher_id: string }[]>(),
-      auth.supabase
-        .from("teachers")
-        .select("id, full_name, phone")
-        .eq("school_id", schoolId)
-        .eq("is_active", true)
-        .returns<{ id: string; full_name: string; phone: string }[]>(),
-    ]);
 
   const classMap = new Map(classes.map((c) => [c.id, c]));
   const studentMap = new Map((studentsRes.data ?? []).map((s) => [s.id, s]));

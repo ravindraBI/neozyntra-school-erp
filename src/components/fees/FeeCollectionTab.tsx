@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import useSWR from "swr";
 import {
   AlertCircle,
   CheckCircle2,
@@ -71,14 +72,11 @@ export function FeeCollectionTab({
   const feeConfig = normalizeFeePolicyConfig(settings?.fee_config);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<StudentSearchHit[]>([]);
-  const [isSearching, setIsSearching] = useState(false);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
 
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(
     initialStudentId ?? null
   );
-  const [ledger, setLedger] = useState<StudentLedgerResponse | null>(null);
-  const [isLoadingLedger, setIsLoadingLedger] = useState(false);
 
   // Selected dues map: due_id -> paying amount string
   const [selectedAmounts, setSelectedAmounts] = useState<Record<string, string>>(
@@ -109,79 +107,67 @@ export function FeeCollectionTab({
     }
   }, [initialStudentId]);
 
-  // Debounced student search
   useEffect(() => {
     const trimmed = searchQuery.trim();
     if (!trimmed) {
-      setSearchResults([]);
+      setDebouncedSearch("");
       return;
     }
+    const t = window.setTimeout(() => setDebouncedSearch(trimmed), 250);
+    return () => window.clearTimeout(t);
+  }, [searchQuery]);
 
-    let cancelled = false;
-    const t = window.setTimeout(async () => {
-      setIsSearching(true);
-      try {
-        const params = new URLSearchParams({
-          search: trimmed,
-          status: "all",
-          pageSize: "15",
-        });
-        if (activeSessionId) params.set("sessionId", activeSessionId);
-        const res = await fetch(`/api/school/students?${params.toString()}`, {
-          cache: "no-store",
-        });
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as { students?: StudentSearchHit[] };
-        if (!cancelled) setSearchResults(data.students ?? []);
-      } finally {
-        if (!cancelled) setIsSearching(false);
-      }
-    }, 250);
+  const searchKey = debouncedSearch
+    ? `/api/school/students?${new URLSearchParams({
+        search: debouncedSearch,
+        status: "all",
+        pageSize: "15",
+        ...(activeSessionId ? { sessionId: activeSessionId } : {}),
+      }).toString()}`
+    : null;
+  const { data: searchData, isValidating: isSearching } = useSWR<{
+    students?: StudentSearchHit[];
+  }>(searchKey, { keepPreviousData: true });
+  const searchResults = searchQuery.trim() ? searchData?.students ?? [] : [];
 
-    return () => {
-      cancelled = true;
-      window.clearTimeout(t);
-    };
-  }, [searchQuery, activeSessionId]);
-
-  const loadLedger = useCallback(
-    async (studentId: string) => {
-      setIsLoadingLedger(true);
-      setError(null);
-      try {
-        const qs = activeSessionId
-          ? `&sessionId=${encodeURIComponent(activeSessionId)}`
-          : "";
-        const res = await fetch(
-          `/api/school/fees/ledger?studentId=${encodeURIComponent(studentId)}${qs}`,
-          { cache: "no-store" }
-        );
-        const data = (await res.json().catch(() => ({}))) as Partial<
-          StudentLedgerResponse & { error?: string }
-        >;
-        if (!res.ok || !data.student) {
-          setError(data.error || `Failed to load ledger (HTTP ${res.status}).`);
-          setLedger(null);
-          return;
-        }
-        setLedger(data as StudentLedgerResponse);
-        setSelectedAmounts({});
-      } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Network error loading ledger."
-        );
-      } finally {
-        setIsLoadingLedger(false);
-      }
-    },
-    [activeSessionId]
-  );
+  const ledgerKey = selectedStudentId
+    ? `/api/school/fees/ledger?studentId=${encodeURIComponent(
+        selectedStudentId
+      )}${
+        activeSessionId ? `&sessionId=${encodeURIComponent(activeSessionId)}` : ""
+      }`
+    : null;
+  const {
+    data: swrLedger,
+    error: ledgerError,
+    isLoading: ledgerLoading,
+    mutate: mutateLedger,
+  } = useSWR<StudentLedgerResponse>(ledgerKey, { keepPreviousData: true });
+  const ledger = swrLedger ?? null;
+  const isLoadingLedger = ledgerLoading && !swrLedger;
 
   useEffect(() => {
-    if (selectedStudentId) {
-      void loadLedger(selectedStudentId);
+    setSelectedAmounts({});
+  }, [selectedStudentId]);
+
+  useEffect(() => {
+    if (ledgerError) {
+      setError(
+        ledgerError instanceof Error
+          ? ledgerError.message
+          : "Failed to load student ledger."
+      );
     }
-  }, [selectedStudentId, loadLedger]);
+  }, [ledgerError]);
+
+  const loadLedger = useCallback(
+    async (_studentId: string) => {
+      setError(null);
+      await mutateLedger();
+      setSelectedAmounts({});
+    },
+    [mutateLedger]
+  );
 
   const todayIst = getTodayIstString();
 
@@ -377,7 +363,7 @@ export function FeeCollectionTab({
                   onClick={() => {
                     setSelectedStudentId(hit.id);
                     setSearchQuery("");
-                    setSearchResults([]);
+                    setDebouncedSearch("");
                   }}
                   className="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left text-sm transition hover:bg-indigo-50"
                 >

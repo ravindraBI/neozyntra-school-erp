@@ -1,13 +1,19 @@
 import { NextResponse } from "next/server";
-import { requireSchoolUser } from "@/lib/auth/require-school-user";
+import {
+  requireSchoolUser,
+  resolvePrefetchedSession,
+} from "@/lib/auth/require-school-user";
 import { getTodayDateString } from "@/lib/auth/routing";
 import { roundCurrency } from "@/lib/fees/calc";
-import { resolveSchoolSession } from "@/lib/school/active-session";
 import { getDayOfWeekFromIsoDate } from "@/lib/timetable/helpers";
 import type {
   ClassStrengthItem,
   DashboardStatsResponse,
 } from "@/types/students";
+
+const PRIVATE_CACHE_HEADERS = {
+  "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+};
 
 export async function GET(request: Request) {
   const auth = await requireSchoolUser();
@@ -19,16 +25,33 @@ export async function GET(request: Request) {
   const todayDayOfWeek = getDayOfWeekFromIsoDate(todayIst);
   const monthStart = `${todayIst.slice(0, 7)}-01`;
 
+  // Zero extra DB round-trip: academic_sessions already joined in requireSchoolUser()
+  const sessionRes = resolvePrefetchedSession(
+    auth.sessions,
+    auth.activeSession,
+    searchParams.get("sessionId")
+  );
+  const activeSession = sessionRes.session;
+  const checkTodayTimetable =
+    Boolean(activeSession) && todayDayOfWeek >= 1 && todayDayOfWeek <= 6;
+
+  // Single parallel wave — collapses 3 sequential round-trips into 1.
   const [
-    sessionRes,
     activeStudentsRes,
     tcDiscontinuedRes,
     teachersRes,
     classesRes,
     monthTxRes,
     staffAttRes,
+    enrollRes,
+    pendingDuesRes,
+    studentAttRes,
+    ttTodayRes,
+    subsTodayRes,
+    examsRes,
+    examSchedRes,
+    examMarksRes,
   ] = await Promise.all([
-    resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
     auth.supabase
       .from("students")
       .select("id", { count: "exact", head: true })
@@ -66,6 +89,123 @@ export async function GET(request: Request) {
       .eq("school_id", schoolId)
       .eq("attendance_date", todayIst)
       .returns<{ teacher_id: string; status: string }[]>(),
+    activeSession
+      ? auth.supabase
+          .from("student_enrollments")
+          .select("class_id")
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .eq("enrollment_status", "active")
+          .returns<{ class_id: string }[]>()
+      : Promise.resolve({ data: [] as { class_id: string }[] }),
+    activeSession
+      ? auth.supabase
+          .from("student_fee_dues")
+          .select(
+            "student_id, due_date, base_amount, concession_amount, net_amount, paid_amount"
+          )
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .in("status", ["unpaid", "partial"])
+          .returns<
+            {
+              student_id: string;
+              due_date: string;
+              base_amount: number;
+              concession_amount: number;
+              net_amount: number | null;
+              paid_amount: number;
+            }[]
+          >()
+      : Promise.resolve({
+          data: [] as {
+            student_id: string;
+            due_date: string;
+            base_amount: number;
+            concession_amount: number;
+            net_amount: number | null;
+            paid_amount: number;
+          }[],
+        }),
+    activeSession
+      ? auth.supabase
+          .from("student_attendance")
+          .select("class_id, status")
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .eq("attendance_date", todayIst)
+          .returns<{ class_id: string; status: string }[]>()
+      : Promise.resolve({ data: [] as { class_id: string; status: string }[] }),
+    checkTodayTimetable && activeSession
+      ? auth.supabase
+          .from("timetable_entries")
+          .select("period_id, class_id, teacher_id")
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .eq("day_of_week", todayDayOfWeek)
+          .returns<
+            { period_id: string; class_id: string; teacher_id: string }[]
+          >()
+      : Promise.resolve({
+          data: [] as {
+            period_id: string;
+            class_id: string;
+            teacher_id: string;
+          }[],
+        }),
+    checkTodayTimetable && activeSession
+      ? auth.supabase
+          .from("substitutions")
+          .select("period_id, class_id")
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .eq("substitution_date", todayIst)
+          .returns<{ period_id: string; class_id: string }[]>()
+      : Promise.resolve({ data: [] as { period_id: string; class_id: string }[] }),
+    activeSession
+      ? auth.supabase
+          .from("exams")
+          .select("id, name, status, start_date, created_at")
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .order("start_date", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false })
+          .returns<
+            {
+              id: string;
+              name: string;
+              status: string;
+              start_date: string | null;
+              created_at: string;
+            }[]
+          >()
+      : Promise.resolve({
+          data: [] as {
+            id: string;
+            name: string;
+            status: string;
+            start_date: string | null;
+            created_at: string;
+          }[],
+        }),
+    activeSession
+      ? auth.supabase
+          .from("exam_schedules")
+          .select("id, exam_id")
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .returns<{ id: string; exam_id: string }[]>()
+      : Promise.resolve({ data: [] as { id: string; exam_id: string }[] }),
+    activeSession
+      ? auth.supabase
+          .from("exam_marks")
+          .select("exam_id, exam_schedule_id")
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", activeSession.id)
+          .returns<{ exam_id: string; exam_schedule_id: string }[]>()
+      : Promise.resolve({
+          data: [] as { exam_id: string; exam_schedule_id: string }[],
+        }),
   ]);
 
   if (classesRes.error) {
@@ -76,7 +216,6 @@ export async function GET(request: Request) {
   }
 
   const activeClasses = classesRes.data ?? [];
-  const activeSession = sessionRes.session;
   const enrollCountByClass = new Map<string, number>();
 
   let pendingFees = 0;
@@ -105,112 +244,13 @@ export async function GET(request: Request) {
   }
 
   if (activeSession) {
-    const [
-      enrollRes,
-      pendingDuesRes,
-      studentAttRes,
-      ttTodayRes,
-      subsTodayRes,
-      examsRes,
-      examSchedRes,
-      examMarksRes,
-    ] = await Promise.all([
-      activeClasses.length > 0
-        ? auth.supabase
-            .from("student_enrollments")
-            .select("class_id")
-            .eq("school_id", schoolId)
-            .eq("academic_session_id", activeSession.id)
-            .eq("enrollment_status", "active")
-            .returns<{ class_id: string }[]>()
-        : Promise.resolve({ data: [] as { class_id: string }[] }),
-      auth.supabase
-        .from("student_fee_dues")
-        .select(
-          "student_id, due_date, base_amount, concession_amount, net_amount, paid_amount"
-        )
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", activeSession.id)
-        .in("status", ["unpaid", "partial"])
-        .returns<
-          {
-            student_id: string;
-            due_date: string;
-            base_amount: number;
-            concession_amount: number;
-            net_amount: number | null;
-            paid_amount: number;
-          }[]
-        >(),
-      auth.supabase
-        .from("student_attendance")
-        .select("class_id, status")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", activeSession.id)
-        .eq("attendance_date", todayIst)
-        .returns<{ class_id: string; status: string }[]>(),
-      absentTeacherIds.size > 0 && todayDayOfWeek >= 1 && todayDayOfWeek <= 6
-        ? auth.supabase
-            .from("timetable_entries")
-            .select("period_id, class_id, teacher_id")
-            .eq("school_id", schoolId)
-            .eq("academic_session_id", activeSession.id)
-            .eq("day_of_week", todayDayOfWeek)
-            .in("teacher_id", Array.from(absentTeacherIds))
-            .returns<
-              { period_id: string; class_id: string; teacher_id: string }[]
-            >()
-        : Promise.resolve({
-            data: [] as {
-              period_id: string;
-              class_id: string;
-              teacher_id: string;
-            }[],
-          }),
-      absentTeacherIds.size > 0 && todayDayOfWeek >= 1 && todayDayOfWeek <= 6
-        ? auth.supabase
-            .from("substitutions")
-            .select("period_id, class_id")
-            .eq("school_id", schoolId)
-            .eq("academic_session_id", activeSession.id)
-            .eq("substitution_date", todayIst)
-            .returns<{ period_id: string; class_id: string }[]>()
-        : Promise.resolve({ data: [] as { period_id: string; class_id: string }[] }),
-      auth.supabase
-        .from("exams")
-        .select("id, name, status, start_date, created_at")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", activeSession.id)
-        .order("start_date", { ascending: false, nullsFirst: false })
-        .order("created_at", { ascending: false })
-        .returns<
-          {
-            id: string;
-            name: string;
-            status: string;
-            start_date: string | null;
-            created_at: string;
-          }[]
-        >(),
-      auth.supabase
-        .from("exam_schedules")
-        .select("id, exam_id")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", activeSession.id)
-        .returns<{ id: string; exam_id: string }[]>(),
-      auth.supabase
-        .from("exam_marks")
-        .select("exam_id, exam_schedule_id")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", activeSession.id)
-        .returns<{ exam_id: string; exam_schedule_id: string }[]>(),
-    ]);
-
-    for (const e of enrollRes.data ?? []) {
-      enrollCountByClass.set(
-        e.class_id,
-        (enrollCountByClass.get(e.class_id) ?? 0) + 1
-      );
+    if (activeClasses.length > 0) {
+      for (const e of enrollRes.data ?? []) {
+        enrollCountByClass.set(
+          e.class_id,
+          (enrollCountByClass.get(e.class_id) ?? 0) + 1
+        );
+      }
     }
 
     for (const d of pendingDuesRes.data ?? []) {
@@ -235,12 +275,17 @@ export async function GET(request: Request) {
       else if (a.status === "leave") leaveStudents += 1;
     }
 
-    const coveredSlots = new Set(
-      (subsTodayRes.data ?? []).map((s) => `${s.period_id}||${s.class_id}`)
-    );
-    for (const tt of ttTodayRes.data ?? []) {
-      if (!coveredSlots.has(`${tt.period_id}||${tt.class_id}`)) {
-        uncoveredAbsentPeriods += 1;
+    if (absentTeacherIds.size > 0 && checkTodayTimetable) {
+      const coveredSlots = new Set(
+        (subsTodayRes.data ?? []).map((s) => `${s.period_id}||${s.class_id}`)
+      );
+      for (const tt of ttTodayRes.data ?? []) {
+        if (
+          absentTeacherIds.has(tt.teacher_id) &&
+          !coveredSlots.has(`${tt.period_id}||${tt.class_id}`)
+        ) {
+          uncoveredAbsentPeriods += 1;
+        }
       }
     }
 
@@ -361,8 +406,6 @@ export async function GET(request: Request) {
 
   return NextResponse.json(payload, {
     status: 200,
-    headers: {
-      "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
-    },
+    headers: PRIVATE_CACHE_HEADERS,
   });
 }

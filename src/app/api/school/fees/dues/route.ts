@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
-import { requireSchoolUser } from "@/lib/auth/require-school-user";
-import { resolveSchoolSession } from "@/lib/school/active-session";
+import {
+  requireSchoolUser,
+  resolvePrefetchedSession,
+} from "@/lib/auth/require-school-user";
 import { roundCurrency } from "@/lib/fees/calc";
 import { isValidUuid } from "@/lib/super-admin/validation";
 import type { FeesSummaryStats, StudentFeeDueItem } from "@/types/fees";
 
 const FEE_ROLES = ["school_admin", "accountant"] as const;
+const PRIVATE_CACHE_HEADERS = {
+  "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+};
 
 interface RawDueRow {
   id: string;
@@ -51,9 +56,9 @@ export async function GET(request: Request) {
   };
 
   if (summaryOnly) {
-    const sessionRes = await resolveSchoolSession(
-      auth.supabase,
-      schoolId,
+    const sessionRes = resolvePrefetchedSession(
+      auth.sessions,
+      auth.activeSession,
       searchParams.get("sessionId")
     );
     if (sessionRes.error) {
@@ -66,7 +71,7 @@ export async function GET(request: Request) {
           activeSessionId: null,
           activeSessionName: null,
         },
-        { status: 200 }
+        { status: 200, headers: PRIVATE_CACHE_HEADERS }
       );
     }
 
@@ -133,29 +138,24 @@ export async function GET(request: Request) {
         activeSessionId: sessionId,
         activeSessionName: sessionRes.session.name,
       },
-      { status: 200 }
+      { status: 200, headers: PRIVATE_CACHE_HEADERS }
     );
   }
 
-  const [sessionRes, studentsRes, classesRes, headsRes] = await Promise.all([
-    resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
-    auth.supabase
-      .from("students")
-      .select("id, full_name, admission_no")
-      .eq("school_id", schoolId)
-      .returns<{ id: string; full_name: string; admission_no: string }[]>(),
-    auth.supabase
-      .from("classes")
-      .select("id, name, section")
-      .eq("school_id", schoolId)
-      .returns<{ id: string; name: string; section: string }[]>(),
-    auth.supabase
-      .from("fee_heads")
-      .select("id, name")
-      .eq("school_id", schoolId)
-      .returns<{ id: string; name: string }[]>(),
-  ]);
+  const page = Math.max(
+    1,
+    Number.parseInt(searchParams.get("page") ?? "1", 10) || 1
+  );
+  const limitParam = searchParams.get("limit") ?? searchParams.get("pageSize");
+  const limit = limitParam
+    ? Math.min(500, Math.max(10, Number.parseInt(limitParam, 10) || 100))
+    : 100;
 
+  const sessionRes = resolvePrefetchedSession(
+    auth.sessions,
+    auth.activeSession,
+    searchParams.get("sessionId")
+  );
   if (sessionRes.error) {
     return NextResponse.json({ error: sessionRes.error }, { status: 400 });
   }
@@ -168,7 +168,7 @@ export async function GET(request: Request) {
         activeSessionId: null,
         activeSessionName: null,
       },
-      { status: 200 }
+      { status: 200, headers: PRIVATE_CACHE_HEADERS }
     );
   }
 
@@ -188,15 +188,32 @@ export async function GET(request: Request) {
     query = query.eq("student_id", studentId);
   }
 
-  const [duesRes, enrollRes] = await Promise.all([
-    query.returns<RawDueRow[]>(),
-    auth.supabase
-      .from("student_enrollments")
-      .select("student_id, class_id")
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", sessionId)
-      .returns<{ student_id: string; class_id: string }[]>(),
-  ]);
+  // Single parallel wave
+  const [studentsRes, classesRes, headsRes, duesRes, enrollRes] =
+    await Promise.all([
+      auth.supabase
+        .from("students")
+        .select("id, full_name, admission_no")
+        .eq("school_id", schoolId)
+        .returns<{ id: string; full_name: string; admission_no: string }[]>(),
+      auth.supabase
+        .from("classes")
+        .select("id, name, section")
+        .eq("school_id", schoolId)
+        .returns<{ id: string; name: string; section: string }[]>(),
+      auth.supabase
+        .from("fee_heads")
+        .select("id, name")
+        .eq("school_id", schoolId)
+        .returns<{ id: string; name: string }[]>(),
+      query.returns<RawDueRow[]>(),
+      auth.supabase
+        .from("student_enrollments")
+        .select("student_id, class_id")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", sessionId)
+        .returns<{ student_id: string; class_id: string }[]>(),
+    ]);
 
   if (duesRes.error) {
     return NextResponse.json(
@@ -314,15 +331,18 @@ export async function GET(request: Request) {
     return true;
   });
 
+  const start = (page - 1) * limit;
   return NextResponse.json(
     {
-      dues: filtered.slice(0, 500),
+      dues: filtered.slice(start, start + limit),
       totalMatching: filtered.length,
+      page,
+      limit,
       billingPeriods: Array.from(periodSet).sort(),
       summary,
       activeSessionId: sessionId,
       activeSessionName: sessionRes.session.name,
     },
-    { status: 200 }
+    { status: 200, headers: PRIVATE_CACHE_HEADERS }
   );
 }

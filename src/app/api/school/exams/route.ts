@@ -94,7 +94,12 @@ export async function GET(request: Request) {
     activeSessionName: sessionRes.session.name,
   };
 
-  return NextResponse.json(payload, { status: 200 });
+  return NextResponse.json(payload, {
+    status: 200,
+    headers: {
+      "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+    },
+  });
 }
 
 export async function POST(request: Request) {

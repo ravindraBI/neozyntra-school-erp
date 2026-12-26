@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import useSWR from "swr";
 import {
   AlertCircle,
   Award,
@@ -51,92 +52,59 @@ export function ExamToppersModal({
   open,
   onClose,
 }: ExamToppersModalProps) {
-  const [classes, setClasses] = useState<
-    { id: string; name: string; section: string }[]
-  >([]);
   const [classId, setClassId] = useState("");
   const [limitMode, setLimitMode] = useState<3 | 10>(3);
-  const [results, setResults] = useState<ClassResultsResponse | null>(null);
-  const [loadingClasses, setLoadingClasses] = useState(false);
-  const [loadingResults, setLoadingResults] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+
+  const schedKey =
+    open && exam
+      ? `/api/school/exams/schedules?examId=${encodeURIComponent(exam.id)}`
+      : null;
+  const {
+    data: schedData,
+    error: schedError,
+    isLoading: swrLoadingClasses,
+  } = useSWR<ExamSchedulesResponse>(schedKey, { keepPreviousData: true });
+
+  const classes = useMemo(() => {
+    if (!schedData) return [];
+    const scheduledSet = new Set(
+      (schedData.schedules ?? []).map((s) => s.class_id)
+    );
+    const all = schedData.classes ?? [];
+    return scheduledSet.size > 0
+      ? [
+          ...all.filter((c) => scheduledSet.has(c.id)),
+          ...all.filter((c) => !scheduledSet.has(c.id)),
+        ]
+      : all;
+  }, [schedData]);
 
   useEffect(() => {
-    if (!open || !exam) return;
-    let cancelled = false;
-    async function loadClasses() {
-      setLoadingClasses(true);
-      setError(null);
-      try {
-        const res = await fetch(
-          `/api/school/exams/schedules?examId=${encodeURIComponent(exam!.id)}`,
-          { cache: "no-store" }
-        );
-        const json = (await res.json().catch(() => ({}))) as Partial<
-          ExamSchedulesResponse & { error?: string }
-        >;
-        if (!res.ok) {
-          if (!cancelled) setError(json.error || "Failed to load classes.");
-          return;
-        }
-        const scheduledSet = new Set(
-          (json.schedules ?? []).map((s) => s.class_id)
-        );
-        const all = json.classes ?? [];
-        const ordered =
-          scheduledSet.size > 0
-            ? [
-                ...all.filter((c) => scheduledSet.has(c.id)),
-                ...all.filter((c) => !scheduledSet.has(c.id)),
-              ]
-            : all;
-        if (!cancelled) {
-          setClasses(ordered);
-          setClassId(ordered[0]?.id ?? "");
-        }
-      } finally {
-        if (!cancelled) setLoadingClasses(false);
-      }
-    }
-    void loadClasses();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, exam]);
+    if (classes.length === 0) return;
+    setClassId((prev) =>
+      prev && classes.some((c) => c.id === prev) ? prev : classes[0].id
+    );
+  }, [classes]);
 
-  useEffect(() => {
-    if (!open || !exam || !classId) {
-      setResults(null);
-      return;
-    }
-    let cancelled = false;
-    async function loadResults() {
-      setLoadingResults(true);
-      setError(null);
-      try {
-        const res = await fetch(
-          `/api/school/exams/results?examId=${encodeURIComponent(
-            exam!.id
-          )}&classId=${encodeURIComponent(classId)}`,
-          { cache: "no-store" }
-        );
-        const json = (await res.json().catch(() => ({}))) as Partial<
-          ClassResultsResponse & { error?: string }
-        >;
-        if (!res.ok || !json.students) {
-          if (!cancelled) setError(json.error || "Failed to load results.");
-          return;
-        }
-        if (!cancelled) setResults(json as ClassResultsResponse);
-      } finally {
-        if (!cancelled) setLoadingResults(false);
-      }
-    }
-    void loadResults();
-    return () => {
-      cancelled = true;
-    };
-  }, [open, exam, classId]);
+  const resultsKey =
+    open && exam && classId
+      ? `/api/school/exams/results?examId=${encodeURIComponent(
+          exam.id
+        )}&classId=${encodeURIComponent(classId)}`
+      : null;
+  const {
+    data: resultsData,
+    error: resultsError,
+    isLoading: swrLoadingResults,
+  } = useSWR<ClassResultsResponse>(resultsKey, { keepPreviousData: true });
+
+  const results = resultsData ?? null;
+  const loadingClasses = swrLoadingClasses && !schedData;
+  const loadingResults = swrLoadingResults && !resultsData;
+  const error =
+    (schedError instanceof Error && schedError.message) ||
+    (resultsError instanceof Error && resultsError.message) ||
+    null;
 
   const toppers = useMemo(() => {
     if (!results) return [];

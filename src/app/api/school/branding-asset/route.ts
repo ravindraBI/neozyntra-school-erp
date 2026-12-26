@@ -60,6 +60,7 @@ export async function POST(request: Request) {
     .from(BUCKET)
     .upload(storagePath, buffer, {
       contentType: detected.mime,
+      cacheControl: "31536000",
       upsert: true,
     });
 

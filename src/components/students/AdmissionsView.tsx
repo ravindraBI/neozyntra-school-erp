@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import useSWR from "swr";
 import {
   AlertCircle,
   Camera,
@@ -66,8 +67,18 @@ export function AdmissionsView() {
 
   const [mainTab, setMainTab] = useState<"pipeline" | "direct">("pipeline");
   const [tab, setTab] = useState<AdmTab>("basic");
-  const [classes, setClasses] = useState<ClassDirectoryItem[]>([]);
-  const [isLoadingClasses, setIsLoadingClasses] = useState(true);
+
+  const classesKey = `/api/school/classes${
+    activeSessionId ? `?sessionId=${encodeURIComponent(activeSessionId)}` : ""
+  }`;
+  const { data: classesData, isLoading: swrLoadingClasses } = useSWR<{
+    classes?: ClassDirectoryItem[];
+  }>(classesKey, { keepPreviousData: true });
+  const classes = useMemo(
+    () => (classesData?.classes ?? []).filter((c) => c.is_active),
+    [classesData?.classes]
+  );
+  const isLoadingClasses = swrLoadingClasses && !classesData;
 
   // Tab 1: Basic & Academic
   const [classId, setClassId] = useState("");
@@ -118,40 +129,19 @@ export function AdmissionsView() {
   const [medicalNotes, setMedicalNotes] = useState("");
 
   // Live sibling lookup state
-  const [isLookingUp, setIsLookingUp] = useState(false);
-  const [matchedFamily, setMatchedFamily] = useState<FamilyRecord | null>(null);
-  const [matchedSiblings, setMatchedSiblings] = useState<
-    StudentSiblingSummary[]
-  >([]);
+  const [debouncedPhone, setDebouncedPhone] = useState("");
   const [unlinkFamily, setUnlinkFamily] = useState(false);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<AdmissionSuccessState | null>(null);
 
-  const loadClasses = useCallback(async () => {
-    setIsLoadingClasses(true);
-    try {
-      const qs = activeSessionId
-        ? `?sessionId=${encodeURIComponent(activeSessionId)}`
-        : "";
-      const res = await fetch(`/api/school/classes${qs}`, { cache: "no-store" });
-      const data = (await res.json().catch(() => ({}))) as {
-        classes?: ClassDirectoryItem[];
-      };
-      const active = (data.classes ?? []).filter((c) => c.is_active);
-      setClasses(active);
-      setClassId((prev) =>
-        prev && active.some((c) => c.id === prev) ? prev : active[0]?.id ?? ""
-      );
-    } finally {
-      setIsLoadingClasses(false);
-    }
-  }, [activeSessionId]);
-
   useEffect(() => {
-    void loadClasses();
-  }, [loadClasses]);
+    if (classes.length === 0) return;
+    setClassId((prev) =>
+      prev && classes.some((c) => c.id === prev) ? prev : classes[0].id
+    );
+  }, [classes]);
 
   useEffect(() => {
     return () => {
@@ -162,53 +152,39 @@ export function AdmissionsView() {
   useEffect(() => {
     const cleaned = normalizeTenDigit(phone);
     if (!/^[6-9]\d{9}$/.test(cleaned)) {
-      setMatchedFamily(null);
-      setMatchedSiblings([]);
+      setDebouncedPhone("");
       setUnlinkFamily(false);
       return;
     }
+    const timer = window.setTimeout(() => setDebouncedPhone(cleaned), 300);
+    return () => window.clearTimeout(timer);
+  }, [phone]);
 
-    let cancelled = false;
-    const timer = window.setTimeout(async () => {
-      setIsLookingUp(true);
-      try {
-        const qs = activeSessionId
-          ? `&sessionId=${encodeURIComponent(activeSessionId)}`
-          : "";
-        const res = await fetch(
-          `/api/school/families/lookup?phone=${encodeURIComponent(cleaned)}${qs}`,
-          { cache: "no-store" }
-        );
-        if (!res.ok || cancelled) return;
-        const data = (await res.json()) as {
-          found: boolean;
-          family: FamilyRecord | null;
-          siblings: StudentSiblingSummary[];
-        };
-        if (cancelled) return;
-        if (data.found && data.family) {
-          setMatchedFamily(data.family);
-          setMatchedSiblings(data.siblings ?? []);
-          setUnlinkFamily(false);
-          setFatherName(data.family.father_name);
-          if (data.family.mother_name) setMotherName(data.family.mother_name);
-          if (data.family.alt_phone) setAltPhone(data.family.alt_phone);
-          if (data.family.address) setAddress(data.family.address);
-        } else {
-          setMatchedFamily(null);
-          setMatchedSiblings([]);
-          setUnlinkFamily(false);
-        }
-      } finally {
-        if (!cancelled) setIsLookingUp(false);
-      }
-    }, 300);
+  const lookupKey = debouncedPhone
+    ? `/api/school/families/lookup?phone=${encodeURIComponent(debouncedPhone)}${
+        activeSessionId ? `&sessionId=${encodeURIComponent(activeSessionId)}` : ""
+      }`
+    : null;
+  const { data: lookupData, isValidating: isLookingUp } = useSWR<{
+    found: boolean;
+    family: FamilyRecord | null;
+    siblings: StudentSiblingSummary[];
+  }>(lookupKey, { keepPreviousData: false });
 
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timer);
-    };
-  }, [phone, activeSessionId]);
+  const matchedFamily =
+    debouncedPhone && lookupData?.found && lookupData.family
+      ? lookupData.family
+      : null;
+  const matchedSiblings = matchedFamily ? lookupData?.siblings ?? [] : [];
+
+  useEffect(() => {
+    if (!matchedFamily) return;
+    setUnlinkFamily(false);
+    setFatherName(matchedFamily.father_name);
+    if (matchedFamily.mother_name) setMotherName(matchedFamily.mother_name);
+    if (matchedFamily.alt_phone) setAltPhone(matchedFamily.alt_phone);
+    if (matchedFamily.address) setAddress(matchedFamily.address);
+  }, [matchedFamily]);
 
   function handleResetForm() {
     setTab("basic");
@@ -248,8 +224,7 @@ export function AdmissionsView() {
     setMotherName("");
     setAddress("");
     setMedicalNotes("");
-    setMatchedFamily(null);
-    setMatchedSiblings([]);
+    setDebouncedPhone("");
     setUnlinkFamily(false);
     setError(null);
     setSuccess(null);

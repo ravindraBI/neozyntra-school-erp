@@ -73,7 +73,12 @@ export async function GET() {
       teachersCount: teachersCountRes.count ?? 0,
       teachersWithLoginCount: teachersWithLoginRes.count ?? 0,
     },
-    { status: 200 }
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+      },
+    }
   );
 }
 

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
-import { requireSchoolUser } from "@/lib/auth/require-school-user";
+import {
+  requireSchoolUser,
+  resolvePrefetchedSession,
+} from "@/lib/auth/require-school-user";
 import { stripSensitiveStudentFieldsForClerk } from "@/lib/auth/rbac";
-import { resolveSchoolSession } from "@/lib/school/active-session";
 import { isValidUuid } from "@/lib/super-admin/validation";
 import {
   isMissingFieldValue,
   maskAadhaar,
-  MP_STUDENT_SELECT_COLUMNS,
   STUDENT_ID_FILTERS,
   type FamilyRecord,
   type StudentDirectoryItem,
@@ -17,16 +18,43 @@ import {
   type StudentsListResponse,
 } from "@/types/students";
 
-function hasBankDetails(s: StudentRecord): boolean {
+const PRIVATE_CACHE_HEADERS = {
+  "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+};
+
+// Minimal columns for filtering, status counts, sibling counts, and ID completeness counts
+// (avoids transferring heavy JSONB extra_details, medical_notes, addresses, etc. across 1,000+ rows).
+const STUDENT_FILTER_SCAN_COLUMNS =
+  "id, family_id, admission_no, full_name, father_name, phone, status, scholar_no, apaar_id, pen_no, samagra_id, photo_url, bank_account_no, bank_ifsc";
+
+// Exact display & export columns fetched ONLY for the paged slice (<= 50 or <= 200 rows).
+const STUDENT_PAGED_DETAIL_COLUMNS =
+  "id, school_id, family_id, admission_no, full_name, gender, dob, father_name, mother_name, phone, category, aadhaar_no, samagra_id, address, photo_url, admission_date, status, scholar_no, apaar_id, pen_no, family_samagra_id, caste, religion, bank_account_no, bank_ifsc, bank_name, transport_opted, transport_route";
+
+interface StudentScanRow {
+  id: string;
+  family_id: string | null;
+  admission_no: string;
+  full_name: string;
+  father_name: string;
+  phone: string;
+  status: string;
+  scholar_no: string | null;
+  apaar_id: string | null;
+  pen_no: string | null;
+  samagra_id: string | null;
+  photo_url: string | null;
+  bank_account_no: string | null;
+  bank_ifsc: string | null;
+}
+
+function hasBankDetails(s: Pick<StudentScanRow, "bank_account_no" | "bank_ifsc">): boolean {
   return (
     !isMissingFieldValue(s.bank_account_no) && !isMissingFieldValue(s.bank_ifsc)
   );
 }
 
-function matchesIdFilter(
-  s: StudentDirectoryItem,
-  filter: StudentIdFilter
-): boolean {
+function matchesIdFilter(s: StudentScanRow, filter: StudentIdFilter): boolean {
   switch (filter) {
     case "missing_apaar":
       return isMissingFieldValue(s.apaar_id);
@@ -37,7 +65,7 @@ function matchesIdFilter(
     case "missing_scholar":
       return isMissingFieldValue(s.scholar_no);
     case "missing_bank":
-      return !s.has_bank;
+      return !hasBankDetails(s);
     case "missing_photo":
       return isMissingFieldValue(s.photo_url);
     default:
@@ -69,34 +97,26 @@ export async function GET(request: Request) {
   );
   const pageSize = Math.min(
     200,
-    Math.max(1, Number.parseInt(searchParams.get("pageSize") ?? "50", 10) || 50)
+    Math.max(
+      1,
+      Number.parseInt(
+        searchParams.get("limit") ?? searchParams.get("pageSize") ?? "50",
+        10
+      ) || 50
+    )
   );
   const requestedSessionId = searchParams.get("sessionId");
   const schoolId = auth.school.id;
 
-  const [sessionRes, classesRes] = await Promise.all([
-    resolveSchoolSession(auth.supabase, schoolId, requestedSessionId),
-    auth.supabase
-      .from("classes")
-      .select("id, name, section")
-      .eq("school_id", schoolId)
-      .order("display_order", { ascending: true })
-      .order("name", { ascending: true })
-      .order("section", { ascending: true })
-      .returns<{ id: string; name: string; section: string }[]>(),
-  ]);
-
+  // Zero extra DB hit for academic_sessions
+  const sessionRes = resolvePrefetchedSession(
+    auth.sessions,
+    auth.activeSession,
+    requestedSessionId
+  );
   if (sessionRes.error) {
     return NextResponse.json({ error: sessionRes.error }, { status: 400 });
   }
-  if (classesRes.error) {
-    return NextResponse.json(
-      { error: `Failed to load classes: ${classesRes.error.message}` },
-      { status: 500 }
-    );
-  }
-
-  const classes = classesRes.data ?? [];
   const activeSession = sessionRes.session;
 
   const emptyIdCounts: StudentIdFilterCounts = {
@@ -110,6 +130,14 @@ export async function GET(request: Request) {
   };
 
   if (!activeSession) {
+    const { data: classes } = await auth.supabase
+      .from("classes")
+      .select("id, name, section")
+      .eq("school_id", schoolId)
+      .order("display_order", { ascending: true })
+      .order("name", { ascending: true })
+      .order("section", { ascending: true })
+      .returns<{ id: string; name: string; section: string }[]>();
     const empty: StudentsListResponse = {
       students: [],
       total: 0,
@@ -117,14 +145,26 @@ export async function GET(request: Request) {
       pageSize,
       activeSessionId: null,
       activeSessionName: null,
-      classes,
+      classes: classes ?? [],
       statusCounts: { all: 0, active: 0, tc_issued: 0, discontinued: 0 },
       idFilterCounts: emptyIdCounts,
     };
-    return NextResponse.json(empty, { status: 200 });
+    return NextResponse.json(empty, {
+      status: 200,
+      headers: PRIVATE_CACHE_HEADERS,
+    });
   }
 
-  const [enrollRes, allStudentsRes, familiesRes] = await Promise.all([
+  // Single parallel wave — lightweight scan for counts/filtering
+  const [classesRes, enrollRes, allStudentsRes, familiesRes] = await Promise.all([
+    auth.supabase
+      .from("classes")
+      .select("id, name, section")
+      .eq("school_id", schoolId)
+      .order("display_order", { ascending: true })
+      .order("name", { ascending: true })
+      .order("section", { ascending: true })
+      .returns<{ id: string; name: string; section: string }[]>(),
     auth.supabase
       .from("student_enrollments")
       .select("id, student_id, class_id, roll_no")
@@ -138,10 +178,10 @@ export async function GET(request: Request) {
       >(),
     auth.supabase
       .from("students")
-      .select(MP_STUDENT_SELECT_COLUMNS)
+      .select(STUDENT_FILTER_SCAN_COLUMNS)
       .eq("school_id", schoolId)
       .order("full_name", { ascending: true })
-      .returns<StudentRecord[]>(),
+      .returns<StudentScanRow[]>(),
     auth.supabase
       .from("families")
       .select("id, family_code")
@@ -149,6 +189,12 @@ export async function GET(request: Request) {
       .returns<Pick<FamilyRecord, "id" | "family_code">[]>(),
   ]);
 
+  if (classesRes.error) {
+    return NextResponse.json(
+      { error: `Failed to load classes: ${classesRes.error.message}` },
+      { status: 500 }
+    );
+  }
   if (enrollRes.error) {
     return NextResponse.json(
       { error: `Failed to load enrollments: ${enrollRes.error.message}` },
@@ -162,6 +208,7 @@ export async function GET(request: Request) {
     );
   }
 
+  const classes = classesRes.data ?? [];
   const classMap = new Map(classes.map((c) => [c.id, c]));
   const familyCodeMap = new Map(
     (familiesRes.data ?? []).map((f) => [f.id, f.family_code])
@@ -180,7 +227,7 @@ export async function GET(request: Request) {
     }
   }
 
-  const sessionStudents: StudentDirectoryItem[] = [];
+  const sessionStudents: (StudentScanRow & { class_id: string })[] = [];
   const statusCounts = { all: 0, active: 0, tc_issued: 0, discontinued: 0 };
 
   for (const s of allStudentsRes.data ?? []) {
@@ -192,25 +239,9 @@ export async function GET(request: Request) {
     else if (s.status === "tc_issued") statusCounts.tc_issued += 1;
     else if (s.status === "discontinued") statusCounts.discontinued += 1;
 
-    const cls = classMap.get(enrollment.class_id);
-    const { aadhaar_no, ...safeFields } = s;
-
-    sessionStudents.push({
-      ...safeFields,
-      aadhaar_masked: maskAadhaar(aadhaar_no),
-      has_aadhaar: !isMissingFieldValue(aadhaar_no),
-      has_bank: hasBankDetails(s),
-      class_id: enrollment.class_id,
-      class_name: cls?.name ?? null,
-      class_section: cls?.section ?? null,
-      roll_no: enrollment.roll_no,
-      enrollment_id: enrollment.id,
-      family_code: s.family_id ? familyCodeMap.get(s.family_id) ?? null : null,
-      sibling_count: s.family_id ? siblingCountMap.get(s.family_id) ?? 1 : 0,
-    });
+    sessionStudents.push({ ...s, class_id: enrollment.class_id });
   }
 
-  // First apply status, class, and search filters so ID completeness counts reflect the active slice
   const baseFiltered = sessionStudents.filter((item) => {
     if (statusFilter !== "all" && item.status !== statusFilter) {
       return false;
@@ -253,7 +284,7 @@ export async function GET(request: Request) {
     if (isMissingFieldValue(item.samagra_id)) idFilterCounts.missing_samagra += 1;
     if (isMissingFieldValue(item.pen_no)) idFilterCounts.missing_pen += 1;
     if (isMissingFieldValue(item.scholar_no)) idFilterCounts.missing_scholar += 1;
-    if (!item.has_bank) idFilterCounts.missing_bank += 1;
+    if (!hasBankDetails(item)) idFilterCounts.missing_bank += 1;
     if (isMissingFieldValue(item.photo_url)) idFilterCounts.missing_photo += 1;
   }
 
@@ -264,17 +295,99 @@ export async function GET(request: Request) {
 
   const total = filtered.length;
   const start = (page - 1) * pageSize;
+  const pagedSlice = filtered.slice(start, start + pageSize);
+  const pagedIds = pagedSlice.map((item) => item.id);
+
+  // Fetch display/export columns ONLY for the paged slice (<= 50/200 rows)
+  let detailById = new Map<string, Partial<StudentRecord>>();
+  if (pagedIds.length > 0) {
+    const { data: details, error: detailErr } = await auth.supabase
+      .from("students")
+      .select(STUDENT_PAGED_DETAIL_COLUMNS)
+      .eq("school_id", schoolId)
+      .in("id", pagedIds)
+      .returns<Partial<StudentRecord>[]>();
+
+    if (detailErr) {
+      return NextResponse.json(
+        { error: `Failed to load student details: ${detailErr.message}` },
+        { status: 500 }
+      );
+    }
+    detailById = new Map((details ?? []).map((d) => [d.id!, d]));
+  }
+
   const isClerk = auth.profile.role === "clerk";
-  const paged = filtered.slice(start, start + pageSize).map((item) =>
-    isClerk
+  const paged: StudentDirectoryItem[] = pagedSlice.map((scan) => {
+    const detail = detailById.get(scan.id) ?? {};
+    const enrollment = enrollmentByStudent.get(scan.id)!;
+    const cls = classMap.get(enrollment.class_id);
+    const aadhaarRaw = detail.aadhaar_no ?? null;
+
+    const item: StudentDirectoryItem = {
+      id: scan.id,
+      school_id: schoolId,
+      family_id: scan.family_id,
+      admission_no: scan.admission_no,
+      full_name: scan.full_name,
+      gender: detail.gender ?? null,
+      dob: detail.dob ?? null,
+      father_name: scan.father_name,
+      mother_name: detail.mother_name ?? null,
+      phone: scan.phone,
+      alt_phone: null,
+      category: detail.category ?? null,
+      samagra_id: scan.samagra_id,
+      address: detail.address ?? null,
+      photo_url: scan.photo_url,
+      admission_date: detail.admission_date ?? "",
+      status: scan.status,
+      created_at: "",
+      updated_at: "",
+      scholar_no: scan.scholar_no,
+      apaar_id: scan.apaar_id,
+      pen_no: scan.pen_no,
+      family_samagra_id: detail.family_samagra_id ?? null,
+      name_as_per_aadhaar: null,
+      caste: detail.caste ?? null,
+      religion: detail.religion ?? null,
+      nationality: null,
+      blood_group: null,
+      house: null,
+      previous_school: null,
+      prev_school_contact: null,
+      bank_account_holder: null,
+      bank_account_no: detail.bank_account_no ?? null,
+      bank_ifsc: detail.bank_ifsc ?? null,
+      bank_name: detail.bank_name ?? null,
+      concession_percent: null,
+      transport_opted: detail.transport_opted ?? null,
+      transport_route: detail.transport_route ?? null,
+      medical_notes: null,
+      extra_details: null,
+      aadhaar_masked: maskAadhaar(aadhaarRaw),
+      has_aadhaar: !isMissingFieldValue(aadhaarRaw),
+      has_bank: hasBankDetails(scan),
+      class_id: enrollment.class_id,
+      class_name: cls?.name ?? null,
+      class_section: cls?.section ?? null,
+      roll_no: enrollment.roll_no,
+      enrollment_id: enrollment.id,
+      family_code: scan.family_id
+        ? familyCodeMap.get(scan.family_id) ?? null
+        : null,
+      sibling_count: scan.family_id ? siblingCountMap.get(scan.family_id) ?? 1 : 0,
+    };
+
+    return isClerk
       ? ({
           ...stripSensitiveStudentFieldsForClerk(item),
           aadhaar_masked: null,
           has_aadhaar: false,
           has_bank: false,
         } as unknown as StudentDirectoryItem)
-      : item
-  );
+      : item;
+  });
 
   const response: StudentsListResponse = {
     students: paged,
@@ -288,5 +401,8 @@ export async function GET(request: Request) {
     idFilterCounts,
   };
 
-  return NextResponse.json(response, { status: 200 });
+  return NextResponse.json(response, {
+    status: 200,
+    headers: PRIVATE_CACHE_HEADERS,
+  });
 }

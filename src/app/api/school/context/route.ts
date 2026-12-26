@@ -13,9 +13,15 @@ export async function GET() {
       auth.supabase,
       auth.school,
       auth.profile,
-      auth.subscription
+      auth.subscription,
+      auth.sessions
     );
-    return NextResponse.json(context, { status: 200 });
+    return NextResponse.json(context, {
+      status: 200,
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+      },
+    });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to load school context.";

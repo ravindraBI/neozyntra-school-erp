@@ -34,28 +34,37 @@ export function resolveActiveSessionId(
 /**
  * Loads school settings and academic sessions for a verified school user
  * using their session-scoped Supabase client (RLS enforced).
+ * Reuses `prefetchedSessions` from `loadSessionSchoolJoin()` when provided to avoid
+ * an extra round-trip to `academic_sessions`.
  */
 export async function loadSchoolContextData(
   supabase: SupabaseClient,
   school: SchoolDetails,
   profile: SchoolUserProfile,
-  subscription: SubscriptionCheckResult
+  subscription: SubscriptionCheckResult,
+  prefetchedSessions?: AcademicSessionRecord[]
 ): Promise<SchoolContextPayload> {
+  const settingsPromise = supabase
+    .from("school_settings")
+    .select(
+      "id, school_id, school_start_time, school_end_time, receipt_prefix, tc_prefix, tagline, principal_signature_url, school_stamp_url, ui_preferences, whatsapp_templates, fee_config, grading_scale, hall_ticket_config, whatsapp_config, updated_at"
+    )
+    .eq("school_id", school.id)
+    .maybeSingle<SchoolSettingsRecord>();
+
   const [settingsRes, sessionsRes, cookieStore] = await Promise.all([
-    supabase
-      .from("school_settings")
-      .select(
-        "id, school_id, school_start_time, school_end_time, receipt_prefix, tc_prefix, tagline, principal_signature_url, school_stamp_url, ui_preferences, whatsapp_templates, fee_config, grading_scale, hall_ticket_config, whatsapp_config, updated_at"
-      )
-      .eq("school_id", school.id)
-      .maybeSingle<SchoolSettingsRecord>(),
-    supabase
-      .from("academic_sessions")
-      .select("id, school_id, name, start_date, end_date, is_current, created_at")
-      .eq("school_id", school.id)
-      .order("start_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .returns<AcademicSessionRecord[]>(),
+    settingsPromise,
+    prefetchedSessions
+      ? Promise.resolve({ data: prefetchedSessions, error: null })
+      : supabase
+          .from("academic_sessions")
+          .select(
+            "id, school_id, name, start_date, end_date, is_current, created_at"
+          )
+          .eq("school_id", school.id)
+          .order("start_date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .returns<AcademicSessionRecord[]>(),
     cookies(),
   ]);
 

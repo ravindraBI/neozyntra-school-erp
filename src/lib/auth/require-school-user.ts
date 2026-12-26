@@ -1,6 +1,7 @@
 import "server-only";
 
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
@@ -12,7 +13,21 @@ import {
   type SchoolRole,
   type SubscriptionCheckResult,
 } from "@/types/auth";
-import type { SchoolDetails, SchoolUserProfile } from "@/types/school";
+import type {
+  AcademicSessionRecord,
+  SchoolDetails,
+  SchoolUserProfile,
+} from "@/types/school";
+
+export interface PrefetchedSchoolSession {
+  id: string;
+  school_id: string;
+  name: string;
+  start_date: string;
+  end_date: string;
+  is_current: boolean;
+  created_at: string;
+}
 
 export type RequireSchoolUserResult =
   | {
@@ -21,11 +36,19 @@ export type RequireSchoolUserResult =
       profile: SchoolUserProfile;
       school: SchoolDetails;
       subscription: SubscriptionCheckResult;
+      /** Academic sessions joined in the same single query as user_profiles + schools. */
+      sessions: PrefetchedSchoolSession[];
+      /** Pre-resolved active session (cookie -> is_current -> newest) with zero extra DB hit. */
+      activeSession: PrefetchedSchoolSession | null;
     }
   | {
       authorized: false;
       response: NextResponse;
     };
+
+interface RawSchoolJoinWithSessions extends SchoolDetails {
+  academic_sessions?: PrefetchedSchoolSession[] | null;
+}
 
 interface RawSchoolUserProfileJoinRow {
   id: string;
@@ -36,19 +59,52 @@ interface RawSchoolUserProfileJoinRow {
   emp_code: string | null;
   role: string;
   is_active: boolean;
-  schools: SchoolDetails | SchoolDetails[] | null;
+  schools: RawSchoolJoinWithSessions | RawSchoolJoinWithSessions[] | null;
+}
+
+function sortSessionsDesc(
+  rows: PrefetchedSchoolSession[]
+): PrefetchedSchoolSession[] {
+  return [...rows]
+    .map((s) => ({
+      ...s,
+      start_date: extractDateOnly(s.start_date) ?? s.start_date,
+      end_date: extractDateOnly(s.end_date) ?? s.end_date,
+    }))
+    .sort((a, b) => {
+      if (a.start_date !== b.start_date) {
+        return b.start_date.localeCompare(a.start_date);
+      }
+      return (b.created_at ?? "").localeCompare(a.created_at ?? "");
+    });
+}
+
+function pickSessionFromList(
+  sessions: PrefetchedSchoolSession[],
+  preferredId?: string | null
+): PrefetchedSchoolSession | null {
+  if (sessions.length === 0) return null;
+  if (preferredId) {
+    const matched = sessions.find((s) => s.id === preferredId);
+    if (matched) return matched;
+  }
+  return sessions.find((s) => s.is_current) ?? sessions[0];
 }
 
 /**
- * Per-request memoized auth + joined `user_profiles` + `schools` lookup.
- * Prevents duplicate DB queries if both layout and page check auth in one render.
+ * Per-request memoized auth + SINGLE joined `user_profiles` + `schools` +
+ * `academic_sessions` lookup. Eliminates the 3–4 sequential round-trip waterfall
+ * across layouts, Teacher routes, and all School API handlers.
  */
 export const loadSessionSchoolJoin = cache(async () => {
   if (!isSupabaseConfigured()) {
     return { status: "config_missing" as const };
   }
 
-  const supabase = await createClient();
+  const [supabase, cookieStore] = await Promise.all([
+    createClient(),
+    cookies(),
+  ]);
   const {
     data: { user },
     error: authError,
@@ -61,7 +117,7 @@ export const loadSessionSchoolJoin = cache(async () => {
   const { data: profileRow, error: profileError } = await supabase
     .from("user_profiles")
     .select(
-      "id, school_id, full_name, email, phone, emp_code, role, is_active, schools(id, school_code, name, logo_url, address, phone, email, plan_type, max_students, subscription_status, valid_until, created_at, updated_at)"
+      "id, school_id, full_name, email, phone, emp_code, role, is_active, schools(id, school_code, name, logo_url, address, phone, email, plan_type, max_students, subscription_status, valid_until, created_at, updated_at, academic_sessions(id, school_id, name, start_date, end_date, is_current, created_at))"
     )
     .eq("id", user.id)
     .maybeSingle<RawSchoolUserProfileJoinRow>();
@@ -77,13 +133,46 @@ export const loadSessionSchoolJoin = cache(async () => {
     return { status: "profile_missing" as const };
   }
 
+  const rawSchool = Array.isArray(profileRow.schools)
+    ? profileRow.schools[0]
+    : profileRow.schools;
+  const sessions = sortSessionsDesc(rawSchool?.academic_sessions ?? []);
+  const cookieSessionId = cookieStore.get("active_session_id")?.value ?? null;
+  const activeSession = pickSessionFromList(sessions, cookieSessionId);
+
   return {
     status: "ok" as const,
     supabase,
     authEmail: user.email ?? "",
     profileRow,
+    sessions,
+    activeSession,
+    cookieSessionId,
   };
 });
+
+/**
+ * Helper to resolve a session from already-joined `auth.sessions` without
+ * issuing an extra DB query.
+ */
+export function resolvePrefetchedSession(
+  sessions: PrefetchedSchoolSession[],
+  fallbackSession: PrefetchedSchoolSession | null,
+  explicitSessionId?: string | null
+): { session: AcademicSessionRecord | PrefetchedSchoolSession | null; error: string | null } {
+  const trimmed = (explicitSessionId ?? "").trim();
+  if (trimmed) {
+    const matched = sessions.find((s) => s.id === trimmed);
+    if (!matched) {
+      return {
+        session: null,
+        error: "Selected academic session does not belong to your school.",
+      };
+    }
+    return { session: matched, error: null };
+  }
+  return { session: fallbackSession, error: null };
+}
 
 /**
  * Verifies the caller has an active authenticated session, belongs to a school
@@ -200,9 +289,20 @@ export async function requireSchoolUser(
   }
 
   const normalizedSchool: SchoolDetails = {
-    ...joinedSchool,
+    id: joinedSchool.id,
+    school_code: joinedSchool.school_code,
+    name: joinedSchool.name,
+    logo_url: joinedSchool.logo_url,
+    address: joinedSchool.address,
+    phone: joinedSchool.phone,
+    email: joinedSchool.email,
+    plan_type: joinedSchool.plan_type,
+    max_students: joinedSchool.max_students,
+    subscription_status: joinedSchool.subscription_status,
     valid_until:
       extractDateOnly(joinedSchool.valid_until) ?? joinedSchool.valid_until,
+    created_at: joinedSchool.created_at,
+    updated_at: joinedSchool.updated_at,
   };
 
   const subscription = evaluateSubscription({
@@ -244,5 +344,7 @@ export async function requireSchoolUser(
     },
     school: normalizedSchool,
     subscription,
+    sessions: loaded.sessions,
+    activeSession: loaded.activeSession,
   };
 }

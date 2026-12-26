@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import useSWR from "swr";
 import {
   AlertCircle,
   CheckCircle2,
@@ -36,10 +37,8 @@ const REASON_PRESETS = [
 export function ConcessionsTab() {
   const { activeSessionId, activeSession } = useSchoolContext();
 
-  const [concessions, setConcessions] = useState<FeeConcessionItem[]>([]);
-  const [heads, setHeads] = useState<FeeHeadRecord[]>([]);
   const [studentQuery, setStudentQuery] = useState("");
-  const [studentOptions, setStudentOptions] = useState<StudentPickerItem[]>([]);
+  const [debouncedStudentQuery, setDebouncedStudentQuery] = useState("");
 
   const [studentId, setStudentId] = useState("");
   const [feeHeadId, setFeeHeadId] = useState("");
@@ -49,63 +48,68 @@ export function ConcessionsTab() {
   const [reason, setReason] = useState("");
   const [applyToUnpaidDues, setApplyToUnpaidDues] = useState(true);
 
-  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const qs = activeSessionId
-        ? `?sessionId=${encodeURIComponent(activeSessionId)}`
-        : "";
-      const [concRes, headRes] = await Promise.all([
-        fetch(`/api/school/fees/concessions${qs}`, { cache: "no-store" }),
-        fetch("/api/school/fees/heads", { cache: "no-store" }),
-      ]);
-      const concData = (await concRes.json().catch(() => ({}))) as {
-        concessions?: FeeConcessionItem[];
-        error?: string;
-      };
-      const headData = (await headRes.json().catch(() => ({}))) as {
-        heads?: FeeHeadRecord[];
-      };
-      if (!concRes.ok) {
-        setError(concData.error || "Failed to load concessions.");
-        return;
-      }
-      setConcessions(concData.concessions ?? []);
-      setHeads((headData.heads ?? []).filter((h) => h.is_active));
-    } finally {
-      setIsLoading(false);
+  const concessionsKey = `/api/school/fees/concessions${
+    activeSessionId ? `?sessionId=${encodeURIComponent(activeSessionId)}` : ""
+  }`;
+  const {
+    data: concData,
+    error: concError,
+    isLoading: concLoading,
+    mutate: mutateConcessions,
+  } = useSWR<{ concessions?: FeeConcessionItem[] }>(concessionsKey, {
+    keepPreviousData: true,
+  });
+  const { data: headData } = useSWR<{ heads?: FeeHeadRecord[] }>(
+    "/api/school/fees/heads",
+    { keepPreviousData: true }
+  );
+
+  const concessions = concData?.concessions ?? [];
+  const heads = useMemo(
+    () => (headData?.heads ?? []).filter((h) => h.is_active),
+    [headData?.heads]
+  );
+  const isLoading = concLoading && !concData;
+
+  useEffect(() => {
+    if (concError) {
+      setError(
+        concError instanceof Error
+          ? concError.message
+          : "Failed to load concessions."
+      );
     }
-  }, [activeSessionId]);
+  }, [concError]);
+
+  const loadData = useCallback(async () => {
+    setError(null);
+    await mutateConcessions();
+  }, [mutateConcessions]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    const t = window.setTimeout(
+      () => setDebouncedStudentQuery(studentQuery.trim()),
+      220
+    );
+    return () => window.clearTimeout(t);
+  }, [studentQuery]);
 
-  useEffect(() => {
-    let cancelled = false;
-    const t = window.setTimeout(async () => {
-      const params = new URLSearchParams({ status: "active", pageSize: "20" });
-      if (activeSessionId) params.set("sessionId", activeSessionId);
-      if (studentQuery.trim()) params.set("search", studentQuery.trim());
-      const res = await fetch(`/api/school/students?${params.toString()}`, {
-        cache: "no-store",
-      });
-      if (!res.ok || cancelled) return;
-      const data = (await res.json()) as { students?: StudentPickerItem[] };
-      if (!cancelled) setStudentOptions(data.students ?? []);
-    }, 220);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(t);
-    };
-  }, [studentQuery, activeSessionId]);
+  const studentOptsKey = `/api/school/students?${new URLSearchParams({
+    status: "active",
+    pageSize: "20",
+    ...(activeSessionId ? { sessionId: activeSessionId } : {}),
+    ...(debouncedStudentQuery ? { search: debouncedStudentQuery } : {}),
+  }).toString()}`;
+  const { data: studentOptsRes } = useSWR<{ students?: StudentPickerItem[] }>(
+    studentOptsKey,
+    { keepPreviousData: true }
+  );
+  const studentOptions = studentOptsRes?.students ?? [];
 
   async function handleGrant(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

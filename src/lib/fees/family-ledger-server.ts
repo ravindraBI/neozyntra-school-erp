@@ -16,7 +16,7 @@ import {
   type FeePolicyConfig,
 } from "@/types/fees";
 
-interface RawFamilyRow {
+export interface RawFamilyRow {
   id: string;
   family_code: string;
   father_name: string;
@@ -32,7 +32,7 @@ interface RawFamilyRow {
   concession_reason: string | null;
 }
 
-interface RawStudentRow {
+export interface RawStudentRow {
   id: string;
   family_id: string | null;
   admission_no: string;
@@ -54,7 +54,7 @@ interface RawDueRow {
   status: string;
 }
 
-interface RawTxRow {
+export interface RawTxRow {
   id: string;
   family_id: string | null;
   student_id: string;
@@ -67,10 +67,19 @@ interface RawTxRow {
   status: string;
 }
 
-interface RawRefundRow {
+export interface RawRefundRow {
   transaction_id: string;
   refund_amount: number;
   refund_mode: string;
+}
+
+export interface FamilyLedgerPrefetchedData {
+  classes?: { id: string; name: string; section: string; display_order: number }[];
+  families?: RawFamilyRow[];
+  students?: RawStudentRow[];
+  enrollments?: { student_id: string; class_id: string }[];
+  transactions?: RawTxRow[];
+  refunds?: RawRefundRow[];
 }
 
 export async function loadFamilyLedgerData(params: {
@@ -84,8 +93,9 @@ export async function loadFamilyLedgerData(params: {
   siblingsOnly?: boolean;
   status?: string;
   minDue?: number;
+  prefetched?: FamilyLedgerPrefetchedData;
 }): Promise<FamilyLedgerResponse> {
-  const { supabase, schoolId, sessionId, sessionName } = params;
+  const { supabase, schoolId, sessionId, sessionName, prefetched } = params;
 
   const [
     settingsRes,
@@ -103,41 +113,49 @@ export async function loadFamilyLedgerData(params: {
       .select("fee_config")
       .eq("school_id", schoolId)
       .maybeSingle<{ fee_config: Record<string, unknown> | null }>(),
-    supabase
-      .from("classes")
-      .select("id, name, section, display_order")
-      .eq("school_id", schoolId)
-      .order("display_order", { ascending: true })
-      .order("name", { ascending: true })
-      .order("section", { ascending: true })
-      .returns<{ id: string; name: string; section: string; display_order: number }[]>(),
-    supabase
-      .from("families")
-      .select(
-        "id, family_code, father_name, mother_name, primary_phone, whatsapp_number, village, address, annual_income, old_fees_arrears, old_arrears_paid, concession_amount, concession_reason"
-      )
-      .eq("school_id", schoolId)
-      .order("father_name", { ascending: true })
-      .returns<RawFamilyRow[]>(),
-    supabase
-      .from("students")
-      .select("id, family_id, admission_no, scholar_no, full_name, status")
-      .eq("school_id", schoolId)
-      .eq("status", "active")
-      .returns<RawStudentRow[]>(),
+    prefetched?.classes
+      ? Promise.resolve({ data: prefetched.classes, error: null })
+      : supabase
+          .from("classes")
+          .select("id, name, section, display_order")
+          .eq("school_id", schoolId)
+          .order("display_order", { ascending: true })
+          .order("name", { ascending: true })
+          .order("section", { ascending: true })
+          .returns<{ id: string; name: string; section: string; display_order: number }[]>(),
+    prefetched?.families
+      ? Promise.resolve({ data: prefetched.families, error: null })
+      : supabase
+          .from("families")
+          .select(
+            "id, family_code, father_name, mother_name, primary_phone, whatsapp_number, village, address, annual_income, old_fees_arrears, old_arrears_paid, concession_amount, concession_reason"
+          )
+          .eq("school_id", schoolId)
+          .order("father_name", { ascending: true })
+          .returns<RawFamilyRow[]>(),
+    prefetched?.students
+      ? Promise.resolve({ data: prefetched.students, error: null })
+      : supabase
+          .from("students")
+          .select("id, family_id, admission_no, scholar_no, full_name, status")
+          .eq("school_id", schoolId)
+          .eq("status", "active")
+          .returns<RawStudentRow[]>(),
     supabase
       .from("fee_heads")
       .select("id, name, code")
       .eq("school_id", schoolId)
       .returns<{ id: string; name: string; code: string | null }[]>(),
-    sessionId
-      ? supabase
-          .from("student_enrollments")
-          .select("student_id, class_id")
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", sessionId)
-          .returns<{ student_id: string; class_id: string }[]>()
-      : Promise.resolve({ data: [] as { student_id: string; class_id: string }[], error: null }),
+    !sessionId
+      ? Promise.resolve({ data: [] as { student_id: string; class_id: string }[], error: null })
+      : prefetched?.enrollments
+        ? Promise.resolve({ data: prefetched.enrollments, error: null })
+        : supabase
+            .from("student_enrollments")
+            .select("student_id, class_id")
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", sessionId)
+            .returns<{ student_id: string; class_id: string }[]>(),
     sessionId
       ? supabase
           .from("student_fee_dues")
@@ -150,22 +168,26 @@ export async function loadFamilyLedgerData(params: {
           .order("due_date", { ascending: true })
           .returns<RawDueRow[]>()
       : Promise.resolve({ data: [] as RawDueRow[], error: null }),
-    sessionId
-      ? supabase
-          .from("fee_transactions")
-          .select(
-            "id, family_id, student_id, payment_date, payment_mode, total_amount, cash_amount, online_amount, refunded_amount, status"
-          )
+    !sessionId
+      ? Promise.resolve({ data: [] as RawTxRow[], error: null })
+      : prefetched?.transactions
+        ? Promise.resolve({ data: prefetched.transactions, error: null })
+        : supabase
+            .from("fee_transactions")
+            .select(
+              "id, family_id, student_id, payment_date, payment_mode, total_amount, cash_amount, online_amount, refunded_amount, status"
+            )
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", sessionId)
+            .neq("status", "cancelled")
+            .returns<RawTxRow[]>(),
+    prefetched?.refunds
+      ? Promise.resolve({ data: prefetched.refunds, error: null })
+      : supabase
+          .from("fee_refunds")
+          .select("transaction_id, refund_amount, refund_mode")
           .eq("school_id", schoolId)
-          .eq("academic_session_id", sessionId)
-          .neq("status", "cancelled")
-          .returns<RawTxRow[]>()
-      : Promise.resolve({ data: [] as RawTxRow[], error: null }),
-    supabase
-      .from("fee_refunds")
-      .select("transaction_id, refund_amount, refund_mode")
-      .eq("school_id", schoolId)
-      .returns<RawRefundRow[]>(),
+          .returns<RawRefundRow[]>(),
   ]);
 
   const firstErr =

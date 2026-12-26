@@ -85,9 +85,20 @@ export const loadTeacherContext = cache(async () => {
   }
 
   const normalizedSchool: SchoolDetails = {
-    ...joinedSchool,
+    id: joinedSchool.id,
+    school_code: joinedSchool.school_code,
+    name: joinedSchool.name,
+    logo_url: joinedSchool.logo_url,
+    address: joinedSchool.address,
+    phone: joinedSchool.phone,
+    email: joinedSchool.email,
+    plan_type: joinedSchool.plan_type,
+    max_students: joinedSchool.max_students,
+    subscription_status: joinedSchool.subscription_status,
     valid_until:
       extractDateOnly(joinedSchool.valid_until) ?? joinedSchool.valid_until,
+    created_at: joinedSchool.created_at,
+    updated_at: joinedSchool.updated_at,
   };
 
   const subscription = evaluateSubscription({
@@ -106,41 +117,33 @@ export const loadTeacherContext = cache(async () => {
     return { status: "wrong_role" as const, redirectTo: "/dashboard" as const };
   }
 
-  const [teacherRes, sessionRes] = await Promise.all([
-    supabase
-      .from("teachers")
-      .select(
-        "id, school_id, user_profile_id, emp_code, full_name, email, phone, designation, specialization, photo_url, is_active"
-      )
-      .eq("school_id", profileRow.school_id)
-      .eq("user_profile_id", profileRow.id)
-      .eq("is_active", true)
-      .maybeSingle<TeacherRecord>(),
-    supabase
-      .from("academic_sessions")
-      .select("id, name, start_date, end_date, is_current")
-      .eq("school_id", profileRow.school_id)
-      .order("is_current", { ascending: false })
-      .order("start_date", { ascending: false })
-      .limit(1)
-      .maybeSingle<TeacherSessionRecord>(),
-  ]);
+  // `academic_sessions` already came back in the single joined query from loadSessionSchoolJoin().
+  const { data: teacherData, error: teacherError } = await supabase
+    .from("teachers")
+    .select(
+      "id, school_id, user_profile_id, emp_code, full_name, email, phone, designation, specialization, photo_url, is_active"
+    )
+    .eq("school_id", profileRow.school_id)
+    .eq("user_profile_id", profileRow.id)
+    .eq("is_active", true)
+    .maybeSingle<TeacherRecord>();
 
-  if (teacherRes.error || !teacherRes.data) {
+  if (teacherError || !teacherData) {
     return {
       status: "teacher_missing" as const,
       message:
-        teacherRes.error?.message ||
+        teacherError?.message ||
         "No active teacher profile is linked to this login account. Please ask your School Admin to link your profile under Teachers & Staff.",
     };
   }
 
-  if (sessionRes.error || !sessionRes.data) {
+  const currentSession =
+    loaded.sessions.find((s) => s.is_current) ?? loaded.sessions[0] ?? null;
+
+  if (!currentSession) {
     return {
       status: "session_missing" as const,
-      message:
-        sessionRes.error?.message ||
-        "No active academic session is configured for your school yet.",
+      message: "No active academic session is configured for your school yet.",
     };
   }
 
@@ -161,14 +164,15 @@ export const loadTeacherContext = cache(async () => {
     user: { id: profileRow.id, email: schoolProfile.email },
     profile: schoolProfile,
     school: normalizedSchool,
-    teacher: teacherRes.data,
+    teacher: teacherData,
     session: {
-      ...sessionRes.data,
+      id: currentSession.id,
+      name: currentSession.name,
       start_date:
-        extractDateOnly(sessionRes.data.start_date) ??
-        sessionRes.data.start_date,
+        extractDateOnly(currentSession.start_date) ?? currentSession.start_date,
       end_date:
-        extractDateOnly(sessionRes.data.end_date) ?? sessionRes.data.end_date,
+        extractDateOnly(currentSession.end_date) ?? currentSession.end_date,
+      is_current: currentSession.is_current,
     },
   };
 });

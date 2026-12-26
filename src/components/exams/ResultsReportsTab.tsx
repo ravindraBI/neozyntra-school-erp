@@ -1,8 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import useSWR from "swr";
 import {
   AlertCircle,
   AlertTriangle,
@@ -62,104 +63,100 @@ export function ResultsReportsTab({
   const [subView, setSubView] = useState<"broadsheet" | "hall_tickets">(
     "broadsheet"
   );
-  const [classes, setClasses] = useState<
-    { id: string; name: string; section: string }[]
-  >([]);
   const [classId, setClassId] = useState("");
-
-  const [results, setResults] = useState<ClassResultsResponse | null>(null);
-  const [hallData, setHallData] = useState<HallTicketsResponse | null>(null);
   const [selectedStudentIds, setSelectedStudentIds] = useState<Set<string>>(
     new Set()
   );
 
-  const [isLoadingClasses, setIsLoadingClasses] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toppersOpen, setToppersOpen] = useState(false);
 
-  const loadClasses = useCallback(async () => {
-    if (!selectedExamId || !canAccess) return;
-    setIsLoadingClasses(true);
-    try {
-      const res = await fetch(
-        `/api/school/exams/schedules?examId=${encodeURIComponent(selectedExamId)}`,
-        { cache: "no-store" }
-      );
-      const json = (await res.json().catch(() => ({}))) as Partial<
-        ExamSchedulesResponse
-      >;
-      const list = json.classes ?? [];
-      setClasses(list);
-      setClassId((prev) =>
-        prev && list.some((c) => c.id === prev) ? prev : list[0]?.id ?? ""
-      );
-    } finally {
-      setIsLoadingClasses(false);
-    }
-  }, [selectedExamId, canAccess]);
+  const classesKey =
+    selectedExamId && canAccess
+      ? `/api/school/exams/schedules?examId=${encodeURIComponent(selectedExamId)}`
+      : null;
+  const {
+    data: classesData,
+    isLoading: swrLoadingClasses,
+    mutate: mutateClasses,
+  } = useSWR<ExamSchedulesResponse>(classesKey, { keepPreviousData: true });
+  const classes = useMemo(
+    () => classesData?.classes ?? [],
+    [classesData?.classes]
+  );
+  const isLoadingClasses = swrLoadingClasses && !classesData;
 
   useEffect(() => {
-    void loadClasses();
-  }, [loadClasses, refreshToken]);
+    if (classes.length === 0) return;
+    setClassId((prev) =>
+      prev && classes.some((c) => c.id === prev) ? prev : classes[0].id
+    );
+  }, [classes]);
 
-  const loadBroadsheet = useCallback(async () => {
-    if (!selectedExamId || !classId || !canAccess) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({ examId: selectedExamId, classId });
-      if (activeSessionId) params.set("sessionId", activeSessionId);
-      const res = await fetch(
-        `/api/school/exams/results?${params.toString()}`,
-        { cache: "no-store" }
-      );
-      const json = (await res.json().catch(() => ({}))) as Partial<
-        ClassResultsResponse & { error?: string }
-      >;
-      if (!res.ok || !json.students) {
-        setError(json.error || "Failed to load class results.");
-        return;
-      }
-      setResults(json as ClassResultsResponse);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [selectedExamId, classId, activeSessionId, canAccess]);
+  const broadsheetKey =
+    subView === "broadsheet" && selectedExamId && classId && canAccess
+      ? `/api/school/exams/results?${new URLSearchParams({
+          examId: selectedExamId,
+          classId,
+          ...(activeSessionId ? { sessionId: activeSessionId } : {}),
+        }).toString()}`
+      : null;
+  const {
+    data: resultsData,
+    error: resultsError,
+    isLoading: resultsLoading,
+    mutate: mutateResults,
+  } = useSWR<ClassResultsResponse>(broadsheetKey, { keepPreviousData: true });
 
-  const loadHallTickets = useCallback(async () => {
-    if (!selectedExamId || !classId || !canAccess) return;
-    setIsLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams({ examId: selectedExamId, classId });
-      if (activeSessionId) params.set("sessionId", activeSessionId);
-      const res = await fetch(
-        `/api/school/exams/hall-tickets?${params.toString()}`,
-        { cache: "no-store" }
-      );
-      const json = (await res.json().catch(() => ({}))) as Partial<
-        HallTicketsResponse & { error?: string }
-      >;
-      if (!res.ok || !json.students) {
-        setError(json.error || "Failed to load hall tickets data.");
-        return;
-      }
-      setHallData(json as HallTicketsResponse);
-      setSelectedStudentIds(new Set(json.students.map((s) => s.student_id)));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [selectedExamId, classId, activeSessionId, canAccess]);
+  const hallKey =
+    subView === "hall_tickets" && selectedExamId && classId && canAccess
+      ? `/api/school/exams/hall-tickets?${new URLSearchParams({
+          examId: selectedExamId,
+          classId,
+          ...(activeSessionId ? { sessionId: activeSessionId } : {}),
+        }).toString()}`
+      : null;
+  const {
+    data: hallResData,
+    error: hallError,
+    isLoading: hallLoading,
+    mutate: mutateHall,
+  } = useSWR<HallTicketsResponse>(hallKey, { keepPreviousData: true });
+
+  const results = resultsData ?? null;
+  const hallData = hallResData ?? null;
+  const isLoading =
+    subView === "broadsheet"
+      ? resultsLoading && !resultsData
+      : hallLoading && !hallResData;
 
   useEffect(() => {
-    if (subView === "broadsheet") {
-      void loadBroadsheet();
+    if (hallResData?.students) {
+      setSelectedStudentIds(
+        new Set(hallResData.students.map((s) => s.student_id))
+      );
+    }
+  }, [hallResData?.students]);
+
+  useEffect(() => {
+    const activeErr = subView === "broadsheet" ? resultsError : hallError;
+    if (activeErr) {
+      setError(
+        activeErr instanceof Error ? activeErr.message : "Failed to load data."
+      );
     } else {
-      void loadHallTickets();
+      setError(null);
     }
-  }, [subView, loadBroadsheet, loadHallTickets, refreshToken]);
+  }, [subView, resultsError, hallError]);
+
+  useEffect(() => {
+    if (refreshToken > 0) {
+      void mutateClasses();
+      if (subView === "broadsheet") void mutateResults();
+      else void mutateHall();
+    }
+  }, [refreshToken, subView, mutateClasses, mutateResults, mutateHall]);
 
   async function handleExportBroadsheetXlsx() {
     if (!results || results.students.length === 0) return;

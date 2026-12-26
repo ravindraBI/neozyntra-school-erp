@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import useSWR from "swr";
 import { AlertCircle, Loader2, Users } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { DAY_OPTIONS, formatTime12h } from "@/lib/timetable/helpers";
@@ -15,39 +16,31 @@ interface TeacherWorkloadTabProps {
 
 export function TeacherWorkloadTab({ refreshToken }: TeacherWorkloadTabProps) {
   const { activeSessionId } = useSchoolContext();
-  const [data, setData] = useState<TimetableGetResponse | null>(null);
   const [selectedTeacherId, setSelectedTeacherId] = useState<string>("all");
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const qs = activeSessionId
-        ? `?sessionId=${encodeURIComponent(activeSessionId)}`
-        : "";
-      const res = await fetch(`/api/school/timetable${qs}`, {
-        cache: "no-store",
-      });
-      const json = (await res.json().catch(() => ({}))) as Partial<
-        TimetableGetResponse & { error?: string }
-      >;
-      if (!res.ok || !json.teachers) {
-        setError(json.error || "Failed to load teacher workload.");
-        return;
-      }
-      setData(json as TimetableGetResponse);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error.");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [activeSessionId]);
+  const timetableKey = `/api/school/timetable${
+    activeSessionId ? `?sessionId=${encodeURIComponent(activeSessionId)}` : ""
+  }`;
+  const {
+    data: swrData,
+    error: swrError,
+    isLoading: swrLoading,
+    mutate,
+  } = useSWR<TimetableGetResponse>(timetableKey, { keepPreviousData: true });
+
+  const data = swrData ?? null;
+  const isLoading = swrLoading && !swrData;
+  const error = swrError
+    ? swrError instanceof Error
+      ? swrError.message
+      : "Failed to load teacher workload."
+    : null;
 
   useEffect(() => {
-    void loadData();
-  }, [loadData, refreshToken]);
+    if (refreshToken > 0) {
+      void mutate();
+    }
+  }, [refreshToken, mutate]);
 
   const teachingPeriods = useMemo(
     () => (data?.periods ?? []).filter((p) => !p.is_break && p.is_active),

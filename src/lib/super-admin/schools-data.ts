@@ -232,8 +232,9 @@ export async function getSchoolsDirectory(
   }
 
   const schoolIds = schoolsList.map((s) => s.id);
+  const useHeadCounts = schoolIds.length <= 25;
 
-  const [sessionsRes, adminsRes, studentsRes, teachersRes] = await Promise.all([
+  const [sessionsRes, adminsRes, countResults] = await Promise.all([
     supabaseAdmin
       .from("academic_sessions")
       .select("id, school_id, name, start_date, end_date, is_current, created_at")
@@ -248,18 +249,56 @@ export async function getSchoolsDirectory(
       .eq("role", "school_admin")
       .order("created_at", { ascending: true })
       .returns<RawAdminRecord[]>(),
-    supabaseAdmin
-      .from("students")
-      .select("school_id")
-      .in("school_id", schoolIds)
-      .eq("status", "active")
-      .returns<{ school_id: string }[]>(),
-    supabaseAdmin
-      .from("teachers")
-      .select("school_id")
-      .in("school_id", schoolIds)
-      .eq("is_active", true)
-      .returns<{ school_id: string }[]>(),
+    useHeadCounts
+      ? Promise.all(
+          schoolIds.map(async (sid) => {
+            const [sCount, tCount] = await Promise.all([
+              supabaseAdmin
+                .from("students")
+                .select("id", { count: "exact", head: true })
+                .eq("school_id", sid)
+                .eq("status", "active"),
+              supabaseAdmin
+                .from("teachers")
+                .select("id", { count: "exact", head: true })
+                .eq("school_id", sid)
+                .eq("is_active", true),
+            ]);
+            return {
+              schoolId: sid,
+              students: sCount.count ?? 0,
+              teachers: tCount.count ?? 0,
+            };
+          })
+        )
+      : Promise.all([
+          supabaseAdmin
+            .from("students")
+            .select("school_id")
+            .in("school_id", schoolIds)
+            .eq("status", "active")
+            .returns<{ school_id: string }[]>(),
+          supabaseAdmin
+            .from("teachers")
+            .select("school_id")
+            .in("school_id", schoolIds)
+            .eq("is_active", true)
+            .returns<{ school_id: string }[]>(),
+        ]).then(([sRes, tRes]) => {
+          const sMap = new Map<string, number>();
+          for (const s of sRes.data ?? []) {
+            sMap.set(s.school_id, (sMap.get(s.school_id) ?? 0) + 1);
+          }
+          const tMap = new Map<string, number>();
+          for (const t of tRes.data ?? []) {
+            tMap.set(t.school_id, (tMap.get(t.school_id) ?? 0) + 1);
+          }
+          return schoolIds.map((sid) => ({
+            schoolId: sid,
+            students: sMap.get(sid) ?? 0,
+            teachers: tMap.get(sid) ?? 0,
+          }));
+        }),
   ]);
 
   if (sessionsRes.error) {
@@ -300,13 +339,10 @@ export async function getSchoolsDirectory(
   }
 
   const studentCounts = new Map<string, number>();
-  for (const s of studentsRes.data ?? []) {
-    studentCounts.set(s.school_id, (studentCounts.get(s.school_id) ?? 0) + 1);
-  }
-
   const teacherCounts = new Map<string, number>();
-  for (const t of teachersRes.data ?? []) {
-    teacherCounts.set(t.school_id, (teacherCounts.get(t.school_id) ?? 0) + 1);
+  for (const row of countResults) {
+    studentCounts.set(row.schoolId, row.students);
+    teacherCounts.set(row.schoolId, row.teachers);
   }
 
   const items = schoolsList.map((row) =>

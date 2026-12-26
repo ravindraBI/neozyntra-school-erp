@@ -74,7 +74,12 @@ export async function GET() {
   try {
     const supabaseAdmin = createAdminClient();
     const data = await getSchoolsDirectory(supabaseAdmin);
-    return NextResponse.json(data, { status: 200 });
+    return NextResponse.json(data, {
+      status: 200,
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+      },
+    });
   } catch (err) {
     const message =
       err instanceof Error ? err.message : "Failed to load schools.";

@@ -190,6 +190,7 @@ export function DashboardShell({
       >
         <Link
           href="/dashboard"
+          prefetch={true}
           className={`flex flex-1 flex-col items-center gap-0.5 py-0.5 text-[10px] font-bold transition ${
             navActive("/dashboard")
               ? "text-[#3B5BFD] dark:text-indigo-400"
@@ -202,6 +203,7 @@ export function DashboardShell({
 
         <Link
           href="/dashboard/timetable"
+          prefetch={true}
           className={`flex flex-1 flex-col items-center gap-0.5 py-0.5 text-[10px] font-bold transition ${
             navActive("/dashboard/timetable")
               ? "text-[#3B5BFD] dark:text-indigo-400"
@@ -228,6 +230,7 @@ export function DashboardShell({
 
         <Link
           href="/dashboard/fees"
+          prefetch={true}
           className={`flex flex-1 flex-col items-center gap-0.5 py-0.5 text-[10px] font-bold transition ${
             navActive("/dashboard/fees")
               ? "text-[#3B5BFD] dark:text-indigo-400"

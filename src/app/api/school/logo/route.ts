@@ -78,8 +78,8 @@ export async function POST(request: Request) {
     .from("school-assets")
     .upload(storagePath, bytes, {
       contentType: detected.mime,
-      cacheControl: "3600",
-      upsert: false,
+      cacheControl: "31536000",
+      upsert: true,
     });
 
   if (uploadError) {

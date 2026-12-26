@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import useSWR from "swr";
 import {
   AlertCircle,
   AlertTriangle,
@@ -53,23 +54,68 @@ export function TcWorkspace({ initialIssueStudentId = null }: TcWorkspaceProps) 
   const { activeSessionId, profile } = useSchoolContext();
   const isAdmin = profile.role === "school_admin";
 
-  const [records, setRecords] = useState<TcRecordItem[]>([]);
-  const [counts, setCounts] = useState({
-    tc: 0,
-    bonafide: 0,
-    character: 0,
-    reinstated: 0,
-  });
   const [docFilter, setDocFilter] = useState("all");
   const [search, setSearch] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedSearch(search.trim()), 200);
+    return () => window.clearTimeout(t);
+  }, [search]);
+
+  const tcKey = useMemo(() => {
+    const params = new URLSearchParams();
+    if (docFilter !== "all") params.set("docType", docFilter);
+    if (debouncedSearch) params.set("search", debouncedSearch);
+    const qs = params.toString();
+    return `/api/school/tc${qs ? `?${qs}` : ""}`;
+  }, [docFilter, debouncedSearch]);
+
+  const {
+    data: tcData,
+    error: tcSwrError,
+    isLoading: tcSwrLoading,
+    mutate: mutateTc,
+  } = useSWR<{
+    records?: TcRecordItem[];
+    counts?: {
+      tc: number;
+      bonafide: number;
+      character: number;
+      reinstated?: number;
+    };
+  }>(tcKey, { keepPreviousData: true });
+
+  const records = tcData?.records ?? [];
+  const counts = {
+    tc: tcData?.counts?.tc ?? 0,
+    bonafide: tcData?.counts?.bonafide ?? 0,
+    character: tcData?.counts?.character ?? 0,
+    reinstated: tcData?.counts?.reinstated ?? 0,
+  };
+  const isLoading = tcSwrLoading && !tcData;
+
+  useEffect(() => {
+    if (tcSwrError) {
+      setError(
+        tcSwrError instanceof Error
+          ? tcSwrError.message
+          : "Failed to load certificates."
+      );
+    }
+  }, [tcSwrError]);
+
+  const loadRecords = useCallback(async () => {
+    setError(null);
+    await mutateTc();
+  }, [mutateTc]);
 
   // Issue modal
   const [modalOpen, setModalOpen] = useState(false);
   const [studentQuery, setStudentQuery] = useState("");
-  const [studentHits, setStudentHits] = useState<StudentHit[]>([]);
+  const [debouncedStudentQuery, setDebouncedStudentQuery] = useState("");
   const [selectedStudent, setSelectedStudent] = useState<StudentHit | null>(null);
   const [form, setForm] = useState({
     doc_type: "tc" as TcDocType,
@@ -114,53 +160,39 @@ export function TcWorkspace({ initialIssueStudentId = null }: TcWorkspaceProps) 
   const [reinstateItem, setReinstateItem] = useState<TcRecordItem | null>(null);
   const [reinstateReason, setReinstateReason] = useState("");
 
-  const loadRecords = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const params = new URLSearchParams();
-      if (docFilter !== "all") params.set("docType", docFilter);
-      if (search.trim()) params.set("search", search.trim());
-      const res = await fetch(`/api/school/tc?${params.toString()}`, {
-        cache: "no-store",
-      });
-      const json = (await res.json().catch(() => ({}))) as {
-        records?: TcRecordItem[];
-        counts?: {
-          tc: number;
-          bonafide: number;
-          character: number;
-          reinstated?: number;
-        };
-        error?: string;
-      };
-      if (!res.ok || !json.records) {
-        setError(json.error || "Failed to load certificates.");
-        return;
-      }
-      setRecords(json.records);
-      if (json.counts) {
-        setCounts({
-          tc: json.counts.tc,
-          bonafide: json.counts.bonafide,
-          character: json.counts.character,
-          reinstated: json.counts.reinstated ?? 0,
-        });
-      }
-    } finally {
-      setIsLoading(false);
-    }
-  }, [docFilter, search]);
-
   useEffect(() => {
-    const t = window.setTimeout(() => void loadRecords(), 200);
+    if (!modalOpen || studentQuery.trim().length < 2) {
+      setDebouncedStudentQuery("");
+      return;
+    }
+    const t = window.setTimeout(
+      () => setDebouncedStudentQuery(studentQuery.trim()),
+      200
+    );
     return () => window.clearTimeout(t);
-  }, [loadRecords]);
+  }, [modalOpen, studentQuery]);
+
+  const studentHitsKey =
+    modalOpen && debouncedStudentQuery.length >= 2
+      ? `/api/school/students?${new URLSearchParams({
+          search: debouncedStudentQuery,
+          status: "all",
+          pageSize: "10",
+          ...(activeSessionId ? { sessionId: activeSessionId } : {}),
+        }).toString()}`
+      : null;
+  const { data: studentHitsData } = useSWR<{ students?: StudentHit[] }>(
+    studentHitsKey,
+    { keepPreviousData: true }
+  );
+  const studentHits =
+    modalOpen && studentQuery.trim().length >= 2
+      ? studentHitsData?.students ?? []
+      : [];
 
   const pickStudent = useCallback(
     async (st: StudentHit) => {
       setSelectedStudent(st);
-      setStudentHits([]);
       setStudentQuery("");
       setForm((f) => ({
         ...f,
@@ -260,32 +292,6 @@ export function TcWorkspace({ initialIssueStudentId = null }: TcWorkspaceProps) 
       cancelled = true;
     };
   }, [initialIssueStudentId, isAdmin, activeSessionId, pickStudent]);
-
-  useEffect(() => {
-    if (!modalOpen || studentQuery.trim().length < 2) {
-      setStudentHits([]);
-      return;
-    }
-    let cancelled = false;
-    const t = window.setTimeout(async () => {
-      const params = new URLSearchParams({
-        search: studentQuery.trim(),
-        status: "all",
-        pageSize: "10",
-      });
-      if (activeSessionId) params.set("sessionId", activeSessionId);
-      const res = await fetch(`/api/school/students?${params.toString()}`, {
-        cache: "no-store",
-      });
-      if (!res.ok || cancelled) return;
-      const json = (await res.json()) as { students?: StudentHit[] };
-      if (!cancelled) setStudentHits(json.students ?? []);
-    }, 200);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(t);
-    };
-  }, [modalOpen, studentQuery, activeSessionId]);
 
   async function handleIssue(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();

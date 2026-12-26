@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
-import { requireSchoolUser } from "@/lib/auth/require-school-user";
-import { resolveSchoolSession } from "@/lib/school/active-session";
+import {
+  requireSchoolUser,
+  resolvePrefetchedSession,
+} from "@/lib/auth/require-school-user";
 import { roundCurrency } from "@/lib/fees/calc";
 import { isValidIsoDate } from "@/lib/super-admin/validation";
 import type {
@@ -10,6 +12,9 @@ import type {
 } from "@/types/fees";
 
 const FEE_ROLES = ["school_admin", "accountant"] as const;
+const PRIVATE_CACHE_HEADERS = {
+  "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+};
 
 export async function GET(request: Request) {
   const auth = await requireSchoolUser(FEE_ROLES);
@@ -23,11 +28,68 @@ export async function GET(request: Request) {
   const statusFilter = (searchParams.get("status") ?? "all").trim().toLowerCase();
   const dateFrom = (searchParams.get("dateFrom") ?? "").trim();
   const dateTo = (searchParams.get("dateTo") ?? "").trim();
+  const page = Math.max(
+    1,
+    Number.parseInt(searchParams.get("page") ?? "1", 10) || 1
+  );
+  const limitParam = searchParams.get("limit") ?? searchParams.get("pageSize");
+  const limit = limitParam
+    ? Math.min(200, Math.max(10, Number.parseInt(limitParam, 10) || 100))
+    : 100;
   const schoolId = auth.school.id;
 
-  const [sessionRes, studentsRes, familiesRes, classesRes, collectorsRes] =
+  const sessionRes = resolvePrefetchedSession(
+    auth.sessions,
+    auth.activeSession,
+    searchParams.get("sessionId")
+  );
+  if (sessionRes.error) {
+    return NextResponse.json({ error: sessionRes.error }, { status: 400 });
+  }
+  if (!sessionRes.session) {
+    const empty: ReceiptsListResponse = {
+      receipts: [],
+      summary: {
+        totalCollected: 0,
+        grossCollected: 0,
+        cashTotal: 0,
+        upiTotal: 0,
+        bankOtherTotal: 0,
+        onlineTotal: 0,
+        splitCount: 0,
+        refundedTotal: 0,
+        cancelledCount: 0,
+      },
+      activeSessionId: null,
+      activeSessionName: null,
+    };
+    return NextResponse.json(empty, {
+      status: 200,
+      headers: PRIVATE_CACHE_HEADERS,
+    });
+  }
+  const sessionId = sessionRes.session.id;
+
+  let txQuery = auth.supabase
+    .from("fee_transactions")
+    .select(
+      "id, school_id, academic_session_id, student_id, family_id, receipt_no, payment_date, total_amount, payment_mode, cash_amount, online_amount, late_fee, gst_amount, old_arrears_paid, current_fee_paid, physical_slip_no, installment_label, refunded_amount, allocation_breakdown, reference_no, remarks, collected_by, status, cancelled_at, cancelled_by, cancelled_reason, created_at"
+    )
+    .eq("school_id", schoolId)
+    .eq("academic_session_id", sessionId)
+    .order("payment_date", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (dateFrom && isValidIsoDate(dateFrom)) {
+    txQuery = txQuery.gte("payment_date", dateFrom);
+  }
+  if (dateTo && isValidIsoDate(dateTo)) {
+    txQuery = txQuery.lte("payment_date", dateTo);
+  }
+
+  // Single parallel wave — collapses Wave 1 + Wave 2
+  const [studentsRes, familiesRes, classesRes, collectorsRes, txRes, enrollRes] =
     await Promise.all([
-      resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
       auth.supabase
         .from("students")
         .select("id, full_name, admission_no, phone")
@@ -56,58 +118,14 @@ export async function GET(request: Request) {
         .select("id, full_name")
         .eq("school_id", schoolId)
         .returns<{ id: string; full_name: string }[]>(),
+      txQuery.returns<FeeTransactionRecord[]>(),
+      auth.supabase
+        .from("student_enrollments")
+        .select("student_id, class_id")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", sessionId)
+        .returns<{ student_id: string; class_id: string }[]>(),
     ]);
-
-  if (sessionRes.error) {
-    return NextResponse.json({ error: sessionRes.error }, { status: 400 });
-  }
-  if (!sessionRes.session) {
-    const empty: ReceiptsListResponse = {
-      receipts: [],
-      summary: {
-        totalCollected: 0,
-        grossCollected: 0,
-        cashTotal: 0,
-        upiTotal: 0,
-        bankOtherTotal: 0,
-        onlineTotal: 0,
-        splitCount: 0,
-        refundedTotal: 0,
-        cancelledCount: 0,
-      },
-      activeSessionId: null,
-      activeSessionName: null,
-    };
-    return NextResponse.json(empty, { status: 200 });
-  }
-  const sessionId = sessionRes.session.id;
-
-  let txQuery = auth.supabase
-    .from("fee_transactions")
-    .select(
-      "id, school_id, academic_session_id, student_id, family_id, receipt_no, payment_date, total_amount, payment_mode, cash_amount, online_amount, late_fee, gst_amount, old_arrears_paid, current_fee_paid, physical_slip_no, installment_label, refunded_amount, allocation_breakdown, reference_no, remarks, collected_by, status, cancelled_at, cancelled_by, cancelled_reason, created_at"
-    )
-    .eq("school_id", schoolId)
-    .eq("academic_session_id", sessionId)
-    .order("payment_date", { ascending: false })
-    .order("created_at", { ascending: false });
-
-  if (dateFrom && isValidIsoDate(dateFrom)) {
-    txQuery = txQuery.gte("payment_date", dateFrom);
-  }
-  if (dateTo && isValidIsoDate(dateTo)) {
-    txQuery = txQuery.lte("payment_date", dateTo);
-  }
-
-  const [txRes, enrollRes] = await Promise.all([
-    txQuery.returns<FeeTransactionRecord[]>(),
-    auth.supabase
-      .from("student_enrollments")
-      .select("student_id, class_id")
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", sessionId)
-      .returns<{ student_id: string; class_id: string }[]>(),
-  ]);
 
   if (txRes.error) {
     return NextResponse.json(
@@ -207,8 +225,19 @@ export async function GET(request: Request) {
     }
   }
 
-  const response: ReceiptsListResponse = {
-    receipts: enriched,
+  const total = enriched.length;
+  const start = (page - 1) * limit;
+  const paged = enriched.slice(start, start + limit);
+
+  const response: ReceiptsListResponse & {
+    total: number;
+    page: number;
+    limit: number;
+  } = {
+    receipts: paged,
+    total,
+    page,
+    limit,
     summary: {
       totalCollected: Math.max(0, roundCurrency(grossCollected - refundedTotal)),
       grossCollected,
@@ -224,5 +253,8 @@ export async function GET(request: Request) {
     activeSessionName: sessionRes.session.name,
   };
 
-  return NextResponse.json(response, { status: 200 });
+  return NextResponse.json(response, {
+    status: 200,
+    headers: PRIVATE_CACHE_HEADERS,
+  });
 }

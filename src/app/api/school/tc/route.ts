@@ -150,7 +150,12 @@ export async function GET(request: Request) {
         reinstated: allItems.filter((r) => Boolean(r.reinstated_at)).length,
       },
     },
-    { status: 200 }
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+      },
+    }
   );
 }
 

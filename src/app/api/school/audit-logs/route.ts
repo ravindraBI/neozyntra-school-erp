@@ -18,19 +18,40 @@ interface ActorProfileRow {
   role: string;
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireSchoolUser(["school_admin"]);
   if (!auth.authorized) {
     return auth.response;
   }
 
+  const { searchParams } = new URL(request.url);
+  const page = Math.max(
+    1,
+    Number.parseInt(searchParams.get("page") ?? "1", 10) || 1
+  );
+  const limit = Math.min(
+    100,
+    Math.max(
+      10,
+      Number.parseInt(searchParams.get("limit") ?? "50", 10) || 50
+    )
+  );
+  const from = (page - 1) * limit;
+  const to = from + limit - 1;
+
   // Uses session-scoped anon client (RLS enforced), strictly filtered by school_id.
-  const { data: logs, error: logsError } = await auth.supabase
+  const {
+    data: logs,
+    count,
+    error: logsError,
+  } = await auth.supabase
     .from("audit_logs")
-    .select("id, school_id, user_id, action, entity_type, details, created_at")
+    .select("id, school_id, user_id, action, entity_type, details, created_at", {
+      count: "exact",
+    })
     .eq("school_id", auth.school.id)
     .order("created_at", { ascending: false })
-    .limit(50)
+    .range(from, to)
     .returns<RawAuditLogRow[]>();
 
   if (logsError) {
@@ -69,5 +90,13 @@ export async function GET() {
     };
   });
 
-  return NextResponse.json({ logs: items }, { status: 200 });
+  return NextResponse.json(
+    { logs: items, total: count ?? items.length, page, limit },
+    {
+      status: 200,
+      headers: {
+        "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+      },
+    }
+  );
 }

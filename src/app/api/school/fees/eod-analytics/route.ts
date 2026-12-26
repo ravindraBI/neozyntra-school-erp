@@ -1,9 +1,15 @@
 import { NextResponse } from "next/server";
-import { requireSchoolUser } from "@/lib/auth/require-school-user";
+import {
+  requireSchoolUser,
+  resolvePrefetchedSession,
+} from "@/lib/auth/require-school-user";
 import { getTodayDateString } from "@/lib/auth/routing";
-import { resolveSchoolSession } from "@/lib/school/active-session";
 import { roundCurrency } from "@/lib/fees/calc";
-import { loadFamilyLedgerData } from "@/lib/fees/family-ledger-server";
+import {
+  loadFamilyLedgerData,
+  type RawFamilyRow,
+  type RawStudentRow,
+} from "@/lib/fees/family-ledger-server";
 import { parsePhysicalSlipSequence } from "@/lib/fees/family-policy";
 import { runPhysicalSlipAudit } from "@/lib/fees/slip-audit";
 import { isValidIsoDate } from "@/lib/super-admin/validation";
@@ -14,6 +20,9 @@ import type {
 } from "@/types/fees";
 
 const FEE_ROLES = ["school_admin", "accountant"] as const;
+const PRIVATE_CACHE_HEADERS = {
+  "Cache-Control": "private, max-age=15, stale-while-revalidate=60",
+};
 
 const MONTH_SHORT = [
   "Jan",
@@ -62,9 +71,9 @@ export async function GET(request: Request) {
 
   const schoolId = auth.school.id;
 
-  const sessionRes = await resolveSchoolSession(
-    auth.supabase,
-    schoolId,
+  const sessionRes = resolvePrefetchedSession(
+    auth.sessions,
+    auth.activeSession,
     searchParams.get("sessionId")
   );
   if (sessionRes.error) {
@@ -73,8 +82,9 @@ export async function GET(request: Request) {
   const sessionId = sessionRes.session?.id ?? null;
   const sessionName = sessionRes.session?.name ?? null;
 
+  // Fetch each shared table EXACTLY ONCE in a single parallel wave, then pass
+  // prefetched rows into loadFamilyLedgerData (eliminates 6 duplicate queries).
   const [
-    ledgerData,
     allSchoolTxRes,
     refundsRes,
     studentsRes,
@@ -83,12 +93,6 @@ export async function GET(request: Request) {
     enrollRes,
     profilesRes,
   ] = await Promise.all([
-    loadFamilyLedgerData({
-      supabase: auth.supabase,
-      schoolId,
-      sessionId,
-      sessionName,
-    }),
     auth.supabase
       .from("fee_transactions")
       .select(
@@ -145,19 +149,27 @@ export async function GET(request: Request) {
       >(),
     auth.supabase
       .from("students")
-      .select("id, full_name, admission_no")
+      .select("id, family_id, admission_no, scholar_no, full_name, status")
       .eq("school_id", schoolId)
-      .returns<{ id: string; full_name: string; admission_no: string }[]>(),
+      .returns<RawStudentRow[]>(),
     auth.supabase
       .from("families")
-      .select("id, family_code, father_name")
+      .select(
+        "id, family_code, father_name, mother_name, primary_phone, whatsapp_number, village, address, annual_income, old_fees_arrears, old_arrears_paid, concession_amount, concession_reason"
+      )
       .eq("school_id", schoolId)
-      .returns<{ id: string; family_code: string; father_name: string }[]>(),
+      .order("father_name", { ascending: true })
+      .returns<RawFamilyRow[]>(),
     auth.supabase
       .from("classes")
-      .select("id, name, section")
+      .select("id, name, section, display_order")
       .eq("school_id", schoolId)
-      .returns<{ id: string; name: string; section: string }[]>(),
+      .order("display_order", { ascending: true })
+      .order("name", { ascending: true })
+      .order("section", { ascending: true })
+      .returns<
+        { id: string; name: string; section: string; display_order: number }[]
+      >(),
     sessionId
       ? auth.supabase
           .from("student_enrollments")
@@ -193,6 +205,25 @@ export async function GET(request: Request) {
 
   const allTx = allSchoolTxRes.data ?? [];
   const allRefunds = refundsRes.data ?? [];
+  const ledgerData = await loadFamilyLedgerData({
+    supabase: auth.supabase,
+    schoolId,
+    sessionId,
+    sessionName,
+    prefetched: {
+      classes: classesRes.data ?? [],
+      families: familiesRes.data ?? [],
+      students: (studentsRes.data ?? []).filter((s) => s.status === "active"),
+      enrollments: enrollRes.data ?? [],
+      transactions: sessionId
+        ? allTx.filter(
+            (t) =>
+              t.academic_session_id === sessionId && t.status !== "cancelled"
+          )
+        : [],
+      refunds: allRefunds,
+    },
+  });
   const studentMap = new Map((studentsRes.data ?? []).map((s) => [s.id, s]));
   const familyMap = new Map((familiesRes.data ?? []).map((f) => [f.id, f]));
   const classMap = new Map((classesRes.data ?? []).map((c) => [c.id, c]));
@@ -505,5 +536,8 @@ export async function GET(request: Request) {
     },
   };
 
-  return NextResponse.json(payload, { status: 200 });
+  return NextResponse.json(payload, {
+    status: 200,
+    headers: PRIVATE_CACHE_HEADERS,
+  });
 }

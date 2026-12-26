@@ -1,8 +1,10 @@
 import { NextResponse } from "next/server";
-import { requireSchoolUser } from "@/lib/auth/require-school-user";
+import {
+  requireSchoolUser,
+  resolvePrefetchedSession,
+} from "@/lib/auth/require-school-user";
 import { getTodayDateString } from "@/lib/auth/routing";
 import { roundCurrency } from "@/lib/fees/calc";
-import { resolveSchoolSession } from "@/lib/school/active-session";
 import { addDaysToDateString } from "@/lib/super-admin/validation";
 import { getDayOfWeekFromIsoDate } from "@/lib/timetable/helpers";
 import type { DashboardAnalyticsResponse } from "@/types/analytics";
@@ -51,8 +53,14 @@ export async function GET(request: Request) {
   const last7WorkingDays = getLastNWorkingDays(todayIst, 7);
   const attStart = last7WorkingDays[0];
 
-  const [sessionRes, txRes] = await Promise.all([
-    resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
+  const activeSession = resolvePrefetchedSession(
+    auth.sessions,
+    auth.activeSession,
+    searchParams.get("sessionId")
+  ).session;
+
+  // Single parallel wave using pre-joined activeSession
+  const [txRes, duesRes, attRes] = await Promise.all([
     auth.supabase
       .from("fee_transactions")
       .select("payment_date, payment_mode, total_amount")
@@ -63,13 +71,8 @@ export async function GET(request: Request) {
       .returns<
         { payment_date: string; payment_mode: string; total_amount: number }[]
       >(),
-  ]);
-
-  const activeSession = sessionRes.session;
-
-  const [duesRes, attRes] = activeSession
-    ? await Promise.all([
-        auth.supabase
+    activeSession
+      ? auth.supabase
           .from("student_fee_dues")
           .select("base_amount, concession_amount, net_amount, paid_amount, status")
           .eq("school_id", schoolId)
@@ -82,17 +85,29 @@ export async function GET(request: Request) {
               paid_amount: number;
               status: string;
             }[]
-          >(),
-        auth.supabase
+          >()
+      : Promise.resolve({
+          data: [] as {
+            base_amount: number;
+            concession_amount: number;
+            net_amount: number | null;
+            paid_amount: number;
+            status: string;
+          }[],
+        }),
+    activeSession
+      ? auth.supabase
           .from("student_attendance")
           .select("attendance_date, status")
           .eq("school_id", schoolId)
           .eq("academic_session_id", activeSession.id)
           .gte("attendance_date", attStart)
           .lte("attendance_date", todayIst)
-          .returns<{ attendance_date: string; status: string }[]>(),
-      ])
-    : [{ data: [] }, { data: [] }];
+          .returns<{ attendance_date: string; status: string }[]>()
+      : Promise.resolve({
+          data: [] as { attendance_date: string; status: string }[],
+        }),
+  ]);
 
   // Fee Collection Trend (last 7 days IST)
   const feeByDate = new Map<string, { cash: number; digital: number }>();

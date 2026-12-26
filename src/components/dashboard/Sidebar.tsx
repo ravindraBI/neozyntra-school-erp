@@ -178,6 +178,7 @@ export function Sidebar({ onNavigate }: SidebarProps) {
                       <li key={item.href}>
                         <Link
                           href={item.href}
+                          prefetch={true}
                           onClick={onNavigate}
                           className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold transition-all duration-150 ${
                             active
