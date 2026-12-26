@@ -37,6 +37,11 @@ yarn-error.log*
 # legacy reference
 _legacy_reference/
 
+# local migration data (NEVER commit real school data)
+tmp-import/
+*.xlsx
+*.csv
+
 # vercel
 .vercel
 
