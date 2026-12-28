@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { fetchStudentsWithOfflineFallback } from "@/lib/offline/fetchers";
 import type {
   StudentDirectoryItem,
   StudentIdFilter,
@@ -83,7 +84,7 @@ function getStatusBadge(status: string) {
 }
 
 export function StudentsView() {
-  const { activeSessionId, activeSession, profile } = useSchoolContext();
+  const { school, activeSessionId, activeSession, profile } = useSchoolContext();
   const isSchoolAdmin =
     profile.role === "school_admin" || profile.role === "clerk";
 
@@ -145,7 +146,24 @@ export function StudentsView() {
     error: swrError,
     isLoading: swrLoading,
     mutate: mutateStudents,
-  } = useSWR<StudentsListResponse>(swrKey, { keepPreviousData: true });
+  } = useSWR<StudentsListResponse>(
+    swrKey,
+    (url: string) =>
+      fetchStudentsWithOfflineFallback({
+        url,
+        schoolId: school.id,
+        role: profile.role,
+        sessionId: activeSessionId,
+        sessionName: activeSession?.name ?? null,
+        search: searchQuery,
+        classId: classFilter,
+        status: statusTab,
+        idFilter,
+        page,
+        pageSize,
+      }),
+    { keepPreviousData: true }
+  );
 
   useEffect(() => {
     setIsLoading(swrLoading && !swrData);

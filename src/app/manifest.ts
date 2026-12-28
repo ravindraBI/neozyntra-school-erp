@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
+    id: "/",
     name: "NeoZyntra School ERP",
     short_name: "NeoZyntra",
     description:

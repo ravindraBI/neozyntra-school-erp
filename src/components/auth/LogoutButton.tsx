@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, type FormEvent } from "react";
 import { AlertCircle, Loader2, LogOut } from "lucide-react";
 import { signOutAction, type SignOutActionState } from "@/app/actions/auth";
+import { confirmAndPrepareOfflineLogout } from "@/lib/offline/logout";
 
 interface LogoutButtonProps {
   variant?: "dark" | "light";
@@ -21,6 +22,20 @@ export function LogoutButton({
     signOutAction,
     INITIAL_STATE
   );
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const bypassOfflineCheckRef = useRef(false);
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    if (bypassOfflineCheckRef.current) {
+      bypassOfflineCheckRef.current = false;
+      return;
+    }
+    event.preventDefault();
+    const ok = await confirmAndPrepareOfflineLogout();
+    if (!ok) return;
+    bypassOfflineCheckRef.current = true;
+    formRef.current?.requestSubmit();
+  }
 
   const buttonStyles =
     variant === "dark"
@@ -29,7 +44,12 @@ export function LogoutButton({
 
   return (
     <div className={fullWidth ? "w-full space-y-2" : "flex flex-col items-end gap-1"}>
-      <form action={formAction} className={fullWidth ? "w-full" : undefined}>
+      <form
+        ref={formRef}
+        action={formAction}
+        onSubmit={handleSubmit}
+        className={fullWidth ? "w-full" : undefined}
+      >
         <button
           type="submit"
           disabled={isPending}

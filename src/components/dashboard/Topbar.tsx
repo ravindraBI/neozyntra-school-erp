@@ -19,6 +19,7 @@ import {
   Users,
 } from "lucide-react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { SyncStatusIndicator } from "@/components/offline/SyncStatusIndicator";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import { toTitleCase } from "@/lib/format/text";
 import { formatRoleLabel } from "@/types/auth";
@@ -36,7 +37,7 @@ function compactSessionLabel(name: string): string {
 }
 
 export function Topbar({ onOpenMobileMenu, onOpenSearch }: TopbarProps) {
-  const { sessions, activeSessionId, setActiveSessionId, profile } =
+  const { school, sessions, activeSessionId, setActiveSessionId, profile } =
     useSchoolContext();
   const { resolvedTheme, toggleLightDark } = useTheme();
 
@@ -176,8 +177,10 @@ export function Topbar({ onOpenMobileMenu, onOpenSearch }: TopbarProps) {
         </kbd>
       </button>
 
-      {/* Right: Mobile Search Icon, Theme Toggle (Desktop), + Quick Add, Avatar Dropdown */}
+      {/* Right: Sync Status, Mobile Search Icon, Theme Toggle (Desktop), + Quick Add, Avatar Dropdown */}
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <SyncStatusIndicator schoolId={school.id} role={profile.role} />
+
         <button
           type="button"
           onClick={onOpenSearch}

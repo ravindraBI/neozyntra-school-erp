@@ -35,12 +35,41 @@ const loadAuthenticatedProfile = cache(async (): Promise<UserProfile> => {
   }
 
   const supabase = await createClient();
+  let user: { id: string; email?: string | null } | null = null;
   const {
-    data: { user },
+    data: { user: verifiedUser },
     error: userError,
   } = await supabase.auth.getUser();
 
-  if (userError || !user) {
+  if (verifiedUser) {
+    user = verifiedUser;
+  } else if (userError) {
+    const errName = String((userError as { name?: string }).name ?? "").toLowerCase();
+    const errMsg = String(userError.message ?? "").toLowerCase();
+    const errStatus = Number((userError as { status?: number }).status ?? -1);
+    const isNetworkErr =
+      errName.includes("retryable") ||
+      errStatus === 0 ||
+      errStatus === 502 ||
+      errStatus === 503 ||
+      errStatus === 504 ||
+      errMsg.includes("fetch failed") ||
+      errMsg.includes("network") ||
+      errMsg.includes("enotfound") ||
+      errMsg.includes("etimedout") ||
+      errMsg.includes("econnrefused") ||
+      errMsg.includes("eai_again");
+    if (isNetworkErr) {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (session?.user) {
+        user = session.user;
+      }
+    }
+  }
+
+  if (!user) {
     redirect("/login");
   }
 

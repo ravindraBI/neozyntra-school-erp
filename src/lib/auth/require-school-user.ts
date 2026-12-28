@@ -107,12 +107,41 @@ export const loadSessionSchoolJoin = cache(async () => {
     createClient(),
     cookies(),
   ]);
+  let user: { id: string; email?: string | null } | null = null;
   const {
-    data: { user },
+    data: { user: verifiedUser },
     error: authError,
   } = await supabase.auth.getUser();
 
-  if (authError || !user) {
+  if (verifiedUser) {
+    user = verifiedUser;
+  } else if (authError) {
+    const errName = String((authError as { name?: string }).name ?? "").toLowerCase();
+    const errMsg = String(authError.message ?? "").toLowerCase();
+    const errStatus = Number((authError as { status?: number }).status ?? -1);
+    const isNetworkErr =
+      errName.includes("retryable") ||
+      errStatus === 0 ||
+      errStatus === 502 ||
+      errStatus === 503 ||
+      errStatus === 504 ||
+      errMsg.includes("fetch failed") ||
+      errMsg.includes("network") ||
+      errMsg.includes("enotfound") ||
+      errMsg.includes("etimedout") ||
+      errMsg.includes("econnrefused") ||
+      errMsg.includes("eai_again");
+    if (isNetworkErr) {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (session?.user) {
+        user = session.user;
+      }
+    }
+  }
+
+  if (!user) {
     return { status: "unauthenticated" as const };
   }
 

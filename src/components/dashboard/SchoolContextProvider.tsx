@@ -4,11 +4,13 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { saveCachedOfflineAuth } from "@/lib/offline/authCache";
 import type {
   AcademicSessionRecord,
   SchoolContextPayload,
@@ -47,6 +49,15 @@ export function SchoolContextProvider({
   const [activeSessionId, setActiveSessionIdState] = useState<string | null>(
     initialContext.activeSessionId
   );
+
+  // Keep minimal non-secret identity cached for offline Dexie scoping (school_admin only).
+  useEffect(() => {
+    saveCachedOfflineAuth({
+      userId: initialContext.profile.id,
+      schoolId: school.id,
+      role: initialContext.profile.role,
+    });
+  }, [initialContext.profile.id, initialContext.profile.role, school.id]);
 
   const setActiveSessionId = useCallback(
     (sessionId: string) => {

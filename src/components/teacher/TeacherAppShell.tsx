@@ -3,6 +3,7 @@
 import {
   createContext,
   useContext,
+  useEffect,
   useState,
   type ReactNode,
 } from "react";
@@ -21,6 +22,9 @@ import {
   X,
 } from "lucide-react";
 import type { TeacherContextPayload } from "@/lib/auth/require-teacher";
+import { SyncStatusIndicator } from "@/components/offline/SyncStatusIndicator";
+import { saveCachedOfflineAuth } from "@/lib/offline/authCache";
+import { APP_PAGES_CACHE_NAME } from "@/lib/offline/logout";
 import { getFirstNameTitleCase, toTitleCase } from "@/lib/format/text";
 
 interface TeacherClientCtx extends TeacherContextPayload {
@@ -91,6 +95,42 @@ export function TeacherAppShell({
   const [fabOpen, setFabOpen] = useState(false);
 
   const { school, teacher } = initialContext;
+
+  // Keep minimal teacher identity cached & warm Teacher Attendance shell into nz-app-pages when online.
+  useEffect(() => {
+    saveCachedOfflineAuth({
+      userId: initialContext.user.id,
+      schoolId: school.id,
+      role: "teacher",
+    });
+
+    if (
+      typeof window === "undefined" ||
+      typeof caches === "undefined" ||
+      !navigator.onLine ||
+      process.env.NODE_ENV !== "production"
+    ) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      caches
+        .open(APP_PAGES_CACHE_NAME)
+        .then(async (cache) => {
+          for (const route of ["/teacher", "/teacher/attendance"]) {
+            if (!navigator.onLine) break;
+            const res = await fetch(route, { credentials: "same-origin" }).catch(
+              () => null
+            );
+            if (res && res.status === 200 && !res.redirected) {
+              await cache.put(route, res.clone()).catch(() => {});
+            }
+          }
+        })
+        .catch(() => {});
+    }, 1500);
+    return () => window.clearTimeout(timer);
+  }, [initialContext.user.id, school.id]);
   const firstName = getFirstNameTitleCase(teacher.full_name);
   const displaySchool = toTitleCase(school.name) || school.name;
   const initials = (teacher.full_name || "T").slice(0, 1).toUpperCase();
@@ -130,6 +170,11 @@ export function TeacherAppShell({
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              <SyncStatusIndicator
+                schoolId={school.id}
+                role="teacher"
+                compact
+              />
               <Link
                 href="/teacher/diary?tab=notices"
                 aria-label="View notices"

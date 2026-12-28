@@ -194,9 +194,45 @@ export async function middleware(request: NextRequest) {
   });
 
   // Verify session JWT with Supabase Auth and refresh cookies.
+  // If getUser() fails strictly due to a network error on non-Super-Admin routes,
+  // fall back to local cookie getSession() so logged-in users stay inside the app offline.
+  let user = null as { id: string; email?: string | null } | null;
   const {
-    data: { user },
+    data: { user: verifiedUser },
+    error: getUserError,
   } = await supabase.auth.getUser();
+
+  if (verifiedUser) {
+    user = verifiedUser;
+  } else if (getUserError && !isSuperAdminRoute) {
+    const errName = String((getUserError as { name?: string }).name ?? "").toLowerCase();
+    const errMsg = String(getUserError.message ?? "").toLowerCase();
+    const errStatus = Number((getUserError as { status?: number }).status ?? -1);
+    const isNetworkErr =
+      errName.includes("retryable") ||
+      errStatus === 0 ||
+      errStatus === 502 ||
+      errStatus === 503 ||
+      errStatus === 504 ||
+      errMsg.includes("fetch failed") ||
+      errMsg.includes("network") ||
+      errMsg.includes("enotfound") ||
+      errMsg.includes("etimedout") ||
+      errMsg.includes("econnrefused") ||
+      errMsg.includes("eai_again");
+
+    if (isNetworkErr) {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (session?.user) {
+        if (isProtectedRoute) {
+          return supabaseResponse;
+        }
+        user = session.user;
+      }
+    }
+  }
 
   if (!user) {
     if (isLogin) {
@@ -215,6 +251,14 @@ export async function middleware(request: NextRequest) {
   if (!profile) {
     if (isLogin) {
       return supabaseResponse;
+    }
+    if (!isSuperAdminRoute && isProtectedRoute) {
+      const lowerErr = String(errorCode ?? "").toLowerCase();
+      if (lowerErr === "profile_error") {
+        // Keep session inside dashboard/teacher shell during transient offline DB errors;
+        // client-side Dexie handles offline reads safely scoped by school_id.
+        return supabaseResponse;
+      }
     }
     return redirectWithCookies(request, "/login", supabaseResponse, {
       error: errorCode ?? "profile_error",

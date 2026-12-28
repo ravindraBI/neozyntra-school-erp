@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { HindiAttendanceReportModal } from "@/components/attendance/HindiAttendanceReportModal";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { submitWithOfflineQueue } from "@/lib/syncEngine";
 import {
   buildAbsenteeWhatsAppUrl,
   buildHindiDailyAttendanceReport,
@@ -438,17 +439,7 @@ export function StudentAttendanceTab({
     setError(null);
     setNotice(null);
     try {
-      const res = await fetch("/api/school/attendance/students", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          academic_session_id: activeSessionId,
-          class_id: selectedClassId,
-          attendance_date: selectedDate,
-          records: payloadRecords,
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
+      const outcome = await submitWithOfflineQueue<{
         savedCount?: number;
         records?: {
           id: string;
@@ -457,13 +448,58 @@ export function StudentAttendanceTab({
           remarks: string | null;
           whatsapp_notified_at: string | null;
         }[];
-        error?: string;
-      };
-      if (!res.ok) {
-        setError(data.error || `Failed to save attendance (HTTP ${res.status}).`);
+      }>({
+        schoolId: school.id,
+        role: profile.role,
+        module: "attendance",
+        tableName: "student_attendance",
+        action: "upsert",
+        endpoint: "/api/school/attendance/students",
+        method: "POST",
+        body: {
+          academic_session_id: activeSessionId,
+          class_id: selectedClassId,
+          attendance_date: selectedDate,
+          records: payloadRecords,
+        },
+        optimisticAttendance: activeSessionId
+          ? payloadRecords.map((rec) => ({
+              id: `${activeSessionId}:${selectedDate}:${rec.student_id}`,
+              school_id: school.id,
+              academic_session_id: activeSessionId,
+              class_id: selectedClassId,
+              student_id: rec.student_id,
+              attendance_date: selectedDate,
+              status: rec.status,
+              remarks: rec.remarks,
+              is_locked: false,
+              updated_at: new Date().toISOString(),
+            }))
+          : undefined,
+      });
+
+      if (outcome.mode === "error") {
+        setError(outcome.error);
         return;
       }
 
+      if (outcome.mode === "queued") {
+        const draftMap = new Map(payloadRecords.map((r) => [r.student_id, r]));
+        setRows((prev) =>
+          prev.map((row) => {
+            const rec = draftMap.get(row.student_id);
+            if (!rec) return row;
+            return { ...row, status: rec.status, remarks: rec.remarks };
+          })
+        );
+        setIsDirty(false);
+        setNotice(
+          `Saved offline - will sync automatically (${payloadRecords.length} student(s)).`
+        );
+        return;
+      }
+
+      const data = outcome.data;
       const savedMap = new Map(
         (data.records ?? []).map((rec) => [rec.student_id, rec])
       );

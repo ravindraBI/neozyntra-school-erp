@@ -19,6 +19,11 @@ import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { formatINR, roundCurrency } from "@/lib/fees/calc";
 import {
+  fetchStudentLedgerWithOfflineFallback,
+  fetchStudentsWithOfflineFallback,
+} from "@/lib/offline/fetchers";
+import { submitWithOfflineQueue } from "@/lib/syncEngine";
+import {
   buildReceiptWhatsAppUrl,
   formatPaymentMode,
   PAYMENT_MODE_OPTIONS,
@@ -68,7 +73,7 @@ export function FeeCollectionTab({
   initialStudentId,
   onPaymentCollected,
 }: FeeCollectionTabProps) {
-  const { school, settings, activeSessionId } = useSchoolContext();
+  const { school, settings, activeSessionId, profile } = useSchoolContext();
   const feeConfig = normalizeFeePolicyConfig(settings?.fee_config);
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -127,7 +132,21 @@ export function FeeCollectionTab({
     : null;
   const { data: searchData, isValidating: isSearching } = useSWR<{
     students?: StudentSearchHit[];
-  }>(searchKey, { keepPreviousData: true });
+  }>(
+    searchKey,
+    (url: string) =>
+      fetchStudentsWithOfflineFallback({
+        url,
+        schoolId: school.id,
+        role: profile.role,
+        sessionId: activeSessionId,
+        search: debouncedSearch,
+        status: "all",
+        page: 1,
+        pageSize: 15,
+      }),
+    { keepPreviousData: true }
+  );
   const searchResults = searchQuery.trim() ? searchData?.students ?? [] : [];
 
   const ledgerKey = selectedStudentId
@@ -142,7 +161,18 @@ export function FeeCollectionTab({
     error: ledgerError,
     isLoading: ledgerLoading,
     mutate: mutateLedger,
-  } = useSWR<StudentLedgerResponse>(ledgerKey, { keepPreviousData: true });
+  } = useSWR<StudentLedgerResponse>(
+    ledgerKey,
+    (url: string) =>
+      fetchStudentLedgerWithOfflineFallback({
+        url,
+        schoolId: school.id,
+        role: profile.role,
+        sessionId: activeSessionId,
+        studentId: selectedStudentId!,
+      }),
+    { keepPreviousData: true }
+  );
   const ledger = swrLedger ?? null;
   const isLoadingLedger = ledgerLoading && !swrLedger;
 
@@ -265,10 +295,19 @@ export function FeeCollectionTab({
 
     setIsCollecting(true);
     try {
-      const res = await fetch("/api/school/fees/collect", {
+      const outcome = await submitWithOfflineQueue<{
+        transaction_id?: string;
+        receipt_no?: string;
+        total_amount?: number;
+      }>({
+        schoolId: school.id,
+        role: profile.role,
+        module: "fees",
+        tableName: "fee_transactions",
+        action: "create",
+        endpoint: "/api/school/fees/collect",
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           academic_session_id: activeSessionId,
           student_id: ledger.student.id,
           payment_date: paymentDate,
@@ -292,16 +331,29 @@ export function FeeCollectionTab({
           reference_no: referenceNo.trim() || null,
           remarks: remarks.trim() || null,
           items,
-        }),
+        },
       });
-      const data = (await res.json().catch(() => ({}))) as {
-        transaction_id?: string;
-        receipt_no?: string;
-        total_amount?: number;
-        error?: string;
-      };
-      if (!res.ok || !data.transaction_id || !data.receipt_no) {
-        setError(data.error || `Payment failed (HTTP ${res.status}).`);
+
+      if (outcome.mode === "error") {
+        setError(outcome.error);
+        return;
+      }
+
+      if (outcome.mode === "queued") {
+        setReferenceNo("");
+        setRemarks("");
+        setPhysicalSlipNo("");
+        setInstallmentLabel("");
+        setCashSplitInput("");
+        setOnlineSplitInput("");
+        setSelectedAmounts({});
+        setError(null);
+        return;
+      }
+
+      const data = outcome.data;
+      if (!data.transaction_id || !data.receipt_no) {
+        setError("Payment response did not include a receipt reference.");
         return;
       }
 

@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
+import { OfflineCacheHydrator } from "@/components/offline/OfflineCacheHydrator";
 import { PlatformAnnouncementBanner } from "./PlatformAnnouncementBanner";
 import { Sidebar } from "./Sidebar";
 import { Topbar } from "./Topbar";
@@ -253,6 +254,7 @@ export function DashboardShell({
 
       {/* Global Ctrl+K Command Palette */}
       <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
+      <OfflineCacheHydrator />
     </div>
   );
 }

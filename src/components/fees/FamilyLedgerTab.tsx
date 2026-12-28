@@ -21,6 +21,8 @@ import {
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { formatINR, roundCurrency } from "@/lib/fees/calc";
+import { fetchFamilyLedgerWithOfflineFallback } from "@/lib/offline/fetchers";
+import { submitWithOfflineQueue } from "@/lib/syncEngine";
 import { computeFifoAllocation } from "@/lib/fees/family-policy";
 import {
   buildFamilyReminderWhatsAppUrl,
@@ -93,12 +95,37 @@ export function FamilyLedgerTab({
     return `/api/school/fees/family-ledger?${params.toString()}`;
   }, [activeSessionId, search, classId, village, statusFilter, siblingsOnly]);
 
+  const isUnfilteredLedger =
+    !search.trim() &&
+    classId === "all" &&
+    village === "all" &&
+    statusFilter === "all" &&
+    !siblingsOnly;
+
   const {
     data,
     error: swrError,
     isLoading,
     mutate,
-  } = useSWR<FamilyLedgerResponse>(ledgerUrl, { keepPreviousData: true });
+  } = useSWR<FamilyLedgerResponse>(
+    ledgerUrl,
+    (url: string) =>
+      fetchFamilyLedgerWithOfflineFallback({
+        url,
+        schoolId: school.id,
+        role: profile.role,
+        sessionId: activeSessionId,
+        sessionName: null,
+        search: search.trim(),
+        classId,
+        village,
+        siblingsOnly,
+        status: statusFilter,
+        feeConfig: schoolFeeConfig,
+        isUnfiltered: isUnfilteredLedger,
+      }),
+    { keepPreviousData: true }
+  );
 
   const families = data?.families ?? [];
   const kpis = data?.kpis;
@@ -277,18 +304,33 @@ export function FamilyLedgerTab({
         priority_student_id: priorityStudentId || null,
       };
 
-      const res = await fetch("/api/school/fees/collect-family", {
+      const outcome = await submitWithOfflineQueue<Partial<FamilyCollectSuccess>>({
+        schoolId: school.id,
+        role: profile.role,
+        module: "fees",
+        tableName: "fee_transactions",
+        action: "create",
+        endpoint: "/api/school/fees/collect-family",
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        body: payload,
       });
-      const json = (await res.json().catch(() => ({}))) as Partial<
-        FamilyCollectSuccess & { error?: string }
-      >;
-      if (!res.ok || !json.transaction_id || !json.receipt_no) {
-        setCollectError(
-          json.error || `Failed to collect family fee (HTTP ${res.status}).`
+
+      if (outcome.mode === "error") {
+        setCollectError(outcome.error);
+        return;
+      }
+
+      if (outcome.mode === "queued") {
+        setCollectTarget(null);
+        setNotice(
+          `Saved offline - will sync automatically (Ref: ${outcome.clientUuid.slice(0, 8)}). Receipt number will be issued after sync.`
         );
+        return;
+      }
+
+      const json = outcome.data;
+      if (!json.transaction_id || !json.receipt_no) {
+        setCollectError("Failed to collect family fee: missing receipt reference.");
         return;
       }
 

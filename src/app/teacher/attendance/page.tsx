@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { HindiAttendanceReportModal } from "@/components/attendance/HindiAttendanceReportModal";
 import { useTeacherContext } from "@/components/teacher/TeacherAppShell";
+import { submitWithOfflineQueue } from "@/lib/syncEngine";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import {
   buildHindiDailyAttendanceReport,
@@ -287,22 +288,41 @@ export default function TeacherAttendancePage() {
     setError(null);
     setSavedMsg(null);
     try {
-      const res = await fetch("/api/school/attendance/students", {
+      const outcome = await submitWithOfflineQueue<{ savedCount?: number }>({
+        schoolId: school.id,
+        role: "teacher",
+        module: "attendance",
+        tableName: "student_attendance",
+        action: "upsert",
+        endpoint: "/api/school/attendance/students",
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+        body: {
           academic_session_id: session.id,
           class_id: classId,
           attendance_date: date,
           override_holiday: holiday ? overrideHoliday : false,
           records,
-        }),
+        },
+        optimisticAttendance: records.map((rec) => ({
+          id: `${session.id}:${date}:${rec.student_id}`,
+          school_id: school.id,
+          academic_session_id: session.id,
+          class_id: classId,
+          student_id: rec.student_id,
+          attendance_date: date,
+          status: rec.status,
+          remarks: rec.remarks,
+          is_locked: false,
+          updated_at: new Date().toISOString(),
+        })),
       });
-      const json = (await res.json().catch(() => ({}))) as { error?: string };
-      if (!res.ok) {
-        setError(json.error || "Failed to save attendance.");
+
+      if (outcome.mode === "error") {
+        setError(outcome.error);
         return;
       }
+
+      const isQueuedOffline = outcome.mode === "queued";
 
       const absentees = rows
         .filter((s) => draft[s.student_id] === "absent")
@@ -322,7 +342,11 @@ export default function TeacherAttendancePage() {
       });
 
       setIsDirty(false);
-      setSavedMsg("Attendance saved successfully!");
+      setSavedMsg(
+        isQueuedOffline
+          ? "Saved offline - will sync automatically"
+          : "Attendance saved successfully!"
+      );
       setReportIsUnsaved(false);
       setLastReportText(report);
       setLastReportStats({
@@ -343,9 +367,9 @@ export default function TeacherAttendancePage() {
               status: draft[s.student_id] ?? s.status,
             })),
           },
-          { revalidate: true }
+          { revalidate: !isQueuedOffline }
         );
-      } else {
+      } else if (!isQueuedOffline) {
         await mutateRoster();
       }
     } finally {

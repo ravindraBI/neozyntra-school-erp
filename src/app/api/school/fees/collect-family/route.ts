@@ -36,6 +36,10 @@ export async function POST(request: Request) {
   }
 
   const body = (rawBody ?? {}) as Record<string, unknown>;
+  const rawMutationId =
+    request.headers.get("X-Client-Mutation-Id") ??
+    (body.client_mutation_id ? String(body.client_mutation_id) : "");
+  const clientMutationId = rawMutationId.trim().slice(0, 80) || null;
   const familyId = String(body.family_id ?? "").trim();
   const paymentDate = String(body.payment_date ?? "").trim() || getTodayDateString();
   const paymentModeRaw = String(body.payment_mode ?? "cash").trim().toLowerCase();
@@ -159,6 +163,61 @@ export async function POST(request: Request) {
   }
 
   const supabaseAdmin = createAdminClient();
+
+  // Client-UUID Idempotency Guard (prevents duplicate family receipts on offline retry)
+  if (clientMutationId) {
+    const { data: existingTx } = await supabaseAdmin
+      .from("fee_transactions")
+      .select(
+        "id, receipt_no, physical_slip_no, payment_date, payment_mode, total_amount, cash_amount, online_amount, late_fee, gst_amount, old_arrears_paid, current_fee_paid, installment_label, allocation_breakdown"
+      )
+      .eq("school_id", schoolId)
+      .eq("allocation_breakdown->>client_mutation_id", clientMutationId)
+      .limit(1)
+      .maybeSingle<{
+        id: string;
+        receipt_no: string;
+        physical_slip_no: string | null;
+        payment_date: string;
+        payment_mode: string;
+        total_amount: number;
+        cash_amount: number;
+        online_amount: number;
+        late_fee: number;
+        gst_amount: number;
+        old_arrears_paid: number;
+        current_fee_paid: number;
+        installment_label: string | null;
+        allocation_breakdown: FeeAllocationBreakdown | null;
+      }>();
+
+    if (existingTx) {
+      return NextResponse.json(
+        {
+          transaction_id: existingTx.id,
+          receipt_no: existingTx.receipt_no,
+          physical_slip_no: existingTx.physical_slip_no,
+          payment_date: existingTx.payment_date,
+          payment_mode: existingTx.payment_mode,
+          total_amount: Number(existingTx.total_amount),
+          cash_amount: Number(existingTx.cash_amount),
+          online_amount: Number(existingTx.online_amount),
+          late_fee: Number(existingTx.late_fee),
+          gst_amount: Number(existingTx.gst_amount),
+          old_arrears_paid: Number(existingTx.old_arrears_paid),
+          current_fee_paid: Number(existingTx.current_fee_paid),
+          installment_label: existingTx.installment_label,
+          family_id: familyId,
+          family_code: familyRes.data.family_code,
+          father_name: familyRes.data.father_name,
+          phone: familyRes.data.whatsapp_number || familyRes.data.primary_phone,
+          allocation_breakdown: existingTx.allocation_breakdown,
+          deduplicated: true,
+        },
+        { status: 200 }
+      );
+    }
+  }
 
   // Duplicate Physical Slip No. Guard (case-insensitive across non-cancelled receipts)
   if (physicalSlipNo) {
@@ -409,7 +468,9 @@ export async function POST(request: Request) {
     };
   });
 
-  const allocationBreakdown: FeeAllocationBreakdown = {
+  const allocationBreakdown: FeeAllocationBreakdown & {
+    client_mutation_id?: string | null;
+  } = {
     type: "family_fifo",
     old_arrears_paid: fifo.oldArrearsAllocated,
     current_fee_paid: fifo.currentDuesAllocated,
@@ -419,6 +480,7 @@ export async function POST(request: Request) {
     installment_label: installmentLabel,
     items: breakdownItems,
     refunds: [],
+    ...(clientMutationId ? { client_mutation_id: clientMutationId } : {}),
   };
 
   // Insert fee_transactions row first (guarded by idx_fee_tx_unique_slip)

@@ -40,6 +40,10 @@ export async function POST(request: Request) {
   }
 
   const body = (rawBody ?? {}) as Record<string, unknown>;
+  const rawMutationId =
+    request.headers.get("X-Client-Mutation-Id") ??
+    (body.client_mutation_id ? String(body.client_mutation_id) : "");
+  const clientMutationId = rawMutationId.trim().slice(0, 80) || null;
   const studentId = String(body.student_id ?? "").trim();
   const paymentDate = String(body.payment_date ?? "").trim() || getTodayDateString();
   const paymentModeRaw = String(body.payment_mode ?? "cash").trim().toLowerCase();
@@ -160,6 +164,45 @@ export async function POST(request: Request) {
 
   const supabaseAdmin = createAdminClient();
 
+  // Client-UUID Idempotency Guard (prevents duplicate receipts on offline retry)
+  if (clientMutationId) {
+    const { data: existingTx } = await supabaseAdmin
+      .from("fee_transactions")
+      .select(
+        "id, receipt_no, physical_slip_no, total_amount, cash_amount, online_amount, late_fee, gst_amount"
+      )
+      .eq("school_id", schoolId)
+      .eq("allocation_breakdown->>client_mutation_id", clientMutationId)
+      .limit(1)
+      .maybeSingle<{
+        id: string;
+        receipt_no: string;
+        physical_slip_no: string | null;
+        total_amount: number;
+        cash_amount: number;
+        online_amount: number;
+        late_fee: number;
+        gst_amount: number;
+      }>();
+
+    if (existingTx) {
+      return NextResponse.json(
+        {
+          transaction_id: existingTx.id,
+          receipt_no: existingTx.receipt_no,
+          physical_slip_no: existingTx.physical_slip_no,
+          total_amount: Number(existingTx.total_amount),
+          cash_amount: Number(existingTx.cash_amount),
+          online_amount: Number(existingTx.online_amount),
+          late_fee: Number(existingTx.late_fee),
+          gst_amount: Number(existingTx.gst_amount),
+          deduplicated: true,
+        },
+        { status: 200 }
+      );
+    }
+  }
+
   // Duplicate Physical Slip No. Guard
   if (physicalSlipNo) {
     const { data: dupTx, error: dupErr } = await supabaseAdmin
@@ -241,6 +284,15 @@ export async function POST(request: Request) {
         installment_label: installmentLabel,
         late_fee: 0,
         gst_amount: 0,
+        ...(clientMutationId
+          ? {
+              allocation_breakdown: {
+                type: "single",
+                client_mutation_id: clientMutationId,
+                current_fee_paid: total,
+              },
+            }
+          : {}),
       })
       .eq("id", resultRow.transaction_id)
       .eq("school_id", schoolId);
@@ -384,7 +436,9 @@ export async function POST(request: Request) {
     );
   }
 
-  const allocationBreakdown: FeeAllocationBreakdown = {
+  const allocationBreakdown: FeeAllocationBreakdown & {
+    client_mutation_id?: string | null;
+  } = {
     type: "single",
     old_arrears_paid: 0,
     current_fee_paid: itemsTotal,
@@ -393,6 +447,7 @@ export async function POST(request: Request) {
     installment_label: installmentLabel,
     items: breakdownItems,
     refunds: [],
+    ...(clientMutationId ? { client_mutation_id: clientMutationId } : {}),
   };
 
   const { data: insertedTx, error: txErr } = await supabaseAdmin

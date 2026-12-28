@@ -164,6 +164,11 @@ export function SuperAdminWorkspace({
   async function handleLogout() {
     setLoggingOut(true);
     try {
+      const { confirmAndPrepareOfflineLogout } = await import(
+        "@/lib/offline/logout"
+      );
+      const ok = await confirmAndPrepareOfflineLogout();
+      if (!ok) return;
       const supabase = createBrowserSupabase();
       await supabase.auth.signOut();
       router.replace("/login");
