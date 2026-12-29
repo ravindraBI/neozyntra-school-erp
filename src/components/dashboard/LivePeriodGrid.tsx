@@ -8,12 +8,15 @@ import {
   ArrowRight,
   CalendarClock,
   CheckCircle2,
-  Loader2,
   Radio,
   RefreshCw,
   UserCheck,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import {
+  InlineErrorState,
+  SkeletonBar,
+} from "@/components/ui/AsyncStates";
 import {
   DAY_OPTIONS,
   formatTime12h,
@@ -156,16 +159,42 @@ export function LivePeriodGrid({ istTimeLabel }: LivePeriodGridProps) {
       {/* Body */}
       <div className="p-4 sm:p-5">
         {error && (
-          <div className="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-800">
-            {error instanceof Error ? error.message : "Failed to load grid."}
+          <div className="mb-4">
+            <InlineErrorState
+              message={
+                error instanceof Error ? error.message : "Failed to load grid."
+              }
+              onRetry={() => void mutate()}
+              retrying={isValidating}
+              compact
+            />
           </div>
         )}
 
         {isLoading && !data ? (
-          <div className="flex items-center justify-center gap-2 py-10 text-xs text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-            Loading live period grid...
+          <div className="space-y-4" aria-busy="true">
+            <div className="flex flex-wrap gap-2">
+              {[1, 2, 3].map((i) => (
+                <SkeletonBar key={i} className="h-6 w-20 rounded-full" />
+              ))}
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                <div
+                  key={i}
+                  className="rounded-2xl border border-slate-200/80 bg-white p-3"
+                >
+                  <SkeletonBar className="h-3.5 w-14" />
+                  <SkeletonBar className="mt-2 h-3.5 w-24" />
+                  <SkeletonBar className="mt-1.5 h-2.5 w-20" />
+                </div>
+              ))}
+            </div>
           </div>
+        ) : !data && error ? (
+          <p className="py-8 text-center text-xs text-slate-500">
+            Grid unavailable. Use Retry above to try again.
+          </p>
         ) : !data || data.periods.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-slate-300 py-10 text-center text-xs text-slate-500">
             No bell schedule configured yet.{" "}

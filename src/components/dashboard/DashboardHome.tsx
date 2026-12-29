@@ -16,12 +16,15 @@ import {
   GraduationCap,
   IndianRupee,
   Layers,
-  Loader2,
   Settings,
   UserCheck,
   UserMinus,
   Users,
 } from "lucide-react";
+import {
+  InlineErrorState,
+  SkeletonBar,
+} from "@/components/ui/AsyncStates";
 import type { DashboardAnalyticsResponse } from "@/types/analytics";
 import { formatShortDate, getPlanMeta } from "@/components/super-admin/helpers";
 import { formatINR } from "@/lib/fees/calc";
@@ -97,10 +100,23 @@ export function DashboardHome() {
     ? `?sessionId=${encodeURIComponent(activeSessionId)}`
     : "";
 
-  const { data: stats, isLoading: isLoadingStats } =
-    useSWR<DashboardStatsResponse>(`/api/school/dashboard-stats${qs}`);
-  const { data: analytics, isLoading: isLoadingAnalytics } =
-    useSWR<DashboardAnalyticsResponse>(`/api/school/dashboard-analytics${qs}`);
+  const {
+    data: stats,
+    error: statsError,
+    isLoading: isLoadingStats,
+    isValidating: isValidatingStats,
+    mutate: mutateStats,
+  } = useSWR<DashboardStatsResponse>(`/api/school/dashboard-stats${qs}`);
+  const {
+    data: analytics,
+    error: analyticsError,
+    isLoading: isLoadingAnalytics,
+    isValidating: isValidatingAnalytics,
+    mutate: mutateAnalytics,
+  } = useSWR<DashboardAnalyticsResponse>(`/api/school/dashboard-analytics${qs}`);
+
+  const statsInitialLoading = isLoadingStats && !stats;
+  const statsFailedNoData = Boolean(statsError) && !stats;
 
   const planMeta = getPlanMeta(school.plan_type);
   const firstName = getFirstNameTitleCase(profile.full_name || profile.email);
@@ -258,6 +274,20 @@ export function DashboardHome() {
         </div>
       </header>
 
+      {/* Inline error when dashboard stats fail */}
+      {statsError && (
+        <InlineErrorState
+          message={
+            statsError instanceof Error
+              ? statsError.message
+              : "Failed to load dashboard statistics."
+          }
+          onRetry={() => void mutateStats()}
+          retrying={isValidatingStats}
+          compact
+        />
+      )}
+
       {/* Hero Bento KPI Grid */}
       <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
         {/* #1 Electric Indigo/Blue Gradient Hero Card: Today's Collection */}
@@ -278,14 +308,22 @@ export function DashboardHome() {
             </span>
           </div>
           <p className="relative mt-2.5 text-xl font-extrabold tabular-nums sm:text-2xl">
-            {isLoadingStats && !stats ? (
-              <Loader2 className="h-5 w-5 animate-spin text-white/80" />
+            {statsInitialLoading ? (
+              <span className="inline-block h-7 w-28 animate-pulse rounded bg-white/25" />
+            ) : statsFailedNoData ? (
+              "—"
             ) : (
               formatINR(stats?.fees.todayCollection ?? 0)
             )}
           </p>
           <span className="relative mt-2 inline-flex rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold tabular-nums text-white backdrop-blur">
-            Mo: {formatINR(stats?.fees.monthCollection ?? 0)}
+            {statsInitialLoading ? (
+              <span className="inline-block h-3 w-20 animate-pulse rounded bg-white/30" />
+            ) : statsFailedNoData ? (
+              "Mo: —"
+            ) : (
+              `Mo: ${formatINR(stats?.fees.monthCollection ?? 0)}`
+            )}
           </span>
         </Link>
 
@@ -303,10 +341,22 @@ export function DashboardHome() {
             </span>
           </div>
           <p className="mt-2.5 text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">
-            {isLoadingStats && !stats ? "…" : activeStudents.toLocaleString("en-IN")}
+            {statsInitialLoading ? (
+              <SkeletonBar className="h-7 w-20" />
+            ) : statsFailedNoData ? (
+              "—"
+            ) : (
+              activeStudents.toLocaleString("en-IN")
+            )}
           </p>
           <span className="mt-2 inline-flex rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold tabular-nums text-indigo-700">
-            {quotaPct}% of {maxStudents}
+            {statsInitialLoading ? (
+              <SkeletonBar className="h-3 w-16" />
+            ) : statsFailedNoData ? (
+              "—"
+            ) : (
+              `${quotaPct}% of ${maxStudents}`
+            )}
           </span>
         </Link>
 
@@ -324,9 +374,13 @@ export function DashboardHome() {
             </span>
           </div>
           <p className="mt-2.5 text-xl font-extrabold tabular-nums text-rose-600 sm:text-2xl">
-            {isLoadingStats && !stats
-              ? "…"
-              : formatINR(stats?.fees.pendingFees ?? 0)}
+            {statsInitialLoading ? (
+              <SkeletonBar className="h-7 w-28" />
+            ) : statsFailedNoData ? (
+              "—"
+            ) : (
+              formatINR(stats?.fees.pendingFees ?? 0)
+            )}
           </p>
           <span className="mt-2 inline-flex items-center gap-0.5 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
             Defaulters <ArrowRight className="h-2.5 w-2.5" />
@@ -347,13 +401,22 @@ export function DashboardHome() {
             </span>
           </div>
           <p className="mt-2.5 text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">
-            {stats && stats.attendance.studentAttendancePct !== null
-              ? `${stats.attendance.studentAttendancePct}%`
-              : "—"}
+            {statsInitialLoading ? (
+              <SkeletonBar className="h-7 w-16" />
+            ) : stats && stats.attendance.studentAttendancePct !== null ? (
+              `${stats.attendance.studentAttendancePct}%`
+            ) : (
+              "—"
+            )}
           </p>
           <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold tabular-nums text-emerald-700">
-            {stats?.attendance.classesMarked ?? 0}/
-            {stats?.attendance.totalClasses ?? stats?.classesCount ?? 0} marked
+            {statsInitialLoading ? (
+              <SkeletonBar className="h-3 w-20" />
+            ) : !stats ? (
+              "—"
+            ) : (
+              `${stats.attendance.classesMarked}/${stats.attendance.totalClasses ?? stats.classesCount} marked`
+            )}
           </span>
         </Link>
 
@@ -371,7 +434,13 @@ export function DashboardHome() {
             </span>
           </div>
           <p className="mt-2.5 text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">
-            {stats?.teachersCount ?? 0}
+            {statsInitialLoading ? (
+              <SkeletonBar className="h-7 w-14" />
+            ) : !stats ? (
+              "—"
+            ) : (
+              stats.teachersCount.toLocaleString("en-IN")
+            )}
           </p>
           <span className="mt-2 inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
             Faculty →
@@ -392,21 +461,29 @@ export function DashboardHome() {
             </span>
           </div>
           <p className="mt-2.5 text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">
-            {stats?.attendance.staffMarked
-              ? `${stats.attendance.staffPresent}/${stats.attendance.totalTeachers}`
-              : `0/${stats?.teachersCount ?? 0}`}
+            {statsInitialLoading ? (
+              <SkeletonBar className="h-7 w-16" />
+            ) : !stats ? (
+              "—"
+            ) : stats.attendance.staffMarked ? (
+              `${stats.attendance.staffPresent}/${stats.attendance.totalTeachers}`
+            ) : (
+              `0/${stats.teachersCount}`
+            )}
           </p>
           <span className="mt-2 inline-flex rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-700">
-            {(stats?.attendance.staffAbsent ?? 0) +
-              (stats?.attendance.staffOnLeave ?? 0) >
-            0
-              ? `${
-                  (stats?.attendance.staffAbsent ?? 0) +
-                  (stats?.attendance.staffOnLeave ?? 0)
-                } absent`
-              : stats?.attendance.staffMarked
-              ? "All present"
-              : "Unmarked"}
+            {statsInitialLoading ? (
+              <SkeletonBar className="h-3 w-16" />
+            ) : !stats ? (
+              "—"
+            ) : stats.attendance.staffAbsent + stats.attendance.staffOnLeave >
+              0 ? (
+              `${stats.attendance.staffAbsent + stats.attendance.staffOnLeave} absent`
+            ) : stats.attendance.staffMarked ? (
+              "All present"
+            ) : (
+              "Unmarked"
+            )}
           </span>
         </Link>
 
@@ -424,7 +501,13 @@ export function DashboardHome() {
             </span>
           </div>
           <p className="mt-2.5 text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">
-            {stats?.classesCount ?? 0}
+            {statsInitialLoading ? (
+              <SkeletonBar className="h-7 w-14" />
+            ) : !stats ? (
+              "—"
+            ) : (
+              stats.classesCount.toLocaleString("en-IN")
+            )}
           </p>
           <span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
             Sections →
@@ -445,7 +528,13 @@ export function DashboardHome() {
             </span>
           </div>
           <p className="mt-2.5 text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">
-            {stats?.tcDiscontinuedCount ?? 0}
+            {statsInitialLoading ? (
+              <SkeletonBar className="h-7 w-14" />
+            ) : !stats ? (
+              "—"
+            ) : (
+              stats.tcDiscontinuedCount.toLocaleString("en-IN")
+            )}
           </p>
           <span className="mt-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
             Certificates →
@@ -530,6 +619,17 @@ export function DashboardHome() {
         analytics={analytics ?? null}
         attendancePctToday={stats?.attendance.studentAttendancePct ?? null}
         isLoading={isLoadingAnalytics && !analytics}
+        isStatsLoading={statsInitialLoading}
+        hasStats={Boolean(stats)}
+        error={
+          analyticsError
+            ? analyticsError instanceof Error
+              ? analyticsError.message
+              : "Failed to load analytics."
+            : null
+        }
+        isRetrying={isValidatingAnalytics}
+        onRetry={() => void mutateAnalytics()}
       />
 
       {/* Exams Compact Bar */}
@@ -548,9 +648,15 @@ export function DashboardHome() {
               )}
             </p>
             <p className="text-[11px] tabular-nums text-slate-500">
-              {stats?.exams.examId
-                ? `${stats.exams.examName} · ${stats.exams.completedPapers}/${stats.exams.totalScheduledPapers} papers entered`
-                : "No active exam in this session yet."}
+              {statsInitialLoading ? (
+                <SkeletonBar className="mt-0.5 h-3 w-44" />
+              ) : !stats ? (
+                "Unable to load exam progress."
+              ) : stats.exams.examId ? (
+                `${stats.exams.examName} · ${stats.exams.completedPapers}/${stats.exams.totalScheduledPapers} papers entered`
+              ) : (
+                "No active exam in this session yet."
+              )}
             </p>
           </div>
         </div>
@@ -583,7 +689,26 @@ export function DashboardHome() {
       {/* Bottom Row: Readiness Checklist + Class-wise Strength */}
       <div className="grid gap-4 lg:grid-cols-12">
         <section className="erp-card rounded-3xl p-4 sm:p-5 lg:col-span-7">
-          {completedCount === checklistItems.length && !checklistExpanded ? (
+          {statsInitialLoading ? (
+            <div className="space-y-3" aria-busy="true">
+              <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+                <div className="space-y-1.5">
+                  <SkeletonBar className="h-4 w-44" />
+                  <SkeletonBar className="h-3 w-28" />
+                </div>
+                <SkeletonBar className="h-4 w-24" />
+              </div>
+              {[1, 2, 3, 4].map((i) => (
+                <div key={i} className="flex items-center justify-between py-2">
+                  <div className="space-y-1.5">
+                    <SkeletonBar className="h-3.5 w-40" />
+                    <SkeletonBar className="h-2.5 w-52" />
+                  </div>
+                  <SkeletonBar className="h-7 w-16 rounded-xl" />
+                </div>
+              ))}
+            </div>
+          ) : completedCount === checklistItems.length && !checklistExpanded ? (
             <button
               type="button"
               onClick={() => setChecklistExpanded(true)}

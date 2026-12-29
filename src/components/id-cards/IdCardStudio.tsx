@@ -18,6 +18,11 @@ import {
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import {
+  InlineErrorState,
+  TableSkeletonRows,
+} from "@/components/ui/AsyncStates";
+import type { IdCardBatchResponse } from "@/lib/id-cards/batch";
+import {
   DEFAULT_ID_CARD_CONFIG,
   type IdCardConfig,
   type IdCardFontFamily,
@@ -70,63 +75,143 @@ export function IdCardStudio() {
   );
 
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoadedStudents, setHasLoadedStudents] = useState(false);
+  const [hasLoadedTeachers, setHasLoadedTeachers] = useState(false);
+  const [loadProgress, setLoadProgress] = useState<{
+    loaded: number;
+    total: number | null;
+  } | null>(null);
   const [isSavingConfig, setIsSavingConfig] = useState(false);
   const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [peopleError, setPeopleError] = useState<{
+    type: "student" | "teacher";
+    message: string;
+  } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const logoInputRef = useRef<HTMLInputElement | null>(null);
   const bgInputRef = useRef<HTMLInputElement | null>(null);
+  const loadAbortRef = useRef<AbortController | null>(null);
 
   const loadConfig = useCallback(async () => {
-    const res = await fetch("/api/school/id-cards/config", {
-      cache: "no-store",
-    });
-    if (!res.ok) return;
-    const data = (await res.json()) as {
-      config?: IdCardConfig;
-      schoolCode?: string;
-    };
-    if (data.config) setConfig(data.config);
-    if (data.schoolCode) setSchoolCode(data.schoolCode);
+    try {
+      const res = await fetch("/api/school/id-cards/config", {
+        cache: "no-store",
+      });
+      if (!res.ok) {
+        const errJson = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        setError(errJson.error || "Failed to load ID card template config.");
+        return;
+      }
+      const data = (await res.json()) as {
+        config?: IdCardConfig;
+        schoolCode?: string;
+      };
+      if (data.config) setConfig(data.config);
+      if (data.schoolCode) setSchoolCode(data.schoolCode);
+    } catch {
+      setError("Network error while loading ID card template config.");
+    }
   }, []);
 
   const loadPeople = useCallback(
     async (type: "student" | "teacher") => {
-      setIsLoading(true);
-      setError(null);
-      try {
-        const params = new URLSearchParams({ type });
-        if (activeSessionId) params.set("sessionId", activeSessionId);
-        if (type === "student" && classFilter !== "all") {
-          params.set("classId", classFilter);
-        }
-        const q = type === "student" ? studentSearch.trim() : teacherSearch.trim();
-        if (q) params.set("search", q);
+      loadAbortRef.current?.abort();
+      const controller = new AbortController();
+      loadAbortRef.current = controller;
 
-        const res = await fetch(
-          `/api/school/id-cards/people?${params.toString()}`,
-          { cache: "no-store" }
-        );
-        const data = (await res.json().catch(() => ({}))) as {
-          people?: IdCardPerson[];
-          classes?: { id: string; name: string; section: string }[];
-          error?: string;
-        };
-        if (!res.ok || !data.people) {
-          setError(data.error || "Failed to load people.");
-          return;
+      setIsLoading(true);
+      setPeopleError(null);
+      setLoadProgress({ loaded: 0, total: null });
+      try {
+        const q =
+          type === "student" ? studentSearch.trim() : teacherSearch.trim();
+        const collected: IdCardPerson[] = [];
+        const seenIds = new Set<string>();
+        let loadedClasses: { id: string; name: string; section: string }[] = [];
+        let offset = 0;
+        let expectedTotal: number | null = null;
+
+        while (true) {
+          if (controller.signal.aborted) return;
+          const res = await fetch("/api/school/id-cards/people/batch", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            cache: "no-store",
+            signal: controller.signal,
+            body: JSON.stringify({
+              type,
+              sessionId:
+                type === "student" ? activeSessionId || undefined : undefined,
+              classId:
+                type === "student" && classFilter !== "all"
+                  ? classFilter
+                  : undefined,
+              search: q || undefined,
+              offset,
+              limit: 100,
+            }),
+          });
+          const data = (await res.json().catch(() => ({}))) as Partial<
+            IdCardBatchResponse & { error?: string }
+          >;
+          if (!res.ok || !Array.isArray(data.people)) {
+            setPeopleError({
+              type,
+              message: data.error || "Failed to load people.",
+            });
+            return;
+          }
+
+          if (data.classes && data.classes.length > 0) {
+            loadedClasses = data.classes;
+          }
+          if (typeof data.total === "number") {
+            expectedTotal = data.total;
+          }
+          for (const person of data.people) {
+            if (seenIds.has(person.id)) continue;
+            seenIds.add(person.id);
+            collected.push(person);
+          }
+
+          setLoadProgress({
+            loaded: collected.length,
+            total: expectedTotal,
+          });
+
+          offset += data.people.length;
+          if (!data.hasMore || data.people.length === 0) break;
         }
+
+        if (controller.signal.aborted) return;
         if (type === "student") {
-          setStudents(data.people);
-          setClasses(data.classes ?? []);
-          setSelectedStudents(new Set(data.people.map((p) => p.id)));
+          setStudents(collected);
+          if (loadedClasses.length > 0) setClasses(loadedClasses);
+          setSelectedStudents(new Set(collected.map((p) => p.id)));
+          setHasLoadedStudents(true);
         } else {
-          setTeachers(data.people);
-          setSelectedTeachers(new Set(data.people.map((p) => p.id)));
+          setTeachers(collected);
+          setSelectedTeachers(new Set(collected.map((p) => p.id)));
+          setHasLoadedTeachers(true);
         }
+      } catch (err) {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setPeopleError({
+          type,
+          message:
+            err instanceof Error
+              ? err.message
+              : "Network error loading people.",
+        });
       } finally {
-        setIsLoading(false);
+        if (!controller.signal.aborted) {
+          setIsLoading(false);
+          setLoadProgress(null);
+        }
       }
     },
     [activeSessionId, classFilter, studentSearch, teacherSearch]
@@ -134,6 +219,9 @@ export function IdCardStudio() {
 
   useEffect(() => {
     void loadConfig();
+    return () => {
+      loadAbortRef.current?.abort();
+    };
   }, [loadConfig]);
 
   useEffect(() => {
@@ -274,6 +362,71 @@ export function IdCardStudio() {
     }
   }
 
+  function pruneStalePrintJobs() {
+    if (typeof window === "undefined") return;
+    try {
+      const cutoff = Date.now() - 60 * 60 * 1000;
+      const toRemove: string[] = [];
+      for (let i = 0; i < window.sessionStorage.length; i += 1) {
+        const key = window.sessionStorage.key(i);
+        if (!key || !key.startsWith("id_print_job_")) continue;
+        const ts = Number(key.slice("id_print_job_".length));
+        if (!Number.isFinite(ts) || ts < cutoff) {
+          toRemove.push(key);
+        }
+      }
+      toRemove.forEach((k) => window.sessionStorage.removeItem(k));
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function handleNavigateToPrint(type: "student" | "teacher") {
+    const selectedSet = type === "student" ? selectedStudents : selectedTeachers;
+    const loadedList = type === "student" ? students : teachers;
+    const searchQuery =
+      type === "student" ? studentSearch.trim() : teacherSearch.trim();
+
+    if (selectedSet.size === 0) return;
+
+    const qs = new URLSearchParams({ type });
+    if (type === "student" && activeSessionId) {
+      qs.set("sessionId", activeSessionId);
+    }
+
+    const isFullUnsearchedSelection =
+      loadedList.length > 0 &&
+      selectedSet.size === loadedList.length &&
+      searchQuery === "";
+
+    if (isFullUnsearchedSelection) {
+      if (type === "student" && classFilter !== "all") {
+        qs.set("classId", classFilter);
+      } else {
+        qs.set("scope", "all");
+      }
+      router.push(`/dashboard/id-cards/print?${qs.toString()}`);
+      return;
+    }
+
+    // Custom manual selection: persist IDs in sessionStorage, pass only a short jobKey.
+    pruneStalePrintJobs();
+    const jobKey = `id_print_job_${Date.now()}`;
+    try {
+      window.sessionStorage.setItem(
+        jobKey,
+        JSON.stringify(Array.from(selectedSet))
+      );
+    } catch {
+      setError(
+        "Unable to save the custom ID selection in browser session storage. Try selecting All or filtering by Class."
+      );
+      return;
+    }
+    qs.set("jobKey", jobKey);
+    router.push(`/dashboard/id-cards/print?${qs.toString()}`);
+  }
+
   function handleResetDefault() {
     setConfig({
       ...DEFAULT_ID_CARD_CONFIG,
@@ -411,61 +564,85 @@ export function IdCardStudio() {
 
             <button
               type="button"
-              disabled={selectedStudents.size === 0}
-              onClick={() =>
-                router.push(
-                  `/dashboard/id-cards/print?type=student&ids=${encodeURIComponent(
-                    Array.from(selectedStudents).join(",")
-                  )}`
-                )
-              }
+              disabled={!hasLoadedStudents || selectedStudents.size === 0}
+              onClick={() => handleNavigateToPrint("student")}
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50"
             >
               <Printer className="h-3.5 w-3.5" />
-              <span>Print Selected ID Cards ({selectedStudents.size})</span>
+              <span className="tabular-nums">
+                {!hasLoadedStudents && isLoading
+                  ? "Print Selected ID Cards (…)"
+                  : `Print Selected ID Cards (${selectedStudents.size.toLocaleString("en-IN")})`}
+              </span>
             </button>
           </div>
 
+          {peopleError?.type === "student" && (
+            <InlineErrorState
+              message={peopleError.message}
+              onRetry={() => void loadPeople("student")}
+              retrying={isLoading}
+            />
+          )}
+
+          {isLoading && loadProgress && (
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-600 tabular-nums">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+              <span>
+                {loadProgress.total !== null
+                  ? `Loaded ${loadProgress.loaded.toLocaleString("en-IN")} / ${loadProgress.total.toLocaleString("en-IN")} students`
+                  : `Loading students... (${loadProgress.loaded.toLocaleString("en-IN")} loaded)`}
+              </span>
+            </div>
+          )}
+
           <div className="grid gap-4 lg:grid-cols-12">
             <div className="erp-card overflow-hidden rounded-2xl lg:col-span-8">
-              {isLoading ? (
-                <div className="flex items-center justify-center gap-2 py-16 text-xs text-slate-500">
-                  <Loader2 className="h-4 w-4 animate-spin" /> Loading students...
-                </div>
-              ) : students.length === 0 ? (
-                <div className="py-16 text-center text-xs text-slate-500">
-                  No active students found.
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                    <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-500">
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                  <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-500">
+                    <tr>
+                      <th className="w-10 px-3 py-3 text-center">
+                        <input
+                          type="checkbox"
+                          disabled={!hasLoadedStudents || students.length === 0}
+                          checked={
+                            students.length > 0 &&
+                            selectedStudents.size === students.length
+                          }
+                          onChange={(e) =>
+                            setSelectedStudents(
+                              e.target.checked
+                                ? new Set(students.map((s) => s.id))
+                                : new Set()
+                            )
+                          }
+                          className="h-4 w-4 rounded"
+                        />
+                      </th>
+                      <th className="px-3 py-3">Photo</th>
+                      <th className="px-3 py-3">Student</th>
+                      <th className="px-3 py-3">Class</th>
+                      <th className="px-3 py-3">Blood Group</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 bg-white">
+                    {!hasLoadedStudents && isLoading ? (
+                      <TableSkeletonRows rows={8} cols={5} />
+                    ) : !hasLoadedStudents && peopleError?.type === "student" ? (
                       <tr>
-                        <th className="w-10 px-3 py-3 text-center">
-                          <input
-                            type="checkbox"
-                            checked={
-                              students.length > 0 &&
-                              selectedStudents.size === students.length
-                            }
-                            onChange={(e) =>
-                              setSelectedStudents(
-                                e.target.checked
-                                  ? new Set(students.map((s) => s.id))
-                                  : new Set()
-                              )
-                            }
-                            className="h-4 w-4 rounded"
-                          />
-                        </th>
-                        <th className="px-3 py-3">Photo</th>
-                        <th className="px-3 py-3">Student</th>
-                        <th className="px-3 py-3">Class</th>
-                        <th className="px-3 py-3">Blood Group</th>
+                        <td colSpan={5} className="p-6 text-center text-xs text-slate-500">
+                          Unable to load students. Use Retry above to try again.
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 bg-white">
-                      {students.map((st) => (
+                    ) : hasLoadedStudents && !isLoading && peopleError?.type !== "student" && students.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="py-16 text-center text-xs text-slate-500">
+                          No active students found.
+                        </td>
+                      </tr>
+                    ) : (
+                      students.map((st) => (
                         <tr key={st.id} className="hover:bg-slate-50">
                           <td className="px-3 py-2.5 text-center">
                             <input
@@ -550,11 +727,11 @@ export function IdCardStudio() {
                             </select>
                           </td>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
 
             <div className="lg:col-span-4">
@@ -596,60 +773,84 @@ export function IdCardStudio() {
 
             <button
               type="button"
-              disabled={selectedTeachers.size === 0}
-              onClick={() =>
-                router.push(
-                  `/dashboard/id-cards/print?type=teacher&ids=${encodeURIComponent(
-                    Array.from(selectedTeachers).join(",")
-                  )}`
-                )
-              }
+              disabled={!hasLoadedTeachers || selectedTeachers.size === 0}
+              onClick={() => handleNavigateToPrint("teacher")}
               className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:from-indigo-500 hover:to-violet-500 disabled:opacity-50"
             >
               <Printer className="h-3.5 w-3.5" />
-              <span>Print Selected Staff ID Cards ({selectedTeachers.size})</span>
+              <span className="tabular-nums">
+                {!hasLoadedTeachers && isLoading
+                  ? "Print Selected Staff ID Cards (…)"
+                  : `Print Selected Staff ID Cards (${selectedTeachers.size.toLocaleString("en-IN")})`}
+              </span>
             </button>
           </div>
 
+          {peopleError?.type === "teacher" && (
+            <InlineErrorState
+              message={peopleError.message}
+              onRetry={() => void loadPeople("teacher")}
+              retrying={isLoading}
+            />
+          )}
+
+          {isLoading && loadProgress && (
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-600 tabular-nums">
+              <Loader2 className="h-3.5 w-3.5 animate-spin text-indigo-600" />
+              <span>
+                {loadProgress.total !== null
+                  ? `Loaded ${loadProgress.loaded.toLocaleString("en-IN")} / ${loadProgress.total.toLocaleString("en-IN")} staff`
+                  : `Loading staff... (${loadProgress.loaded.toLocaleString("en-IN")} loaded)`}
+              </span>
+            </div>
+          )}
+
           <div className="erp-card overflow-hidden rounded-2xl">
-            {isLoading ? (
-              <div className="flex items-center justify-center gap-2 py-16 text-xs text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin" /> Loading staff...
-              </div>
-            ) : teachers.length === 0 ? (
-              <div className="py-16 text-center text-xs text-slate-500">
-                No active teachers found.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                  <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-500">
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
+                <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-500">
+                  <tr>
+                    <th className="w-10 px-3 py-3 text-center">
+                      <input
+                        type="checkbox"
+                        disabled={!hasLoadedTeachers || teachers.length === 0}
+                        checked={
+                          teachers.length > 0 &&
+                          selectedTeachers.size === teachers.length
+                        }
+                        onChange={(e) =>
+                          setSelectedTeachers(
+                            e.target.checked
+                              ? new Set(teachers.map((t) => t.id))
+                              : new Set()
+                          )
+                        }
+                        className="h-4 w-4 rounded"
+                      />
+                    </th>
+                    <th className="px-3 py-3">Photo</th>
+                    <th className="px-3 py-3">Staff Member</th>
+                    <th className="px-3 py-3">Blood Group</th>
+                    <th className="px-3 py-3">Address</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white">
+                  {!hasLoadedTeachers && isLoading ? (
+                    <TableSkeletonRows rows={6} cols={5} />
+                  ) : !hasLoadedTeachers && peopleError?.type === "teacher" ? (
                     <tr>
-                      <th className="w-10 px-3 py-3 text-center">
-                        <input
-                          type="checkbox"
-                          checked={
-                            teachers.length > 0 &&
-                            selectedTeachers.size === teachers.length
-                          }
-                          onChange={(e) =>
-                            setSelectedTeachers(
-                              e.target.checked
-                                ? new Set(teachers.map((t) => t.id))
-                                : new Set()
-                            )
-                          }
-                          className="h-4 w-4 rounded"
-                        />
-                      </th>
-                      <th className="px-3 py-3">Photo</th>
-                      <th className="px-3 py-3">Staff Member</th>
-                      <th className="px-3 py-3">Blood Group</th>
-                      <th className="px-3 py-3">Address</th>
+                      <td colSpan={5} className="p-6 text-center text-xs text-slate-500">
+                        Unable to load staff. Use Retry above to try again.
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 bg-white">
-                    {teachers.map((t) => (
+                  ) : hasLoadedTeachers && !isLoading && peopleError?.type !== "teacher" && teachers.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-16 text-center text-xs text-slate-500">
+                        No active teachers found.
+                      </td>
+                    </tr>
+                  ) : (
+                    teachers.map((t) => (
                       <tr key={t.id} className="hover:bg-slate-50">
                         <td className="px-3 py-2.5 text-center">
                           <input
@@ -742,11 +943,11 @@ export function IdCardStudio() {
                           />
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

@@ -16,6 +16,11 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import {
+  InlineErrorState,
+  SkeletonBar,
+  TableSkeletonRows,
+} from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { getTodayIstString } from "@/lib/attendance/format";
 import { toTitleCase } from "@/lib/format/text";
@@ -70,6 +75,7 @@ export function StudentLifeHub() {
   );
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [loadedTabs, setLoadedTabs] = useState<Record<string, boolean>>({});
+  const [tabErrors, setTabErrors] = useState<Record<string, string | null>>({});
   const [error, setError] = useState<string | null>(null);
   const [noticeMsg, setNoticeMsg] = useState<string | null>(null);
 
@@ -79,7 +85,7 @@ export function StudentLifeHub() {
   const [discClass, setDiscClass] = useState("");
   const [discSeverity, setDiscSeverity] = useState("all");
   const [discStatus, setDiscStatus] = useState("all");
-  const [discLoading, setDiscLoading] = useState(false);
+  const [discLoading, setDiscLoading] = useState(true);
 
   // Conduct state
   const [conduct, setConduct] = useState<ConductRecordItem[]>([]);
@@ -133,6 +139,7 @@ export function StudentLifeHub() {
   const loadDiscipline = useCallback(async () => {
     setDiscLoading(true);
     setError(null);
+    setTabErrors((prev) => ({ ...prev, discipline: null }));
     try {
       const p = new URLSearchParams();
       if (activeSessionId) p.set("sessionId", activeSessionId);
@@ -149,13 +156,24 @@ export function StudentLifeHub() {
         error?: string;
       };
       if (!res.ok || !json.records) {
-        setError(json.error || "Failed to load discipline records.");
+        setTabErrors((prev) => ({
+          ...prev,
+          discipline: json.error || "Failed to load discipline records.",
+        }));
         return;
       }
       setDiscipline(json.records);
       if (json.kpis) setDiscKpis(json.kpis);
       if (json.classes) setClasses(json.classes);
       setLoadedTabs((t) => ({ ...t, discipline: true }));
+    } catch (err) {
+      setTabErrors((prev) => ({
+        ...prev,
+        discipline:
+          err instanceof Error
+            ? err.message
+            : "Network error loading discipline records.",
+      }));
     } finally {
       setDiscLoading(false);
     }
@@ -164,6 +182,7 @@ export function StudentLifeHub() {
   const loadConduct = useCallback(async () => {
     setCondLoading(true);
     setError(null);
+    setTabErrors((prev) => ({ ...prev, conduct: null }));
     try {
       const p = new URLSearchParams();
       if (activeSessionId) p.set("sessionId", activeSessionId);
@@ -179,12 +198,23 @@ export function StudentLifeHub() {
         error?: string;
       };
       if (!res.ok || !json.records) {
-        setError(json.error || "Failed to load conduct records.");
+        setTabErrors((prev) => ({
+          ...prev,
+          conduct: json.error || "Failed to load conduct records.",
+        }));
         return;
       }
       setConduct(json.records);
       if (json.classes && json.classes.length > 0) setClasses(json.classes);
       setLoadedTabs((t) => ({ ...t, conduct: true }));
+    } catch (err) {
+      setTabErrors((prev) => ({
+        ...prev,
+        conduct:
+          err instanceof Error
+            ? err.message
+            : "Network error loading conduct records.",
+      }));
     } finally {
       setCondLoading(false);
     }
@@ -193,6 +223,7 @@ export function StudentLifeHub() {
   const loadActivities = useCallback(async () => {
     setActLoading(true);
     setError(null);
+    setTabErrors((prev) => ({ ...prev, activities: null }));
     try {
       const p = new URLSearchParams();
       if (activeSessionId) p.set("sessionId", activeSessionId);
@@ -206,11 +237,22 @@ export function StudentLifeHub() {
         error?: string;
       };
       if (!res.ok || !json.activities) {
-        setError(json.error || "Failed to load activities.");
+        setTabErrors((prev) => ({
+          ...prev,
+          activities: json.error || "Failed to load activities.",
+        }));
         return;
       }
       setActivities(json.activities);
       setLoadedTabs((t) => ({ ...t, activities: true }));
+    } catch (err) {
+      setTabErrors((prev) => ({
+        ...prev,
+        activities:
+          err instanceof Error
+            ? err.message
+            : "Network error loading activities.",
+      }));
     } finally {
       setActLoading(false);
     }
@@ -472,6 +514,14 @@ export function StudentLifeHub() {
       {/* TAB 1: Discipline */}
       {tab === "discipline" && (
         <div className="space-y-4">
+          {tabErrors.discipline && (
+            <InlineErrorState
+              message={tabErrors.discipline}
+              onRetry={() => void loadDiscipline()}
+              retrying={discLoading}
+            />
+          )}
+
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between text-xs font-medium text-slate-500">
@@ -479,7 +529,13 @@ export function StudentLifeHub() {
                 <AlertTriangle className="h-4 w-4 text-amber-600" />
               </div>
               <p className="mt-1.5 text-2xl font-bold tabular-nums text-amber-700">
-                {discKpis.open}
+                {!loadedTabs.discipline && !tabErrors.discipline ? (
+                  <SkeletonBar className="h-7 w-12" />
+                ) : !loadedTabs.discipline && tabErrors.discipline ? (
+                  "—"
+                ) : (
+                  discKpis.open.toLocaleString("en-IN")
+                )}
               </p>
             </div>
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
@@ -488,7 +544,13 @@ export function StudentLifeHub() {
                 <ShieldAlert className="h-4 w-4 text-rose-600" />
               </div>
               <p className="mt-1.5 text-2xl font-bold tabular-nums text-rose-700">
-                {discKpis.severe}
+                {!loadedTabs.discipline && !tabErrors.discipline ? (
+                  <SkeletonBar className="h-7 w-12" />
+                ) : !loadedTabs.discipline && tabErrors.discipline ? (
+                  "—"
+                ) : (
+                  discKpis.severe.toLocaleString("en-IN")
+                )}
               </p>
             </div>
             <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
@@ -497,7 +559,13 @@ export function StudentLifeHub() {
                 <CheckCircle2 className="h-4 w-4 text-emerald-600" />
               </div>
               <p className="mt-1.5 text-2xl font-bold tabular-nums text-emerald-700">
-                {discKpis.resolved}
+                {!loadedTabs.discipline && !tabErrors.discipline ? (
+                  <SkeletonBar className="h-7 w-12" />
+                ) : !loadedTabs.discipline && tabErrors.discipline ? (
+                  "—"
+                ) : (
+                  discKpis.resolved.toLocaleString("en-IN")
+                )}
               </p>
             </div>
           </div>
@@ -537,29 +605,34 @@ export function StudentLifeHub() {
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-            {discLoading ? (
-              <div className="flex items-center justify-center gap-2 py-14 text-sm text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                Loading incidents...
-              </div>
-            ) : discipline.length === 0 ? (
-              <div className="py-14 text-center text-sm text-slate-500">
-                No discipline incidents recorded.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">Student &amp; Class</th>
+                    <th className="px-4 py-3">Incident</th>
+                    <th className="px-4 py-3">Severity</th>
+                    <th className="px-4 py-3">Status</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {!loadedTabs.discipline && !tabErrors.discipline ? (
+                    <TableSkeletonRows rows={6} cols={5} />
+                  ) : !loadedTabs.discipline && tabErrors.discipline ? (
                     <tr>
-                      <th className="px-4 py-3">Student &amp; Class</th>
-                      <th className="px-4 py-3">Incident</th>
-                      <th className="px-4 py-3">Severity</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Actions</th>
+                      <td colSpan={5} className="py-12 text-center text-sm text-slate-500">
+                        Unable to load incidents. Use Retry above to try again.
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {discipline.map((d) => (
+                  ) : loadedTabs.discipline && !discLoading && !tabErrors.discipline && discipline.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-14 text-center text-sm text-slate-500">
+                        No discipline incidents recorded.
+                      </td>
+                    </tr>
+                  ) : (
+                    discipline.map((d) => (
                       <tr key={d.id} className="hover:bg-slate-50/70">
                         <td className="px-4 py-3 align-top text-xs">
                           <p className="font-semibold text-slate-900">
@@ -636,11 +709,11 @@ export function StudentLifeHub() {
                           </div>
                         </td>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -648,6 +721,13 @@ export function StudentLifeHub() {
       {/* TAB 2: Conduct */}
       {tab === "conduct" && (
         <div className="space-y-4">
+          {tabErrors.conduct && (
+            <InlineErrorState
+              message={tabErrors.conduct}
+              onRetry={() => void loadConduct()}
+              retrying={condLoading}
+            />
+          )}
           <div className="flex flex-col gap-2 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-3">
               <select
@@ -697,29 +777,40 @@ export function StudentLifeHub() {
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-            {condLoading ? (
-              <div className="flex items-center justify-center gap-2 py-14 text-sm text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                Loading conduct records...
-              </div>
-            ) : conduct.length === 0 ? (
-              <div className="py-14 text-center text-sm text-slate-500">
-                No conduct evaluations logged yet.
-              </div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                  <tr>
+                    <th className="px-4 py-3">Student</th>
+                    <th className="px-4 py-3">Term / Date</th>
+                    <th className="px-4 py-3">Rating</th>
+                    <th className="px-4 py-3">Behavior &amp; Strengths</th>
+                    {canEdit && <th className="px-4 py-3 text-right">Actions</th>}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {!loadedTabs.conduct && !tabErrors.conduct ? (
+                    <TableSkeletonRows rows={6} cols={canEdit ? 5 : 4} />
+                  ) : !loadedTabs.conduct && tabErrors.conduct ? (
                     <tr>
-                      <th className="px-4 py-3">Student</th>
-                      <th className="px-4 py-3">Term / Date</th>
-                      <th className="px-4 py-3">Rating</th>
-                      <th className="px-4 py-3">Behavior &amp; Strengths</th>
-                      {canEdit && <th className="px-4 py-3 text-right">Actions</th>}
+                      <td
+                        colSpan={canEdit ? 5 : 4}
+                        className="py-12 text-center text-sm text-slate-500"
+                      >
+                        Unable to load conduct records. Use Retry above to try again.
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {conduct.map((c) => (
+                  ) : loadedTabs.conduct && !condLoading && !tabErrors.conduct && conduct.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={canEdit ? 5 : 4}
+                        className="py-14 text-center text-sm text-slate-500"
+                      >
+                        No conduct evaluations logged yet.
+                      </td>
+                    </tr>
+                  ) : (
+                    conduct.map((c) => (
                       <tr key={c.id} className="hover:bg-slate-50/70">
                         <td className="px-4 py-3 align-top text-xs">
                           <p className="font-semibold text-slate-900">
@@ -771,11 +862,11 @@ export function StudentLifeHub() {
                           </td>
                         )}
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}
@@ -783,6 +874,13 @@ export function StudentLifeHub() {
       {/* TAB 3: Activities */}
       {tab === "activities" && (
         <div className="space-y-4">
+          {tabErrors.activities && (
+            <InlineErrorState
+              message={tabErrors.activities}
+              onRetry={() => void loadActivities()}
+              retrying={actLoading}
+            />
+          )}
           <div className="flex flex-col gap-2 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
             <div className="grid flex-1 grid-cols-1 gap-2 sm:grid-cols-2 max-w-md">
               <select
@@ -821,12 +919,28 @@ export function StudentLifeHub() {
             </button>
           </div>
 
-          {actLoading ? (
-            <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white py-14 text-sm text-slate-500">
-              <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-              Loading activities...
+          {!loadedTabs.activities && !tabErrors.activities ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+              {[1, 2, 3, 4, 5, 6].map((i) => (
+                <div
+                  key={i}
+                  className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm"
+                >
+                  <div className="flex gap-2">
+                    <SkeletonBar className="h-4 w-16 rounded-full" />
+                    <SkeletonBar className="h-4 w-20 rounded-full" />
+                  </div>
+                  <SkeletonBar className="mt-3 h-4 w-3/4" />
+                  <SkeletonBar className="mt-2 h-3 w-1/2" />
+                  <SkeletonBar className="mt-2 h-3 w-24" />
+                </div>
+              ))}
             </div>
-          ) : activities.length === 0 ? (
+          ) : !loadedTabs.activities && tabErrors.activities ? (
+            <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-12 text-center text-sm text-slate-500">
+              Unable to load activities. Use Retry above to try again.
+            </div>
+          ) : loadedTabs.activities && !actLoading && !tabErrors.activities && activities.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center text-sm text-slate-500">
               No co-curricular achievements added yet.
             </div>

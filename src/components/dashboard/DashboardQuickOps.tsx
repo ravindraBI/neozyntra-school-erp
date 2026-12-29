@@ -15,6 +15,10 @@ import {
   X,
 } from "lucide-react";
 import {
+  InlineErrorState,
+  SkeletonBar,
+} from "@/components/ui/AsyncStates";
+import {
   buildAbsenteeWhatsAppUrl,
   formatTenDigitIndianPhone,
 } from "@/lib/attendance/format";
@@ -32,14 +36,14 @@ export function DashboardQuickOpsPills({
   schoolName,
 }: DashboardQuickOpsProps) {
   const qs = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : "";
-  const { data } = useSWR<DashboardOpsResponse>(
-    `/api/school/dashboard-ops${qs}`
-  );
+  const { data, error, isLoading, isValidating, mutate } =
+    useSWR<DashboardOpsResponse>(`/api/school/dashboard-ops${qs}`);
 
   const [openModal, setOpenModal] = useState<
     "absent" | "unmarked" | "birthdays" | null
   >(null);
 
+  const opsLoading = isLoading && !data;
   const totalAbsent = data?.totalAbsent ?? 0;
   const unmarkedCount = data?.unmarkedClasses.length ?? 0;
   const birthdaysCount = data?.todaysBirthdays.length ?? 0;
@@ -70,12 +74,25 @@ export function DashboardQuickOpsPills({
 
   return (
     <>
+      {error && (
+        <InlineErrorState
+          message={
+            error instanceof Error
+              ? error.message
+              : "Failed to load today's quick ops."
+          }
+          onRetry={() => void mutate()}
+          retrying={isValidating}
+          compact
+        />
+      )}
+
       <section className="grid gap-2.5 sm:grid-cols-3">
         <button
           type="button"
           onClick={() => setOpenModal("absent")}
           className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left text-xs font-bold transition active:scale-[0.99] ${
-            totalAbsent > 0
+            data && totalAbsent > 0
               ? "border-rose-200 bg-rose-50/90 text-rose-800 hover:bg-rose-100/80 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
               : "erp-card text-slate-700 hover:border-indigo-300"
           }`}
@@ -83,7 +100,7 @@ export function DashboardQuickOpsPills({
           <span className="inline-flex items-center gap-2">
             <span
               className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
-                totalAbsent > 0
+                data && totalAbsent > 0
                   ? "bg-rose-600 text-white"
                   : "bg-slate-100 text-slate-500"
               }`}
@@ -93,7 +110,7 @@ export function DashboardQuickOpsPills({
             <span>Absent Today</span>
           </span>
           <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-mono text-xs font-extrabold tabular-nums text-slate-900 dark:bg-slate-900 dark:text-white">
-            {totalAbsent}
+            {opsLoading ? <SkeletonBar className="h-3.5 w-6" /> : data ? totalAbsent : "—"}
           </span>
         </button>
 
@@ -101,7 +118,7 @@ export function DashboardQuickOpsPills({
           type="button"
           onClick={() => setOpenModal("unmarked")}
           className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left text-xs font-bold transition active:scale-[0.99] ${
-            unmarkedCount > 0
+            data && unmarkedCount > 0
               ? "border-amber-200 bg-amber-50/90 text-amber-900 hover:bg-amber-100/80 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
               : "erp-card text-slate-700 hover:border-emerald-300"
           }`}
@@ -109,12 +126,12 @@ export function DashboardQuickOpsPills({
           <span className="inline-flex items-center gap-2">
             <span
               className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
-                unmarkedCount > 0
+                data && unmarkedCount > 0
                   ? "bg-amber-500 text-white"
                   : "bg-emerald-50 text-emerald-600"
               }`}
             >
-              {unmarkedCount > 0 ? (
+              {data && unmarkedCount > 0 ? (
                 <ClipboardX className="h-3.5 w-3.5" />
               ) : (
                 <CheckCircle2 className="h-3.5 w-3.5" />
@@ -123,7 +140,7 @@ export function DashboardQuickOpsPills({
             <span>Unmarked Classes</span>
           </span>
           <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-mono text-xs font-extrabold tabular-nums text-slate-900 dark:bg-slate-900 dark:text-white">
-            {unmarkedCount}
+            {opsLoading ? <SkeletonBar className="h-3.5 w-6" /> : data ? unmarkedCount : "—"}
           </span>
         </button>
 
@@ -131,7 +148,7 @@ export function DashboardQuickOpsPills({
           type="button"
           onClick={() => setOpenModal("birthdays")}
           className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left text-xs font-bold transition active:scale-[0.99] ${
-            birthdaysCount > 0
+            data && birthdaysCount > 0
               ? "border-indigo-200 bg-indigo-50/90 text-indigo-900 hover:bg-indigo-100/80 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200"
               : "erp-card text-slate-700 hover:border-indigo-300"
           }`}
@@ -139,7 +156,7 @@ export function DashboardQuickOpsPills({
           <span className="inline-flex items-center gap-2">
             <span
               className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
-                birthdaysCount > 0
+                data && birthdaysCount > 0
                   ? "bg-indigo-600 text-white"
                   : "bg-slate-100 text-slate-500"
               }`}
@@ -149,7 +166,7 @@ export function DashboardQuickOpsPills({
             <span>Today&apos;s Birthdays</span>
           </span>
           <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-mono text-xs font-extrabold tabular-nums text-slate-900 dark:bg-slate-900 dark:text-white">
-            {birthdaysCount}
+            {opsLoading ? <SkeletonBar className="h-3.5 w-6" /> : data ? birthdaysCount : "—"}
           </span>
         </button>
       </section>
@@ -464,9 +481,8 @@ export function ClassCapacityHeatmapCard({
   sessionId: string | null;
 }) {
   const qs = sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : "";
-  const { data } = useSWR<DashboardOpsResponse>(
-    `/api/school/dashboard-ops${qs}`
-  );
+  const { data, error, isLoading, isValidating, mutate } =
+    useSWR<DashboardOpsResponse>(`/api/school/dashboard-ops${qs}`);
 
   const items = data?.classCapacity ?? [];
 
@@ -497,7 +513,36 @@ export function ClassCapacityHeatmapCard({
         </div>
       </div>
 
-      {items.length === 0 ? (
+      {isLoading && !data ? (
+        <div className="mt-3 grid grid-cols-2 gap-2.5" aria-busy="true">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div
+              key={i}
+              className="rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <SkeletonBar className="h-3.5 w-16" />
+                <SkeletonBar className="h-4 w-8 rounded-full" />
+              </div>
+              <SkeletonBar className="mt-1.5 h-2.5 w-20" />
+              <SkeletonBar className="mt-2 h-1.5 w-full rounded-full" />
+            </div>
+          ))}
+        </div>
+      ) : error && !data ? (
+        <div className="mt-3">
+          <InlineErrorState
+            message={
+              error instanceof Error
+                ? error.message
+                : "Failed to load class capacity."
+            }
+            onRetry={() => void mutate()}
+            retrying={isValidating}
+            compact
+          />
+        </div>
+      ) : items.length === 0 ? (
         <p className="py-10 text-center text-xs text-slate-400">
           No active classes yet.
         </p>

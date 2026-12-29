@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import {
-  AlertCircle,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -20,6 +19,11 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import {
+  InlineErrorState,
+  SkeletonBar,
+  TableSkeletonRows,
+} from "@/components/ui/AsyncStates";
 import { fetchStudentsWithOfflineFallback } from "@/lib/offline/fetchers";
 import type {
   StudentDirectoryItem,
@@ -114,6 +118,7 @@ export function StudentsView() {
   const [total, setTotal] = useState(0);
 
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -145,6 +150,7 @@ export function StudentsView() {
     data: swrData,
     error: swrError,
     isLoading: swrLoading,
+    isValidating: swrValidating,
     mutate: mutateStudents,
   } = useSWR<StudentsListResponse>(
     swrKey,
@@ -188,6 +194,7 @@ export function StudentsView() {
     setSessionLabel(swrData.activeSessionName ?? activeSession?.name ?? null);
     if (swrData.statusCounts) setStatusCounts(swrData.statusCounts);
     if (swrData.idFilterCounts) setIdFilterCounts(swrData.idFilterCounts);
+    setHasLoaded(true);
   }, [swrData, activeSession?.name]);
 
   const fetchStudents = useCallback(async () => {
@@ -344,18 +351,11 @@ export function StudentsView() {
       )}
 
       {error && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
-            <span>{error}</span>
-          </div>
-          <button type="button" onClick={() => setError(null)}>
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <InlineErrorState
+          message={error}
+          onRetry={() => void fetchStudents()}
+          retrying={swrValidating}
+        />
       )}
 
       <section className="erp-card overflow-hidden rounded-2xl">
@@ -380,13 +380,19 @@ export function StudentsView() {
                 >
                   <span>{tab.label}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] ${
+                    className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
                       selected
                         ? "bg-white/20 text-white"
                         : "bg-white text-slate-600"
                     }`}
                   >
-                    {statusCounts[tab.key]}
+                    {!hasLoaded && isLoading ? (
+                      <SkeletonBar className="h-2.5 w-6 align-middle" />
+                    ) : !hasLoaded && swrError ? (
+                      "—"
+                    ) : (
+                      statusCounts[tab.key].toLocaleString("en-IN")
+                    )}
                   </span>
                 </button>
               );
@@ -452,7 +458,7 @@ export function StudentsView() {
               >
                 <span>{chip.label}</span>
                 <span
-                  className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-bold ${
+                  className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums ${
                     selected
                       ? "bg-white/25 text-white"
                       : isMissingChip && count > 0
@@ -460,7 +466,13 @@ export function StudentsView() {
                         : "bg-slate-100 text-slate-600"
                   }`}
                 >
-                  {count}
+                  {!hasLoaded && isLoading ? (
+                    <SkeletonBar className="h-2.5 w-5 align-middle" />
+                  ) : !hasLoaded && swrError ? (
+                    "—"
+                  ) : (
+                    count.toLocaleString("en-IN")
+                  )}
                 </span>
               </button>
             );
@@ -482,17 +494,18 @@ export function StudentsView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
-              {isLoading ? (
+              {!hasLoaded && isLoading ? (
+                <TableSkeletonRows rows={8} cols={7} />
+              ) : !hasLoaded && swrError ? (
                 <tr>
                   <td
                     colSpan={7}
                     className="px-6 py-12 text-center text-sm text-slate-500"
                   >
-                    <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-slate-400" />
-                    Loading students...
+                    Unable to load students. Use Retry above to try again.
                   </td>
                 </tr>
-              ) : students.length === 0 ? (
+              ) : hasLoaded && !isLoading && !swrError && students.length === 0 ? (
                 <tr>
                   <td
                     colSpan={7}

@@ -14,7 +14,11 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ArrowRight, IndianRupee, Loader2, TrendingUp } from "lucide-react";
+import { ArrowRight, IndianRupee, TrendingUp } from "lucide-react";
+import {
+  InlineErrorState,
+  SkeletonBar,
+} from "@/components/ui/AsyncStates";
 import { formatINR } from "@/lib/fees/calc";
 import type { DashboardAnalyticsResponse } from "@/types/analytics";
 
@@ -22,6 +26,11 @@ interface DashboardChartsProps {
   analytics: DashboardAnalyticsResponse | null;
   attendancePctToday: number | null;
   isLoading: boolean;
+  isStatsLoading?: boolean;
+  hasStats?: boolean;
+  error?: string | null;
+  isRetrying?: boolean;
+  onRetry?: () => void;
 }
 
 function formatCompactRupee(val: number): string {
@@ -35,6 +44,11 @@ export function DashboardCharts({
   analytics,
   attendancePctToday,
   isLoading,
+  isStatsLoading = false,
+  hasStats = false,
+  error = null,
+  isRetrying = false,
+  onRetry,
 }: DashboardChartsProps) {
   const [mounted, setMounted] = useState(false);
 
@@ -42,6 +56,7 @@ export function DashboardCharts({
     setMounted(true);
   }, []);
 
+  const hasAnalytics = Boolean(analytics);
   const feeTrend = analytics?.feeTrend ?? [];
   const hasFeeActivity = feeTrend.some((d) => d.total > 0);
 
@@ -51,7 +66,7 @@ export function DashboardCharts({
     totalPending: 0,
     recoveryPct: 0,
   };
-  const hasRecoveryData = recovery.totalBilled > 0;
+  const hasRecoveryData = hasAnalytics && recovery.totalBilled > 0;
 
   const feeDonut = hasRecoveryData
     ? [
@@ -103,10 +118,33 @@ export function DashboardCharts({
         </div>
 
         <div className="mt-4 h-[230px] w-full">
-          {isLoading || !mounted ? (
-            <div className="flex h-full items-center justify-center text-xs text-slate-400">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              Loading fee trend...
+          {error && !hasAnalytics ? (
+            <div className="flex h-full items-center justify-center">
+              <InlineErrorState
+                message={error}
+                onRetry={() => onRetry?.()}
+                retrying={isRetrying}
+              />
+            </div>
+          ) : isLoading || !mounted || (!hasAnalytics && !error) ? (
+            <div
+              aria-busy="true"
+              className="flex h-full flex-col justify-end gap-2 rounded-2xl border border-slate-100 bg-slate-50/70 p-4"
+            >
+              <div className="flex h-full items-end gap-3">
+                {[38, 62, 48, 76, 55, 84, 68].map((h, idx) => (
+                  <div
+                    key={idx}
+                    style={{ height: `${h}%` }}
+                    className="flex-1 animate-pulse rounded-t-md bg-slate-200/80 dark:bg-slate-800"
+                  />
+                ))}
+              </div>
+              <div className="flex justify-between gap-3">
+                {[1, 2, 3, 4, 5, 6, 7].map((i) => (
+                  <SkeletonBar key={i} className="h-2.5 flex-1" />
+                ))}
+              </div>
             </div>
           ) : !hasFeeActivity ? (
             <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-4 text-center">
@@ -203,99 +241,137 @@ export function DashboardCharts({
       <div className="grid gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
         {/* Ring 1: Session Fee Recovery */}
         <div className="erp-card flex items-center gap-4 rounded-3xl p-4 sm:p-5">
-          <div className="relative h-24 w-24 shrink-0">
-            {mounted ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={feeDonut}
-                    dataKey="value"
-                    innerRadius={32}
-                    outerRadius={44}
-                    strokeWidth={0}
-                    startAngle={90}
-                    endAngle={-270}
-                  >
-                    {feeDonut.map((e) => (
-                      <Cell key={e.name} fill={e.color} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
-            ) : null}
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-base font-extrabold tabular-nums text-slate-900">
-                {hasRecoveryData ? `${recovery.recoveryPct}%` : "—"}
-              </span>
+          {isLoading || (!hasAnalytics && !error) ? (
+            <>
+              <div className="h-24 w-24 shrink-0 animate-pulse rounded-full border-[10px] border-slate-200/80 dark:border-slate-800" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <SkeletonBar className="h-4 w-28" />
+                <SkeletonBar className="h-3.5 w-full" />
+                <SkeletonBar className="h-3.5 w-full" />
+              </div>
+            </>
+          ) : error && !hasAnalytics ? (
+            <div className="w-full">
+              <p className="mb-2 text-sm font-bold text-slate-900">Fee Recovery</p>
+              <InlineErrorState
+                message={error}
+                onRetry={() => onRetry?.()}
+                retrying={isRetrying}
+                compact
+              />
             </div>
-          </div>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <p className="text-sm font-bold text-slate-900">Fee Recovery</p>
-            <div className="flex items-center justify-between text-xs tabular-nums">
-              <span className="inline-flex items-center gap-1.5 text-slate-500">
-                <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                Collected
-              </span>
-              <span className="font-bold text-emerald-700">
-                {formatINR(recovery.totalCollected)}
-              </span>
-            </div>
-            <div className="flex items-center justify-between text-xs tabular-nums">
-              <span className="inline-flex items-center gap-1.5 text-slate-500">
-                <span className="h-2 w-2 rounded-full bg-rose-500" />
-                Pending
-              </span>
-              <span className="font-bold text-rose-600">
-                {formatINR(recovery.totalPending)}
-              </span>
-            </div>
-          </div>
+          ) : (
+            <>
+              <div className="relative h-24 w-24 shrink-0">
+                {mounted ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={feeDonut}
+                        dataKey="value"
+                        innerRadius={32}
+                        outerRadius={44}
+                        strokeWidth={0}
+                        startAngle={90}
+                        endAngle={-270}
+                      >
+                        {feeDonut.map((e) => (
+                          <Cell key={e.name} fill={e.color} />
+                        ))}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : null}
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-base font-extrabold tabular-nums text-slate-900">
+                    {hasRecoveryData ? `${recovery.recoveryPct}%` : "—"}
+                  </span>
+                </div>
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="text-sm font-bold text-slate-900">Fee Recovery</p>
+                <div className="flex items-center justify-between text-xs tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 text-slate-500">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                    Collected
+                  </span>
+                  <span className="font-bold text-emerald-700">
+                    {formatINR(recovery.totalCollected)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs tabular-nums">
+                  <span className="inline-flex items-center gap-1.5 text-slate-500">
+                    <span className="h-2 w-2 rounded-full bg-rose-500" />
+                    Pending
+                  </span>
+                  <span className="font-bold text-rose-600">
+                    {formatINR(recovery.totalPending)}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
         </div>
 
         {/* Ring 2: Today's Attendance Overview */}
         <div className="erp-card flex items-center gap-4 rounded-3xl p-4 sm:p-5">
-          <div className="relative h-24 w-24 shrink-0">
-            {mounted ? (
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={attDonut}
-                    dataKey="value"
-                    innerRadius={32}
-                    outerRadius={44}
-                    strokeWidth={0}
-                    startAngle={90}
-                    endAngle={-270}
-                  >
-                    {attDonut.map((e) => (
-                      <Cell key={e.name} fill={e.color} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
-            ) : null}
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-              <span className="text-base font-extrabold tabular-nums text-slate-900">
-                {hasAttToday ? `${attValue}%` : "—"}
-              </span>
-            </div>
-          </div>
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <p className="text-sm font-bold text-slate-900">
-              Today&apos;s Attendance
-            </p>
-            <p className="text-xs text-slate-500">
-              {hasAttToday
-                ? `${attValue}% of marked students present today.`
-                : "No classes marked yet today."}
-            </p>
-            <Link
-              href="/dashboard/attendance"
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#3B5BFD] hover:underline"
-            >
-              Open Attendance <ArrowRight className="h-3 w-3" />
-            </Link>
-          </div>
+          {isStatsLoading ? (
+            <>
+              <div className="h-24 w-24 shrink-0 animate-pulse rounded-full border-[10px] border-slate-200/80 dark:border-slate-800" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <SkeletonBar className="h-4 w-36" />
+                <SkeletonBar className="h-3.5 w-full" />
+                <SkeletonBar className="h-3 w-24" />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="relative h-24 w-24 shrink-0">
+                {mounted ? (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={attDonut}
+                        dataKey="value"
+                        innerRadius={32}
+                        outerRadius={44}
+                        strokeWidth={0}
+                        startAngle={90}
+                        endAngle={-270}
+                      >
+                        {attDonut.map((e) => (
+                          <Cell key={e.name} fill={e.color} />
+                        ))}
+                      </Pie>
+                    </PieChart>
+                  </ResponsiveContainer>
+                ) : null}
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="text-base font-extrabold tabular-nums text-slate-900">
+                    {hasAttToday ? `${attValue}%` : "—"}
+                  </span>
+                </div>
+              </div>
+              <div className="min-w-0 flex-1 space-y-1.5">
+                <p className="text-sm font-bold text-slate-900">
+                  Today&apos;s Attendance
+                </p>
+                <p className="text-xs text-slate-500">
+                  {!hasStats
+                    ? "Attendance data unavailable."
+                    : hasAttToday
+                      ? `${attValue}% of marked students present today.`
+                      : "No classes marked yet today."}
+                </p>
+                <Link
+                  href="/dashboard/attendance"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-[#3B5BFD] hover:underline"
+                >
+                  Open Attendance <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+            </>
+          )}
         </div>
       </div>
     </section>

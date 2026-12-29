@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  AlertCircle,
   CheckCircle2,
   Edit3,
   Home,
@@ -16,6 +15,11 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import {
+  InlineErrorState,
+  SkeletonBar,
+  TableSkeletonRows,
+} from "@/components/ui/AsyncStates";
 import { formatINR } from "@/lib/fees/calc";
 import { toTitleCase } from "@/lib/format/text";
 import { buildWhatsAppUrl, type FamilyDirectoryItem } from "@/types/sprint4c";
@@ -36,6 +40,7 @@ export function ParentsDirectory() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -85,6 +90,13 @@ export function ParentsDirectory() {
       setFamilies(json.families);
       if (json.kpis) setKpis(json.kpis);
       if (typeof json.canViewDues === "boolean") setCanViewDues(json.canViewDues);
+      setHasLoaded(true);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Network error loading parents directory."
+      );
     } finally {
       setIsLoading(false);
     }
@@ -171,7 +183,13 @@ export function ParentsDirectory() {
             </span>
           </div>
           <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
-            {kpis.totalFamilies}
+            {!hasLoaded && isLoading ? (
+              <SkeletonBar className="h-7 w-16" />
+            ) : !hasLoaded && error ? (
+              "—"
+            ) : (
+              kpis.totalFamilies.toLocaleString("en-IN")
+            )}
           </p>
         </div>
 
@@ -185,7 +203,13 @@ export function ParentsDirectory() {
             </span>
           </div>
           <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
-            {kpis.siblingHouseholds}
+            {!hasLoaded && isLoading ? (
+              <SkeletonBar className="h-7 w-16" />
+            ) : !hasLoaded && error ? (
+              "—"
+            ) : (
+              kpis.siblingHouseholds.toLocaleString("en-IN")
+            )}
           </p>
         </div>
 
@@ -199,19 +223,26 @@ export function ParentsDirectory() {
             </span>
           </div>
           <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
-            {canViewDues && kpis.familiesWithDues !== null
-              ? kpis.familiesWithDues
-              : "Restricted"}
+            {!hasLoaded && isLoading ? (
+              <SkeletonBar className="h-7 w-16" />
+            ) : !hasLoaded && error ? (
+              "—"
+            ) : canViewDues && kpis.familiesWithDues !== null ? (
+              kpis.familiesWithDues.toLocaleString("en-IN")
+            ) : (
+              "Restricted"
+            )}
           </p>
         </div>
       </div>
 
       {/* Feedback */}
       {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{error}</span>
-        </div>
+        <InlineErrorState
+          message={error}
+          onRetry={() => void loadFamilies()}
+          retrying={isLoading}
+        />
       )}
       {notice && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-700">
@@ -260,31 +291,42 @@ export function ParentsDirectory() {
 
       {/* Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-        {isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-            Loading household records...
-          </div>
-        ) : families.length === 0 ? (
-          <div className="py-16 text-center text-sm text-slate-500">
-            No matching families found. Families are created automatically when students are admitted.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+              <tr>
+                <th className="px-4 py-3">Family / Parents</th>
+                <th className="px-4 py-3">Contact &amp; Guardian</th>
+                <th className="px-4 py-3">Linked Children</th>
+                {canViewDues && (
+                  <th className="px-4 py-3 text-right">Pending Dues</th>
+                )}
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {!hasLoaded && isLoading ? (
+                <TableSkeletonRows rows={7} cols={canViewDues ? 5 : 4} />
+              ) : !hasLoaded && error ? (
                 <tr>
-                  <th className="px-4 py-3">Family / Parents</th>
-                  <th className="px-4 py-3">Contact &amp; Guardian</th>
-                  <th className="px-4 py-3">Linked Children</th>
-                  {canViewDues && (
-                    <th className="px-4 py-3 text-right">Pending Dues</th>
-                  )}
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <td
+                    colSpan={canViewDues ? 5 : 4}
+                    className="py-14 text-center text-sm text-slate-500"
+                  >
+                    Unable to load household records. Use Retry above to try again.
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {families.map((fam) => {
+              ) : hasLoaded && !isLoading && !error && families.length === 0 ? (
+                <tr>
+                  <td
+                    colSpan={canViewDues ? 5 : 4}
+                    className="py-16 text-center text-sm text-slate-500"
+                  >
+                    No matching families found. Families are created automatically when students are admitted.
+                  </td>
+                </tr>
+              ) : (
+                families.map((fam) => {
                   const firstChild = fam.children[0];
                   const waMessage = `Namaste ${toTitleCase(fam.father_name)} ji,\nGreetings from ${toTitleCase(school.name)}.${
                     canViewDues && (fam.pending_dues ?? 0) > 0
@@ -431,11 +473,11 @@ export function ParentsDirectory() {
                       </td>
                     </tr>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Edit Guardian Modal */}

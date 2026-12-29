@@ -23,6 +23,11 @@ import {
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import {
+  InlineErrorState,
+  SkeletonBar,
+  TableSkeletonRows,
+} from "@/components/ui/AsyncStates";
+import {
   copyToClipboard,
   generateStrongPassword,
 } from "@/components/super-admin/helpers";
@@ -48,6 +53,7 @@ export function TeachersView() {
     activeSession?.name ?? null
   );
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -111,6 +117,7 @@ export function TeachersView() {
       }
       setTeachers(data.teachers);
       setSessionLabel(data.activeSessionName ?? activeSession?.name ?? null);
+      setHasLoaded(true);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Network error loading teachers."
@@ -419,24 +426,23 @@ export function TeachersView() {
       )}
 
       {error && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
-            <span>{error}</span>
-          </div>
-          <button type="button" onClick={() => setError(null)}>
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        <InlineErrorState
+          message={error}
+          onRetry={() => void fetchTeachers()}
+          retrying={isLoading}
+        />
       )}
 
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
         <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {filtered.length} staff member{filtered.length === 1 ? "" : "s"}
+          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 tabular-nums">
+            {!hasLoaded && isLoading ? (
+              <SkeletonBar className="h-3.5 w-28 align-middle" />
+            ) : !hasLoaded && error ? (
+              "— staff members"
+            ) : (
+              `${filtered.length.toLocaleString("en-IN")} staff member${filtered.length === 1 ? "" : "s"}`
+            )}
           </p>
           <div className="relative w-full sm:w-80">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -464,17 +470,18 @@ export function TeachersView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 bg-white">
-              {isLoading ? (
+              {!hasLoaded && isLoading ? (
+                <TableSkeletonRows rows={7} cols={isSchoolAdmin ? 5 : 4} />
+              ) : !hasLoaded && error ? (
                 <tr>
                   <td
                     colSpan={isSchoolAdmin ? 5 : 4}
                     className="px-6 py-12 text-center text-sm text-slate-500"
                   >
-                    <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-slate-400" />
-                    Loading teachers...
+                    Unable to load teachers. Use Retry above to try again.
                   </td>
                 </tr>
-              ) : filtered.length === 0 ? (
+              ) : hasLoaded && !isLoading && !error && filtered.length === 0 ? (
                 <tr>
                   <td
                     colSpan={isSchoolAdmin ? 5 : 4}

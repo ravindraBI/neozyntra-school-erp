@@ -69,6 +69,8 @@ export function IdCardRenderer({
         height: `${config.cardHeight}px`,
         borderColor: config.borderColor,
         fontFamily: getFontCss(config.fontFamily),
+        breakInside: "avoid",
+        pageBreakInside: "avoid",
         WebkitPrintColorAdjust: "exact",
         printColorAdjust: "exact",
       }}
@@ -81,6 +83,7 @@ export function IdCardRenderer({
           src={config.bgImageUrl}
           alt=""
           aria-hidden="true"
+          data-id-asset="bg"
           style={{
             WebkitPrintColorAdjust: "exact",
             printColorAdjust: "exact",
@@ -96,6 +99,7 @@ export function IdCardRenderer({
           src={config.logoUrl}
           alt=""
           aria-hidden="true"
+          data-id-asset="watermark"
           style={{
             opacity: wmOpacity,
             WebkitPrintColorAdjust: "exact",
@@ -120,6 +124,7 @@ export function IdCardRenderer({
           <img
             src={config.logoUrl}
             alt="Logo"
+            data-id-asset="logo"
             className="h-8 w-8 shrink-0 rounded-full bg-white object-cover ring-1 ring-black/10"
           />
         ) : (
@@ -175,6 +180,8 @@ export function IdCardRenderer({
             <img
               src={person.photoUrl}
               alt={person.name}
+              data-id-photo="true"
+              data-person-code={person.code}
               className="h-full w-full object-cover"
             />
           ) : (

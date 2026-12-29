@@ -44,6 +44,7 @@ export function QrCodeBadge({ value, size = 46 }: QrCodeBadgeProps) {
     <img
       src={dataUrl}
       alt="Verification QR Code"
+      data-id-qr="true"
       width={size}
       height={size}
       className="rounded-sm bg-white p-0.5 ring-1 ring-slate-200"
