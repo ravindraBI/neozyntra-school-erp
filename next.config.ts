@@ -184,6 +184,10 @@ const withPWA = withPWAInit({
 });
 
 const nextConfig: NextConfig = {
+  // Enable standalone server output ONLY for Electron desktop builds so Vercel stays unaffected.
+  ...(process.env.BUILD_TARGET === "electron"
+    ? { output: "standalone" as const }
+    : {}),
   async headers() {
     return [
       {

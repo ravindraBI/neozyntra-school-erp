@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadSessionSchoolJoin } from "@/lib/auth/require-school-user";
+import { isSupabaseNetworkError } from "@/lib/auth/offline";
 import { evaluateSubscription, extractDateOnly } from "@/lib/auth/routing";
 import type { SchoolDetails, SchoolUserProfile } from "@/types/school";
 
@@ -36,6 +37,7 @@ export interface TeacherContextPayload {
   school: SchoolDetails;
   teacher: TeacherRecord;
   session: TeacherSessionRecord;
+  isOfflineFallback?: boolean;
 }
 
 export type RequireTeacherApiResult =
@@ -65,6 +67,13 @@ export const loadTeacherContext = cache(async () => {
   }
   if (loaded.status === "unauthenticated") {
     return { status: "unauthenticated" as const };
+  }
+  if (loaded.status === "offline") {
+    return {
+      status: "offline" as const,
+      userId: loaded.userId,
+      authEmail: loaded.authEmail,
+    };
   }
   if (loaded.status === "db_error" || loaded.status === "profile_missing") {
     return { status: "profile_missing" as const };
@@ -118,15 +127,38 @@ export const loadTeacherContext = cache(async () => {
   }
 
   // `academic_sessions` already came back in the single joined query from loadSessionSchoolJoin().
-  const { data: teacherData, error: teacherError } = await supabase
-    .from("teachers")
-    .select(
-      "id, school_id, user_profile_id, emp_code, full_name, email, phone, designation, specialization, photo_url, is_active"
-    )
-    .eq("school_id", profileRow.school_id)
-    .eq("user_profile_id", profileRow.id)
-    .eq("is_active", true)
-    .maybeSingle<TeacherRecord>();
+  let teacherData: TeacherRecord | null = null;
+  let teacherError: { message: string } | null = null;
+  try {
+    const res = await supabase
+      .from("teachers")
+      .select(
+        "id, school_id, user_profile_id, emp_code, full_name, email, phone, designation, specialization, photo_url, is_active"
+      )
+      .eq("school_id", profileRow.school_id)
+      .eq("user_profile_id", profileRow.id)
+      .eq("is_active", true)
+      .maybeSingle<TeacherRecord>();
+    teacherData = res.data;
+    teacherError = res.error;
+  } catch (err) {
+    if (isSupabaseNetworkError(err)) {
+      return {
+        status: "offline" as const,
+        userId: profileRow.id,
+        authEmail: profileRow.email || authEmail,
+      };
+    }
+    teacherError = { message: err instanceof Error ? err.message : "Database error" };
+  }
+
+  if (teacherError && isSupabaseNetworkError(teacherError)) {
+    return {
+      status: "offline" as const,
+      userId: profileRow.id,
+      authEmail: profileRow.email || authEmail,
+    };
+  }
 
   if (teacherError || !teacherData) {
     return {
@@ -182,6 +214,57 @@ export const loadTeacherContext = cache(async () => {
  */
 export async function requireTeacherPageContext(): Promise<TeacherContextPayload> {
   const ctx = await loadTeacherContext();
+  if (ctx.status === "offline") {
+    return {
+      isOfflineFallback: true,
+      user: { id: ctx.userId ?? "", email: ctx.authEmail },
+      profile: {
+        id: ctx.userId ?? "",
+        school_id: "",
+        full_name: "Offline Teacher",
+        email: ctx.authEmail,
+        phone: null,
+        emp_code: null,
+        role: "teacher",
+        is_active: true,
+      },
+      school: {
+        id: "",
+        school_code: "",
+        name: "Offline Mode",
+        logo_url: null,
+        address: null,
+        phone: null,
+        email: null,
+        plan_type: "standard",
+        max_students: 0,
+        subscription_status: "active",
+        valid_until: "",
+        created_at: "",
+        updated_at: "",
+      },
+      teacher: {
+        id: "",
+        school_id: "",
+        user_profile_id: ctx.userId ?? null,
+        emp_code: "",
+        full_name: "Teacher",
+        email: ctx.authEmail || null,
+        phone: "",
+        designation: "Teacher",
+        specialization: null,
+        photo_url: null,
+        is_active: true,
+      },
+      session: {
+        id: "",
+        name: "",
+        start_date: "",
+        end_date: "",
+        is_current: true,
+      },
+    };
+  }
   if (ctx.status === "config_missing") redirect("/login?error=config_missing");
   if (ctx.status === "unauthenticated") redirect("/login");
   if (ctx.status === "profile_missing") redirect("/login?error=profile_missing");
@@ -210,6 +293,15 @@ export async function requireTeacherApi(): Promise<RequireTeacherApiResult> {
       response: NextResponse.json(
         { error: "Server configuration missing." },
         { status: 500 }
+      ),
+    };
+  }
+  if (ctx.status === "offline") {
+    return {
+      authorized: false,
+      response: NextResponse.json(
+        { error: "Offline — unable to reach Supabase.", offline: true },
+        { status: 503 }
       ),
     };
   }

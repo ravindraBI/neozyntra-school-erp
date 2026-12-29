@@ -72,6 +72,7 @@ export interface SchoolContextPayload {
   profile: SchoolUserProfile;
   subscription: SubscriptionCheckResult;
   activeSessionId: string | null;
+  isOfflineFallback?: boolean;
 }
 
 export interface SchoolAuditLogItem {

@@ -2,12 +2,63 @@
   "name": "neozyntra-school-erp",
   "version": "0.1.0",
   "private": true,
+  "main": "electron/main.cjs",
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "electron:dev": "concurrently -k --success first \"npm run dev\" \"wait-on -t 60000 http-get://localhost:3000/login && electron .\"",
+    "electron:build:win": "node scripts/build-electron-win.mjs"
+  },
+  "build": {
+    "appId": "com.neozyntra.schoolerp",
+    "productName": "NeoZyntra School ERP",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "electron/**/*",
+      "public/icons/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "electron-dist/standalone",
+        "to": "standalone",
+        "filter": [
+          "**/*",
+          ".next/**/*"
+        ]
+      },
+      {
+        "from": "electron-dist/standalone/node_modules",
+        "to": "standalone/node_modules",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "public/icons/icon-512.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "NeoZyntra School ERP"
+    }
   },
   "dependencies": {
     "@ducanh2912/next-pwa": "^10.2.9",
@@ -31,9 +82,13 @@
     "@types/node": "^22",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "concurrently": "^10.1.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
     "eslint": "^9",
     "eslint-config-next": "15.5.31",
     "tailwindcss": "^4.3.5",
-    "typescript": "^5.9.0"
+    "typescript": "^5.9.0",
+    "wait-on": "^9.5.1"
   }
 }

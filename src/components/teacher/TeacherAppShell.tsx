@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSWRConfig } from "swr";
 import {
   Award,
@@ -23,7 +23,10 @@ import {
 } from "lucide-react";
 import type { TeacherContextPayload } from "@/lib/auth/require-teacher";
 import { SyncStatusIndicator } from "@/components/offline/SyncStatusIndicator";
-import { saveCachedOfflineAuth } from "@/lib/offline/authCache";
+import {
+  getCachedOfflineAuth,
+  saveCachedOfflineAuth,
+} from "@/lib/offline/authCache";
 import { APP_PAGES_CACHE_NAME } from "@/lib/offline/logout";
 import { getFirstNameTitleCase, toTitleCase } from "@/lib/format/text";
 
@@ -90,19 +93,45 @@ export function TeacherAppShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { mutate } = useSWRConfig();
   const [refreshTick, setRefreshTick] = useState(0);
   const [fabOpen, setFabOpen] = useState(false);
+  const [effectiveUser, setEffectiveUser] = useState(initialContext.user);
+  const [effectiveSchool, setEffectiveSchool] = useState(initialContext.school);
 
-  const { school, teacher } = initialContext;
+  const school = effectiveSchool;
+  const { teacher } = initialContext;
 
   // Keep minimal teacher identity cached & warm Teacher Attendance shell into nz-app-pages when online.
+  // When SSR rendered an offline fallback, hydrate school_id/user_id from localStorage without overwriting it.
   useEffect(() => {
-    saveCachedOfflineAuth({
-      userId: initialContext.user.id,
-      schoolId: school.id,
-      role: "teacher",
-    });
+    if (initialContext.isOfflineFallback) {
+      const cached = getCachedOfflineAuth();
+      if (cached && cached.school_id) {
+        if (cached.role === "school_admin") {
+          router.replace("/dashboard");
+          return;
+        }
+        setEffectiveSchool((prev) =>
+          prev.id ? prev : { ...prev, id: cached.school_id }
+        );
+        setEffectiveUser((prev) =>
+          prev.id ? prev : { ...prev, id: cached.user_id }
+        );
+      }
+      const handleOnline = () => router.refresh();
+      window.addEventListener("online", handleOnline);
+      return () => window.removeEventListener("online", handleOnline);
+    }
+
+    if (school.id) {
+      saveCachedOfflineAuth({
+        userId: effectiveUser.id,
+        schoolId: school.id,
+        role: "teacher",
+      });
+    }
 
     if (
       typeof window === "undefined" ||
@@ -130,7 +159,7 @@ export function TeacherAppShell({
         .catch(() => {});
     }, 1500);
     return () => window.clearTimeout(timer);
-  }, [initialContext.user.id, school.id]);
+  }, [initialContext.isOfflineFallback, effectiveUser.id, router, school.id]);
   const firstName = getFirstNameTitleCase(teacher.full_name);
   const displaySchool = toTitleCase(school.name) || school.name;
   const initials = (teacher.full_name || "T").slice(0, 1).toUpperCase();
@@ -147,7 +176,13 @@ export function TeacherAppShell({
 
   return (
     <TeacherCtx.Provider
-      value={{ ...initialContext, refreshTick, triggerRefresh }}
+      value={{
+        ...initialContext,
+        user: effectiveUser,
+        school: effectiveSchool,
+        refreshTick,
+        triggerRefresh,
+      }}
     >
       {isPrintIsolated ? (
         <div className="min-h-screen bg-slate-100 p-2 sm:p-5 dark:bg-slate-950 print:bg-white print:p-0">

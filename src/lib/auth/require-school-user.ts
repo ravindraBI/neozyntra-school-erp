@@ -6,6 +6,10 @@ import { NextResponse } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import {
+  hasSupabaseAuthCookie,
+  isSupabaseNetworkError,
+} from "@/lib/auth/offline";
 import { evaluateSubscription, extractDateOnly } from "@/lib/auth/routing";
 import {
   isSchoolRole,
@@ -108,36 +112,39 @@ export const loadSessionSchoolJoin = cache(async () => {
     cookies(),
   ]);
   let user: { id: string; email?: string | null } | null = null;
-  const {
-    data: { user: verifiedUser },
-    error: authError,
-  } = await supabase.auth.getUser();
+  let authFailure: unknown = null;
 
-  if (verifiedUser) {
-    user = verifiedUser;
-  } else if (authError) {
-    const errName = String((authError as { name?: string }).name ?? "").toLowerCase();
-    const errMsg = String(authError.message ?? "").toLowerCase();
-    const errStatus = Number((authError as { status?: number }).status ?? -1);
-    const isNetworkErr =
-      errName.includes("retryable") ||
-      errStatus === 0 ||
-      errStatus === 502 ||
-      errStatus === 503 ||
-      errStatus === 504 ||
-      errMsg.includes("fetch failed") ||
-      errMsg.includes("network") ||
-      errMsg.includes("enotfound") ||
-      errMsg.includes("etimedout") ||
-      errMsg.includes("econnrefused") ||
-      errMsg.includes("eai_again");
-    if (isNetworkErr) {
+  try {
+    const {
+      data: { user: verifiedUser },
+      error: authError,
+    } = await supabase.auth.getUser();
+    if (verifiedUser) {
+      user = verifiedUser;
+    } else if (authError) {
+      authFailure = authError;
+    }
+  } catch (err) {
+    authFailure = err;
+  }
+
+  if (!user && authFailure && isSupabaseNetworkError(authFailure)) {
+    try {
       const {
         data: { session },
       } = await supabase.auth.getSession();
       if (session?.user) {
         user = session.user;
       }
+    } catch {
+      // Fall through to raw auth cookie check below
+    }
+    if (!user && hasSupabaseAuthCookie(cookieStore.getAll())) {
+      return {
+        status: "offline" as const,
+        userId: null as string | null,
+        authEmail: "",
+      };
     }
   }
 
@@ -145,15 +152,41 @@ export const loadSessionSchoolJoin = cache(async () => {
     return { status: "unauthenticated" as const };
   }
 
-  const { data: profileRow, error: profileError } = await supabase
-    .from("user_profiles")
-    .select(
-      "id, school_id, full_name, email, phone, emp_code, role, is_active, schools(id, school_code, name, logo_url, address, phone, email, plan_type, max_students, subscription_status, valid_until, created_at, updated_at, academic_sessions(id, school_id, name, start_date, end_date, is_current, fee_rollover_completed_at, fee_rollover_by, created_at))"
-    )
-    .eq("id", user.id)
-    .maybeSingle<RawSchoolUserProfileJoinRow>();
+  let profileRow: RawSchoolUserProfileJoinRow | null = null;
+  let profileError: { message: string } | null = null;
+
+  try {
+    const res = await supabase
+      .from("user_profiles")
+      .select(
+        "id, school_id, full_name, email, phone, emp_code, role, is_active, schools(id, school_code, name, logo_url, address, phone, email, plan_type, max_students, subscription_status, valid_until, created_at, updated_at, academic_sessions(id, school_id, name, start_date, end_date, is_current, fee_rollover_completed_at, fee_rollover_by, created_at))"
+      )
+      .eq("id", user.id)
+      .maybeSingle<RawSchoolUserProfileJoinRow>();
+    profileRow = res.data;
+    profileError = res.error;
+  } catch (err) {
+    if (isSupabaseNetworkError(err)) {
+      return {
+        status: "offline" as const,
+        userId: user.id,
+        authEmail: user.email ?? "",
+      };
+    }
+    return {
+      status: "db_error" as const,
+      message: err instanceof Error ? err.message : "Database error",
+    };
+  }
 
   if (profileError) {
+    if (isSupabaseNetworkError(profileError)) {
+      return {
+        status: "offline" as const,
+        userId: user.id,
+        authEmail: user.email ?? "",
+      };
+    }
     return {
       status: "db_error" as const,
       message: profileError.message,
@@ -232,6 +265,16 @@ export async function requireSchoolUser(
       response: NextResponse.json(
         { error: "Unauthorized. Please sign in to continue." },
         { status: 401 }
+      ),
+    };
+  }
+
+  if (loaded.status === "offline") {
+    return {
+      authorized: false,
+      response: NextResponse.json(
+        { error: "Offline — unable to reach Supabase.", offline: true },
+        { status: 503 }
       ),
     };
   }

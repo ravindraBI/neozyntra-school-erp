@@ -42,6 +42,10 @@ tmp-import/
 *.xlsx
 *.csv
 
+# electron desktop build artifacts
+electron-dist/
+release/
+
 # vercel
 .vercel
 

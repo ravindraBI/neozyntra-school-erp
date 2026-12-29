@@ -2,6 +2,11 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { fetchUserProfile } from "@/lib/auth/profile";
+import {
+  hasSupabaseAuthCookie,
+  isSupabaseNetworkError,
+  OFFLINE_SESSION_HEADER,
+} from "@/lib/auth/offline";
 import { canAccessDashboardPath } from "@/lib/auth/rbac";
 import { resolveHomePath } from "@/lib/auth/routing";
 
@@ -30,6 +35,38 @@ function redirectWithCookies(
     redirectResponse.cookies.set(cookie);
   });
 
+  return redirectResponse;
+}
+
+function createOfflineNextResponse(
+  request: NextRequest,
+  sourceResponse: NextResponse
+): NextResponse {
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set(OFFLINE_SESSION_HEADER, "1");
+  const nextRes = NextResponse.next({
+    request: { headers: requestHeaders },
+  });
+  sourceResponse.cookies.getAll().forEach((cookie) => {
+    nextRes.cookies.set(cookie);
+  });
+  nextRes.headers.set(OFFLINE_SESSION_HEADER, "1");
+  return nextRes;
+}
+
+function redirectWithCookiesAndHeader(
+  request: NextRequest,
+  pathname: string,
+  sourceResponse: NextResponse,
+  headerName: string,
+  headerValue: string
+): NextResponse {
+  const redirectResponse = redirectWithCookies(
+    request,
+    pathname,
+    sourceResponse
+  );
+  redirectResponse.headers.set(headerName, headerValue);
   return redirectResponse;
 }
 
@@ -162,7 +199,12 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  let supabaseResponse = NextResponse.next({ request });
+  // Strip any client-spoofed offline-session header so only middleware sets it.
+  const sanitizedHeaders = new Headers(request.headers);
+  sanitizedHeaders.delete(OFFLINE_SESSION_HEADER);
+  let supabaseResponse = NextResponse.next({
+    request: { headers: sanitizedHeaders },
+  });
 
   if (!isSupabaseConfigured()) {
     if (isLogin) {
@@ -194,43 +236,46 @@ export async function middleware(request: NextRequest) {
   });
 
   // Verify session JWT with Supabase Auth and refresh cookies.
-  // If getUser() fails strictly due to a network error on non-Super-Admin routes,
-  // fall back to local cookie getSession() so logged-in users stay inside the app offline.
+  // When online, invalid/expired tokens always redirect to /login.
+  // If getUser() fails strictly due to a network/offline error on non-Super-Admin
+  // routes, check for an existing Supabase auth cookie (`sb-*-auth-token` or `.0`
+  // chunk) and allow navigation into the app shell so Dexie cache loads cleanly.
   let user = null as { id: string; email?: string | null } | null;
-  const {
-    data: { user: verifiedUser },
-    error: getUserError,
-  } = await supabase.auth.getUser();
+  let authNetworkFailed = false;
+  let authFailure: unknown = null;
 
-  if (verifiedUser) {
-    user = verifiedUser;
-  } else if (getUserError && !isSuperAdminRoute) {
-    const errName = String((getUserError as { name?: string }).name ?? "").toLowerCase();
-    const errMsg = String(getUserError.message ?? "").toLowerCase();
-    const errStatus = Number((getUserError as { status?: number }).status ?? -1);
-    const isNetworkErr =
-      errName.includes("retryable") ||
-      errStatus === 0 ||
-      errStatus === 502 ||
-      errStatus === 503 ||
-      errStatus === 504 ||
-      errMsg.includes("fetch failed") ||
-      errMsg.includes("network") ||
-      errMsg.includes("enotfound") ||
-      errMsg.includes("etimedout") ||
-      errMsg.includes("econnrefused") ||
-      errMsg.includes("eai_again");
+  try {
+    const {
+      data: { user: verifiedUser },
+      error: getUserError,
+    } = await supabase.auth.getUser();
 
-    if (isNetworkErr) {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (session?.user) {
-        if (isProtectedRoute) {
-          return supabaseResponse;
-        }
-        user = session.user;
+    if (verifiedUser) {
+      user = verifiedUser;
+    } else if (getUserError) {
+      authFailure = getUserError;
+    }
+  } catch (err) {
+    authFailure = err;
+  }
+
+  if (!user && authFailure && !isSuperAdminRoute && isSupabaseNetworkError(authFailure)) {
+    authNetworkFailed = true;
+    const hasAuthCookie = hasSupabaseAuthCookie(request.cookies.getAll());
+    if (hasAuthCookie) {
+      if (isProtectedRoute) {
+        return createOfflineNextResponse(request, supabaseResponse);
       }
+      if (isRoot) {
+        return redirectWithCookiesAndHeader(
+          request,
+          "/dashboard",
+          supabaseResponse,
+          OFFLINE_SESSION_HEADER,
+          "1"
+        );
+      }
+      return createOfflineNextResponse(request, supabaseResponse);
     }
   }
 
@@ -242,22 +287,49 @@ export async function middleware(request: NextRequest) {
   }
 
   // Single joined query (user_profiles + schools) — zero double round-trip.
-  const { profile, errorCode } = await fetchUserProfile(
-    supabase,
-    user.id,
-    user.email ?? null
-  );
+  let profile = null;
+  let errorCode: string | null = null;
+  let profileNetworkFailed = false;
+
+  try {
+    const result = await fetchUserProfile(
+      supabase,
+      user.id,
+      user.email ?? null
+    );
+    profile = result.profile;
+    errorCode = result.errorCode;
+    if (!profile && result.error && isSupabaseNetworkError(result.error)) {
+      profileNetworkFailed = true;
+    }
+  } catch (err) {
+    if (isSupabaseNetworkError(err)) {
+      profileNetworkFailed = true;
+    } else {
+      errorCode = "profile_error";
+    }
+  }
 
   if (!profile) {
     if (isLogin) {
       return supabaseResponse;
     }
-    if (!isSuperAdminRoute && isProtectedRoute) {
-      const lowerErr = String(errorCode ?? "").toLowerCase();
-      if (lowerErr === "profile_error") {
-        // Keep session inside dashboard/teacher shell during transient offline DB errors;
-        // client-side Dexie handles offline reads safely scoped by school_id.
-        return supabaseResponse;
+    if (
+      !isSuperAdminRoute &&
+      (profileNetworkFailed || authNetworkFailed || errorCode === "profile_error") &&
+      hasSupabaseAuthCookie(request.cookies.getAll())
+    ) {
+      if (isProtectedRoute) {
+        return createOfflineNextResponse(request, supabaseResponse);
+      }
+      if (isRoot) {
+        return redirectWithCookiesAndHeader(
+          request,
+          "/dashboard",
+          supabaseResponse,
+          OFFLINE_SESSION_HEADER,
+          "1"
+        );
       }
     }
     return redirectWithCookies(request, "/login", supabaseResponse, {

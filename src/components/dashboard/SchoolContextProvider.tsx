@@ -10,7 +10,10 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { saveCachedOfflineAuth } from "@/lib/offline/authCache";
+import {
+  getCachedOfflineAuth,
+  saveCachedOfflineAuth,
+} from "@/lib/offline/authCache";
 import type {
   AcademicSessionRecord,
   SchoolContextPayload,
@@ -40,6 +43,7 @@ export function SchoolContextProvider({
 }: SchoolContextProviderProps) {
   const router = useRouter();
   const [school, setSchool] = useState<SchoolDetails>(initialContext.school);
+  const [profile, setProfile] = useState(initialContext.profile);
   const [settings, setSettings] = useState<SchoolSettingsRecord | null>(
     initialContext.settings
   );
@@ -50,14 +54,41 @@ export function SchoolContextProvider({
     initialContext.activeSessionId
   );
 
-  // Keep minimal non-secret identity cached for offline Dexie scoping (school_admin only).
+  // When online SSR loaded the real school context, persist minimal non-secret
+  // identity for offline Dexie scoping. When SSR rendered offline fallback,
+  // hydrate school_id/user_id from localStorage without overwriting it.
   useEffect(() => {
-    saveCachedOfflineAuth({
-      userId: initialContext.profile.id,
-      schoolId: school.id,
-      role: initialContext.profile.role,
-    });
-  }, [initialContext.profile.id, initialContext.profile.role, school.id]);
+    if (initialContext.isOfflineFallback) {
+      const cached = getCachedOfflineAuth();
+      if (!cached) return;
+      if (cached.role === "teacher") {
+        router.replace("/teacher");
+        return;
+      }
+      setSchool((prev) =>
+        prev.id ? prev : { ...prev, id: cached.school_id }
+      );
+      setProfile((prev) =>
+        prev.school_id
+          ? prev
+          : {
+              ...prev,
+              id: prev.id || cached.user_id,
+              school_id: cached.school_id,
+              role: cached.role,
+            }
+      );
+      return;
+    }
+
+    if (school.id) {
+      saveCachedOfflineAuth({
+        userId: profile.id,
+        schoolId: school.id,
+        role: profile.role,
+      });
+    }
+  }, [initialContext.isOfflineFallback, profile.id, profile.role, router, school.id]);
 
   const setActiveSessionId = useCallback(
     (sessionId: string) => {
@@ -96,18 +127,39 @@ export function SchoolContextProvider({
   );
 
   const refreshContext = useCallback(async () => {
-    const response = await fetch("/api/school/context", { cache: "no-store" });
+    let response: Response;
+    try {
+      response = await fetch("/api/school/context", { cache: "no-store" });
+    } catch {
+      return;
+    }
+    if (response.status === 401 && navigator.onLine) {
+      router.replace("/login");
+      return;
+    }
     if (!response.ok) {
       return;
     }
     const data = (await response.json()) as SchoolContextPayload;
     setSchool(data.school);
+    setProfile(data.profile);
     setSettings(data.settings);
     setSessions(data.sessions);
     if (data.activeSessionId) {
       setActiveSessionIdState(data.activeSessionId);
     }
-  }, []);
+  }, [router]);
+
+  // Automatically re-hydrate real server context when connectivity returns.
+  useEffect(() => {
+    if (!initialContext.isOfflineFallback) return;
+    const handleOnline = () => {
+      void refreshContext();
+      router.refresh();
+    };
+    window.addEventListener("online", handleOnline);
+    return () => window.removeEventListener("online", handleOnline);
+  }, [initialContext.isOfflineFallback, refreshContext, router]);
 
   const activeSession = useMemo(() => {
     if (sessions.length === 0) return null;
@@ -123,8 +175,9 @@ export function SchoolContextProvider({
       school,
       settings,
       sessions,
-      profile: initialContext.profile,
+      profile,
       subscription: initialContext.subscription,
+      isOfflineFallback: initialContext.isOfflineFallback,
       activeSessionId: activeSession?.id ?? activeSessionId,
       activeSession,
       setActiveSessionId,
@@ -137,8 +190,9 @@ export function SchoolContextProvider({
       school,
       settings,
       sessions,
-      initialContext.profile,
+      profile,
       initialContext.subscription,
+      initialContext.isOfflineFallback,
       activeSession,
       activeSessionId,
       setActiveSessionId,
