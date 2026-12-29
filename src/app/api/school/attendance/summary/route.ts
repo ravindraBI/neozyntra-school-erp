@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { getTodayDateString } from "@/lib/auth/routing";
 import { resolveSchoolSession } from "@/lib/school/active-session";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import { isValidIsoDate } from "@/lib/super-admin/validation";
 import type {
   AttendanceSummaryResponse,
@@ -45,20 +46,21 @@ export async function GET(request: Request) {
       .order("name", { ascending: true })
       .order("section", { ascending: true })
       .returns<{ id: string; name: string; section: string }[]>(),
-    auth.supabase
-      .from("students")
-      .select("id, admission_no, full_name, father_name, phone")
-      .eq("school_id", schoolId)
-      .eq("status", "active")
-      .returns<
-        {
-          id: string;
-          admission_no: string;
-          full_name: string;
-          father_name: string;
-          phone: string;
-        }[]
-      >(),
+    fetchAllPaged<{
+      id: string;
+      admission_no: string;
+      full_name: string;
+      father_name: string;
+      phone: string;
+    }>((from, to) =>
+      auth.supabase
+        .from("students")
+        .select("id, admission_no, full_name, father_name, phone")
+        .eq("school_id", schoolId)
+        .eq("status", "active")
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
   ]);
 
   if (sessionRes.error) {
@@ -102,29 +104,33 @@ export async function GET(request: Request) {
   }
 
   const [enrollRes, attRes] = await Promise.all([
-    auth.supabase
-      .from("student_enrollments")
-      .select("student_id, class_id")
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", activeSession.id)
-      .eq("enrollment_status", "active")
-      .returns<{ student_id: string; class_id: string }[]>(),
-    auth.supabase
-      .from("student_attendance")
-      .select("id, class_id, student_id, status, whatsapp_notified_at, is_locked")
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", activeSession.id)
-      .eq("attendance_date", date)
-      .returns<
-        {
-          id: string;
-          class_id: string;
-          student_id: string;
-          status: StudentAttendanceStatus;
-          whatsapp_notified_at: string | null;
-          is_locked: boolean | null;
-        }[]
-      >(),
+    fetchAllPaged<{ student_id: string; class_id: string }>((from, to) =>
+      auth.supabase
+        .from("student_enrollments")
+        .select("student_id, class_id")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", activeSession.id)
+        .eq("enrollment_status", "active")
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPaged<{
+      id: string;
+      class_id: string;
+      student_id: string;
+      status: StudentAttendanceStatus;
+      whatsapp_notified_at: string | null;
+      is_locked: boolean | null;
+    }>((from, to) =>
+      auth.supabase
+        .from("student_attendance")
+        .select("id, class_id, student_id, status, whatsapp_notified_at, is_locked")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", activeSession.id)
+        .eq("attendance_date", date)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
   ]);
 
   if (enrollRes.error) {

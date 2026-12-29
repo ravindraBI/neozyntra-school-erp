@@ -4,6 +4,7 @@ import {
   resolvePrefetchedSession,
 } from "@/lib/auth/require-school-user";
 import { stripSensitiveStudentFieldsForClerk } from "@/lib/auth/rbac";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import { isValidUuid } from "@/lib/super-admin/validation";
 import {
   isMissingFieldValue,
@@ -165,23 +166,29 @@ export async function GET(request: Request) {
       .order("name", { ascending: true })
       .order("section", { ascending: true })
       .returns<{ id: string; name: string; section: string }[]>(),
-    auth.supabase
-      .from("student_enrollments")
-      .select("id, student_id, class_id, roll_no")
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", activeSession.id)
-      .returns<
-        Pick<
-          StudentEnrollmentRecord,
-          "id" | "student_id" | "class_id" | "roll_no"
-        >[]
-      >(),
-    auth.supabase
-      .from("students")
-      .select(STUDENT_FILTER_SCAN_COLUMNS)
-      .eq("school_id", schoolId)
-      .order("full_name", { ascending: true })
-      .returns<StudentScanRow[]>(),
+    fetchAllPaged<
+      Pick<
+        StudentEnrollmentRecord,
+        "id" | "student_id" | "class_id" | "roll_no"
+      >
+    >((from, to) =>
+      auth.supabase
+        .from("student_enrollments")
+        .select("id, student_id, class_id, roll_no")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", activeSession.id)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPaged<StudentScanRow>((from, to) =>
+      auth.supabase
+        .from("students")
+        .select(STUDENT_FILTER_SCAN_COLUMNS)
+        .eq("school_id", schoolId)
+        .order("full_name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
     auth.supabase
       .from("families")
       .select("id, family_code")

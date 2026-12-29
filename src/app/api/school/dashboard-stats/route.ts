@@ -5,6 +5,7 @@ import {
 } from "@/lib/auth/require-school-user";
 import { getTodayDateString } from "@/lib/auth/routing";
 import { roundCurrency } from "@/lib/fees/calc";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import { getDayOfWeekFromIsoDate } from "@/lib/timetable/helpers";
 import type {
   ClassStrengthItem,
@@ -99,24 +100,25 @@ export async function GET(request: Request) {
           .returns<{ class_id: string }[]>()
       : Promise.resolve({ data: [] as { class_id: string }[] }),
     activeSession
-      ? auth.supabase
-          .from("student_fee_dues")
-          .select(
-            "student_id, due_date, base_amount, concession_amount, net_amount, paid_amount"
-          )
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", activeSession.id)
-          .in("status", ["unpaid", "partial"])
-          .returns<
-            {
-              student_id: string;
-              due_date: string;
-              base_amount: number;
-              concession_amount: number;
-              net_amount: number | null;
-              paid_amount: number;
-            }[]
-          >()
+      ? fetchAllPaged<{
+          student_id: string;
+          due_date: string;
+          base_amount: number;
+          concession_amount: number;
+          net_amount: number | null;
+          paid_amount: number;
+        }>((from, to) =>
+          auth.supabase
+            .from("student_fee_dues")
+            .select(
+              "student_id, due_date, base_amount, concession_amount, net_amount, paid_amount"
+            )
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", activeSession.id)
+            .in("status", ["unpaid", "partial"])
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({
           data: [] as {
             student_id: string;
@@ -126,16 +128,23 @@ export async function GET(request: Request) {
             net_amount: number | null;
             paid_amount: number;
           }[],
+          error: null,
         }),
     activeSession
-      ? auth.supabase
-          .from("student_attendance")
-          .select("class_id, status")
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", activeSession.id)
-          .eq("attendance_date", todayIst)
-          .returns<{ class_id: string; status: string }[]>()
-      : Promise.resolve({ data: [] as { class_id: string; status: string }[] }),
+      ? fetchAllPaged<{ class_id: string; status: string }>((from, to) =>
+          auth.supabase
+            .from("student_attendance")
+            .select("class_id, status")
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", activeSession.id)
+            .eq("attendance_date", todayIst)
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
+      : Promise.resolve({
+          data: [] as { class_id: string; status: string }[],
+          error: null,
+        }),
     checkTodayTimetable && activeSession
       ? auth.supabase
           .from("timetable_entries")
@@ -211,6 +220,18 @@ export async function GET(request: Request) {
   if (classesRes.error) {
     return NextResponse.json(
       { error: `Failed to fetch dashboard stats: ${classesRes.error.message}` },
+      { status: 500 }
+    );
+  }
+  if (pendingDuesRes.error) {
+    return NextResponse.json(
+      { error: `Failed to fetch pending fee dues: ${pendingDuesRes.error.message}` },
+      { status: 500 }
+    );
+  }
+  if (studentAttRes.error) {
+    return NextResponse.json(
+      { error: `Failed to fetch student attendance: ${studentAttRes.error.message}` },
       { status: 500 }
     );
   }

@@ -5,6 +5,7 @@ import {
 } from "@/lib/auth/require-school-user";
 import { getTodayDateString } from "@/lib/auth/routing";
 import { roundCurrency } from "@/lib/fees/calc";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import { addDaysToDateString } from "@/lib/super-admin/validation";
 import { getDayOfWeekFromIsoDate } from "@/lib/timetable/helpers";
 import type { DashboardAnalyticsResponse } from "@/types/analytics";
@@ -72,20 +73,21 @@ export async function GET(request: Request) {
         { payment_date: string; payment_mode: string; total_amount: number }[]
       >(),
     activeSession
-      ? auth.supabase
-          .from("student_fee_dues")
-          .select("base_amount, concession_amount, net_amount, paid_amount, status")
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", activeSession.id)
-          .returns<
-            {
-              base_amount: number;
-              concession_amount: number;
-              net_amount: number | null;
-              paid_amount: number;
-              status: string;
-            }[]
-          >()
+      ? fetchAllPaged<{
+          base_amount: number;
+          concession_amount: number;
+          net_amount: number | null;
+          paid_amount: number;
+          status: string;
+        }>((from, to) =>
+          auth.supabase
+            .from("student_fee_dues")
+            .select("base_amount, concession_amount, net_amount, paid_amount, status")
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", activeSession.id)
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({
           data: [] as {
             base_amount: number;
@@ -94,6 +96,7 @@ export async function GET(request: Request) {
             paid_amount: number;
             status: string;
           }[],
+          error: null,
         }),
     activeSession
       ? auth.supabase
@@ -108,6 +111,13 @@ export async function GET(request: Request) {
           data: [] as { attendance_date: string; status: string }[],
         }),
   ]);
+
+  if (duesRes.error) {
+    return NextResponse.json(
+      { error: `Failed to fetch fee recovery dues: ${duesRes.error.message}` },
+      { status: 500 }
+    );
+  }
 
   // Fee Collection Trend (last 7 days IST)
   const feeByDate = new Map<string, { cash: number; digital: number }>();
