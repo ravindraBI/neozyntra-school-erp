@@ -135,7 +135,10 @@ export function PrintableTimetableView({
       <style>{`@media print { @page { size: A4 landscape; margin: 7mm; } body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; background: #fff !important; } }`}</style>
 
       {/* Non-printable Sticky Toolbar */}
-      <div className="sticky top-2 z-30 mx-auto flex max-w-[290mm] flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-md backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 print:hidden">
+      <div
+        data-app-chrome="true"
+        className="sticky top-2 z-30 mx-auto flex max-w-[290mm] flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-md backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 print:hidden"
+      >
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/dashboard/timetable"

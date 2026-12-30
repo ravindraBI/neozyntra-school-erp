@@ -38,6 +38,7 @@ export function PlatformAnnouncementBanner({
 
   return (
     <div
+      data-app-chrome="true"
       role="status"
       className="flex shrink-0 items-center justify-between gap-3 border-b border-[#E4E4E7] bg-[#171717] px-4 py-2 text-xs font-medium text-white dark:border-[#262626] dark:bg-[#1A1A1A] dark:text-[#F5F5F5] print:hidden sm:px-6"
     >

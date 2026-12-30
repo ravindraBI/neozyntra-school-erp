@@ -112,7 +112,10 @@ export function PrintableMarksheetView({
       <style>{`@media print { @page { size: A4 landscape; margin: 7mm; } }`}</style>
 
       {/* Action Bar */}
-      <div className="mx-auto flex max-w-[297mm] flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-xs print:hidden">
+      <div
+        data-app-chrome="true"
+        className="mx-auto flex max-w-[297mm] flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-xs print:hidden"
+      >
         <div>
           <p className="text-sm font-bold text-slate-900">
             {allClasses
@@ -156,10 +159,17 @@ export function PrintableMarksheetView({
           return (
             <section
               key={sheet.classItem.id}
-              className={`mx-auto w-full max-w-[297mm] bg-white p-4 text-slate-900 shadow-sm print:max-w-none print:p-0 print:shadow-none ${
+              className={`print-paper mx-auto w-full max-w-[297mm] border border-slate-300 bg-white p-4 text-slate-900 shadow-lg print:max-w-none print:border-0 print:p-0 print:shadow-none ${
                 !isLast ? "break-after-page" : ""
               }`}
-              style={{ pageBreakAfter: !isLast ? "always" : "auto" }}
+              style={{
+                pageBreakAfter: !isLast ? "always" : "auto",
+                backgroundColor: "#ffffff",
+                color: "#0f172a",
+                colorScheme: "light",
+                WebkitPrintColorAdjust: "exact",
+                printColorAdjust: "exact",
+              }}
             >
               <div className="border-2 border-slate-900 p-3.5">
                 {/* School Header */}

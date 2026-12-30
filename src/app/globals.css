@@ -3,8 +3,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-display: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-app), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-app), ui-sans-serif, system-ui, -apple-system, sans-serif;
   --color-canvas: var(--surface-canvas);
   --color-card: var(--surface-card);
   --color-muted-surface: var(--surface-muted);
@@ -13,39 +13,48 @@
   --color-border-structural: var(--surface-border);
   --color-border-strong: var(--surface-border-strong);
   --color-obsidian: #171717;
-  --color-accent: var(--brand-accent);
-  --color-accent-light: var(--brand-accent-hover);
+  --color-accent: var(--accent);
+  --color-accent-light: var(--accent-hover);
 }
 
 :root {
-  /* Light Theme — Crisp Architectural Paper */
-  --surface-canvas: #f7f7f7;
+  /* Dynamic Font Family Token (controlled by data-font / Theme Studio) */
+  --font-app: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  /* Light Theme — Crisp Architectural Canvas with Pop-Off White Cards (Flowora-inspired) */
+  --surface-canvas: #f3f5f9;
   --surface-card: #ffffff;
-  --surface-muted: #fafafa;
-  --surface-subtle: #f3f4f6;
+  --surface-muted: #f8fafc;
+  --surface-subtle: #eef2f7;
   --surface-elevated: #ffffff;
-  --surface-hover: #f4f4f5;
-  --surface-border: #e4e4e7;
-  --surface-border-strong: #d4d4d8;
+  --surface-hover: #f1f5f9;
+  --surface-border: #d8dee6;
+  --surface-border-strong: #bcc6d4;
   --surface: var(--surface-card);
   --border: var(--surface-border);
   --border-hover: var(--surface-border-strong);
 
-  --text-primary: #171717;
-  --text-secondary: #666666;
-  --text-muted: #737373;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
 
-  --cta-bg: #171717;
-  --cta-bg-hover: #262626;
-  --cta-fg: #ffffff;
+  /* Dynamic Brand Accent Tokens (default: Indigo) */
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: #eef2ff;
+  --accent-fg: #ffffff;
+  --accent-text: #4338ca;
 
-  /* Monochrome-first aliases preserved for existing components */
-  --brand-obsidian: #171717;
-  --brand-accent: #171717;
-  --brand-accent-hover: #262626;
-  --brand-accent-soft: #f3f4f6;
+  --cta-bg: var(--accent);
+  --cta-bg-hover: var(--accent-hover);
+  --cta-fg: var(--accent-fg);
 
-  /* Restrained semantic status tokens (dots, badges, alerts only) */
+  --brand-obsidian: #0f172a;
+  --brand-accent: var(--accent);
+  --brand-accent-hover: var(--accent-hover);
+  --brand-accent-soft: var(--accent-soft);
+
+  /* Semantic status tokens */
   --status-success: #047857;
   --status-success-bg: #ecfdf5;
   --status-success-border: #a7f3d0;
@@ -56,39 +65,96 @@
   --status-danger-bg: #fff1f2;
   --status-danger-border: #fecdd3;
 
-  /* Crisp physical elevation shadows */
-  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 1px 3px rgba(0, 0, 0, 0.03);
-  --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.06);
-  --shadow-elevated: 0 10px 28px -8px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.06);
+  /* Crisp physical elevation shadows (Elevated default) */
+  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.08), 0 8px 20px rgba(15, 23, 42, 0.05);
+  --shadow-elevated: 0 12px 30px -8px rgba(15, 23, 42, 0.16), 0 3px 8px rgba(15, 23, 42, 0.06);
 
   /* Shimmer gradient stops */
-  --shimmer-base: #ebebeb;
-  --shimmer-highlight: #f7f7f7;
+  --shimmer-base: #e2e8f0;
+  --shimmer-highlight: #f1f5f9;
 
   /* Precision easing curve */
   --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Preserve data-accent attribute compatibility while keeping enterprise chrome monochrome */
-html[data-accent="indigo"],
-html[data-accent="blue"],
-html[data-accent="emerald"],
-html[data-accent="rose"],
-html[data-accent="slate"] {
-  --brand-accent: var(--cta-bg);
-  --brand-accent-hover: var(--cta-bg-hover);
-  --brand-accent-soft: var(--surface-subtle);
+/* Font Family presets (synchronous pre-hydration + live switch) */
+html[data-font="inter"] {
+  --font-app: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+html[data-font="plus-jakarta-sans"] {
+  --font-app: var(--font-plus-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+html[data-font="poppins"] {
+  --font-app: var(--font-poppins), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+html[data-font="dm-sans"] {
+  --font-app: var(--font-dm-sans), ui-sans-serif, system-ui, -apple-system, sans-serif;
+}
+html[data-font="system"] {
+  --font-app: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
 
-/* Dark Theme — True Obsidian Monochrome (No Muddy Navy) */
+/* Brand Accent Presets — Light Mode */
+html[data-accent="indigo"] {
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: #eef2ff;
+  --accent-fg: #ffffff;
+  --accent-text: #4338ca;
+}
+html[data-accent="blue"] {
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #eff6ff;
+  --accent-fg: #ffffff;
+  --accent-text: #1d4ed8;
+}
+html[data-accent="emerald"] {
+  --accent: #059669;
+  --accent-hover: #047857;
+  --accent-soft: #ecfdf5;
+  --accent-fg: #ffffff;
+  --accent-text: #047857;
+}
+html[data-accent="teal"] {
+  --accent: #0d9488;
+  --accent-hover: #0f766e;
+  --accent-soft: #f0fdfa;
+  --accent-fg: #ffffff;
+  --accent-text: #0f766e;
+}
+html[data-accent="rose"] {
+  --accent: #e11d48;
+  --accent-hover: #be123c;
+  --accent-soft: #fff1f2;
+  --accent-fg: #ffffff;
+  --accent-text: #be123c;
+}
+html[data-accent="amber"] {
+  --accent: #d97706;
+  --accent-hover: #b45309;
+  --accent-soft: #fffbeb;
+  --accent-fg: #ffffff;
+  --accent-text: #b45309;
+}
+html[data-accent="slate"] {
+  --accent: #171717;
+  --accent-hover: #262626;
+  --accent-soft: #eef2f6;
+  --accent-fg: #ffffff;
+  --accent-text: #171717;
+}
+
+/* Dark Theme — Sleek Obsidian (#0A0A0A / #121212 / #262626), alive with muted-vibrant tints */
 html.dark {
   color-scheme: dark;
   --surface-canvas: #0a0a0a;
   --surface-card: #121212;
-  --surface-muted: #161616;
-  --surface-subtle: #1a1a1a;
+  --surface-muted: #171717;
+  --surface-subtle: #1c1c1c;
   --surface-elevated: #1a1a1a;
-  --surface-hover: #1f1f1f;
+  --surface-hover: #202020;
   --surface-border: #262626;
   --surface-border-strong: #3f3f46;
   --surface: var(--surface-card);
@@ -99,37 +165,96 @@ html.dark {
   --text-secondary: #a1a1aa;
   --text-muted: #71717a;
 
-  --cta-bg: #f5f5f5;
-  --cta-bg-hover: #e5e5e5;
-  --cta-fg: #0a0a0a;
-
   --brand-obsidian: #0a0a0a;
-  --brand-accent: #f5f5f5;
-  --brand-accent-hover: #e5e5e5;
-  --brand-accent-soft: #1a1a1a;
 
   --status-success: #34d399;
-  --status-success-bg: rgba(16, 185, 129, 0.12);
-  --status-success-border: rgba(52, 211, 153, 0.25);
+  --status-success-bg: rgba(16, 185, 129, 0.14);
+  --status-success-border: rgba(52, 211, 153, 0.28);
   --status-warning: #fbbf24;
-  --status-warning-bg: rgba(245, 158, 11, 0.12);
-  --status-warning-border: rgba(251, 191, 36, 0.25);
+  --status-warning-bg: rgba(245, 158, 11, 0.14);
+  --status-warning-border: rgba(251, 191, 36, 0.28);
   --status-danger: #fb7185;
-  --status-danger-bg: rgba(244, 63, 94, 0.12);
-  --status-danger-border: rgba(251, 113, 133, 0.25);
+  --status-danger-bg: rgba(244, 63, 94, 0.14);
+  --status-danger-border: rgba(251, 113, 133, 0.28);
 
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --shadow-card-hover: 0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-card-hover: 0 4px 14px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.07);
   --shadow-elevated: 0 14px 36px -8px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.05);
 
   --shimmer-base: #1a1a1a;
   --shimmer-highlight: #262626;
 }
 
+/* Brand Accent Presets — Dark Mode */
+html.dark[data-accent="indigo"] {
+  --accent: #6366f1;
+  --accent-hover: #4f46e5;
+  --accent-soft: rgba(99, 102, 241, 0.16);
+  --accent-fg: #ffffff;
+  --accent-text: #a5b4fc;
+}
+html.dark[data-accent="blue"] {
+  --accent: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-fg: #ffffff;
+  --accent-text: #93c5fd;
+}
+html.dark[data-accent="emerald"] {
+  --accent: #10b981;
+  --accent-hover: #059669;
+  --accent-soft: rgba(16, 185, 129, 0.16);
+  --accent-fg: #052e16;
+  --accent-text: #6ee7b7;
+}
+html.dark[data-accent="teal"] {
+  --accent: #14b8a6;
+  --accent-hover: #0d9488;
+  --accent-soft: rgba(20, 184, 166, 0.16);
+  --accent-fg: #042f2e;
+  --accent-text: #5eead4;
+}
+html.dark[data-accent="rose"] {
+  --accent: #f43f5e;
+  --accent-hover: #e11d48;
+  --accent-soft: rgba(244, 63, 94, 0.16);
+  --accent-fg: #ffffff;
+  --accent-text: #fda4af;
+}
+html.dark[data-accent="amber"] {
+  --accent: #f59e0b;
+  --accent-hover: #d97706;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --accent-fg: #1c1917;
+  --accent-text: #fcd34d;
+}
+html.dark[data-accent="slate"] {
+  --accent: #f5f5f5;
+  --accent-hover: #e5e5e5;
+  --accent-soft: rgba(255, 255, 255, 0.1);
+  --accent-fg: #0a0a0a;
+  --accent-text: #f5f5f5;
+}
+
+/* Card Border & Shadow Style: Soft Flat */
+html[data-card-style="flat"] {
+  --surface-border: #e5eaf1;
+  --surface-border-strong: #d0d8e3;
+  --shadow-card: none;
+  --shadow-card-hover: 0 2px 6px rgba(15, 23, 42, 0.04);
+}
+html.dark[data-card-style="flat"] {
+  --surface-border: #222222;
+  --surface-border-strong: #323236;
+  --shadow-card: none;
+  --shadow-card-hover: none;
+}
+
 html,
 body {
   background-color: var(--surface-canvas);
   color: var(--text-primary);
+  font-family: var(--font-app), ui-sans-serif, system-ui, sans-serif;
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
@@ -142,7 +267,7 @@ html.dark body {
 h1,
 h2,
 h3 {
-  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-app), ui-sans-serif, system-ui, sans-serif;
   letter-spacing: -0.025em;
 }
 
@@ -151,7 +276,7 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
-/* Architectural Card Surface */
+/* Crisp Architectural Card Surface */
 .erp-card {
   background-color: var(--surface-card);
   border: 1px solid var(--surface-border);
@@ -164,10 +289,10 @@ h3 {
   border-color: var(--surface-border-strong);
 }
 
-/* Monochrome Primary CTA */
+/* Dynamic Brand Accent Primary CTA */
 .nz-accent-btn {
-  background-color: var(--cta-bg);
-  color: var(--cta-fg);
+  background-color: var(--accent);
+  color: var(--accent-fg);
   transition: background-color 150ms var(--ease-ui),
     border-color 150ms var(--ease-ui),
     color 150ms var(--ease-ui),
@@ -175,10 +300,43 @@ h3 {
     box-shadow 150ms var(--ease-ui);
 }
 .nz-accent-btn:hover:not(:disabled) {
-  background-color: var(--cta-bg-hover);
+  background-color: var(--accent-hover);
 }
 .nz-accent-btn:active:not(:disabled) {
   transform: scale(0.985);
+}
+.nz-accent-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px var(--accent);
+}
+
+/* Dynamic Accent Focus Ring for Form Inputs & Controls */
+main input:focus-visible,
+main select:focus-visible,
+main textarea:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Vibrancy Toggle — Minimal Monochrome Mode desaturates decorative icon wells & hides top hairline accent bars */
+html[data-vibrancy="minimal"] .nz-icon-well {
+  background-color: var(--surface-muted) !important;
+  color: var(--text-secondary) !important;
+  border-color: var(--surface-border) !important;
+}
+html[data-vibrancy="minimal"] .nz-nav-icon {
+  color: var(--text-muted) !important;
+  background-color: transparent !important;
+}
+html[data-vibrancy="minimal"] .nz-nav-link-active .nz-nav-icon {
+  color: var(--accent-text) !important;
+}
+html[data-vibrancy="minimal"] .nz-kpi-hairline {
+  display: none !important;
+}
+html[data-vibrancy="minimal"] .nz-kpi-tint-border {
+  border-left-color: var(--surface-border) !important;
 }
 
 /* Restrained Precision Micro-Animations */
@@ -195,7 +353,9 @@ h3 {
 }
 
 .ui-sidebar-transition {
-  transition: transform 180ms var(--ease-ui),
+  transition: width 180ms var(--ease-ui),
+    transform 180ms var(--ease-ui),
+    opacity 180ms var(--ease-ui),
     background-color 180ms var(--ease-ui),
     border-color 180ms var(--ease-ui),
     color 180ms var(--ease-ui);
@@ -342,81 +502,93 @@ html.dark .upload-checker {
 
 /* Compact UI density */
 html[data-density="compact"] main {
-  font-size: 0.9375rem;
+  font-size: 0.9rem;
 }
 html[data-density="compact"] .erp-card {
   padding: 0.875rem !important;
 }
 html[data-density="compact"] table td,
 html[data-density="compact"] table th {
-  padding-top: 0.45rem !important;
-  padding-bottom: 0.45rem !important;
+  padding-top: 0.42rem !important;
+  padding-bottom: 0.42rem !important;
 }
 
-/* True obsidian dark mode harmony for light-authored ERP cards, tables, forms & modals */
-html.dark main .bg-white,
-html.dark main .bg-white\/85,
-html.dark main .bg-white\/95,
+/* Crisp light-mode border highlight for legacy slate-200 cards/tables/filters inside main */
+html:not(.dark) main .border-slate-200,
+html:not(.dark) main .border-slate-200\/80,
+html:not(.dark) main .border-slate-200\/90 {
+  border-color: var(--surface-border);
+}
+html:not(.dark) main .border-slate-100 {
+  border-color: #e4eaf2;
+}
+
+/* True obsidian dark mode harmony for light-authored ERP cards, tables, forms & modals.
+   CRITICAL: Strictly excludes .print-paper and all its descendants so printables stay pure white! */
+html.dark main .bg-white:not(.print-paper):not(.print-paper *),
+html.dark main .bg-white\/85:not(.print-paper):not(.print-paper *),
+html.dark main .bg-white\/95:not(.print-paper):not(.print-paper *),
 html.dark header.bg-white\/85,
 html.dark header.bg-white\/95,
-html.dark div[role="dialog"] .bg-white {
+html.dark div[role="dialog"] .bg-white:not(.print-paper):not(.print-paper *) {
   background-color: #121212 !important;
 }
-html.dark main .bg-slate-50,
-html.dark main .bg-slate-50\/80,
-html.dark main .bg-slate-50\/70,
-html.dark main .bg-slate-50\/60,
-html.dark main .bg-slate-50\/50,
-html.dark main .bg-slate-100,
-html.dark main .bg-slate-200\/70,
-html.dark div[role="dialog"] .bg-slate-50,
-html.dark div[role="dialog"] .bg-slate-100 {
+html.dark main .bg-slate-50:not(.print-paper):not(.print-paper *),
+html.dark main .bg-slate-50\/80:not(.print-paper):not(.print-paper *),
+html.dark main .bg-slate-50\/70:not(.print-paper):not(.print-paper *),
+html.dark main .bg-slate-50\/60:not(.print-paper):not(.print-paper *),
+html.dark main .bg-slate-50\/50:not(.print-paper):not(.print-paper *),
+html.dark main .bg-slate-100:not(.print-paper):not(.print-paper *),
+html.dark main .bg-slate-200\/70:not(.print-paper):not(.print-paper *),
+html.dark div[role="dialog"] .bg-slate-50:not(.print-paper):not(.print-paper *),
+html.dark div[role="dialog"] .bg-slate-100:not(.print-paper):not(.print-paper *) {
   background-color: #1a1a1a !important;
 }
-html.dark .bg-\[\#F6F8FC\],
-html.dark .bg-\[\#F4F6FB\],
-html.dark .bg-\[\#F5F7FF\],
-html.dark .bg-\[\#F7F7F7\] {
+html.dark .bg-\[\#F6F8FC\]:not(.print-paper):not(.print-paper *),
+html.dark .bg-\[\#F4F6FB\]:not(.print-paper):not(.print-paper *),
+html.dark .bg-\[\#F5F7FF\]:not(.print-paper):not(.print-paper *),
+html.dark .bg-\[\#F7F7F7\]:not(.print-paper):not(.print-paper *),
+html.dark .bg-\[\#F3F5F9\]:not(.print-paper):not(.print-paper *) {
   background-color: #0a0a0a !important;
 }
-html.dark main .border-slate-100,
-html.dark main .border-slate-200,
-html.dark main .border-slate-200\/80,
-html.dark main .border-slate-200\/90,
-html.dark main .border-slate-300,
+html.dark main .border-slate-100:not(.print-paper):not(.print-paper *),
+html.dark main .border-slate-200:not(.print-paper):not(.print-paper *),
+html.dark main .border-slate-200\/80:not(.print-paper):not(.print-paper *),
+html.dark main .border-slate-200\/90:not(.print-paper):not(.print-paper *),
+html.dark main .border-slate-300:not(.print-paper):not(.print-paper *),
 html.dark header.border-slate-200\/80,
-html.dark div[role="dialog"] .border-slate-100,
-html.dark div[role="dialog"] .border-slate-200,
-html.dark div[role="dialog"] .border-slate-300 {
+html.dark div[role="dialog"] .border-slate-100:not(.print-paper):not(.print-paper *),
+html.dark div[role="dialog"] .border-slate-200:not(.print-paper):not(.print-paper *),
+html.dark div[role="dialog"] .border-slate-300:not(.print-paper):not(.print-paper *) {
   border-color: #262626 !important;
 }
-html.dark main .divide-slate-100 > :not(:first-child),
-html.dark main .divide-slate-200 > :not(:first-child) {
+html.dark main .divide-slate-100:not(.print-paper):not(.print-paper *) > :not(:first-child),
+html.dark main .divide-slate-200:not(.print-paper):not(.print-paper *) > :not(:first-child) {
   border-color: #262626 !important;
 }
-html.dark main .text-slate-900,
-html.dark main .text-slate-950,
-html.dark main .text-slate-800,
-html.dark div[role="dialog"] .text-slate-900,
-html.dark div[role="dialog"] .text-slate-800 {
+html.dark main .text-slate-900:not(.print-paper):not(.print-paper *),
+html.dark main .text-slate-950:not(.print-paper):not(.print-paper *),
+html.dark main .text-slate-800:not(.print-paper):not(.print-paper *),
+html.dark div[role="dialog"] .text-slate-900:not(.print-paper):not(.print-paper *),
+html.dark div[role="dialog"] .text-slate-800:not(.print-paper):not(.print-paper *) {
   color: #f5f5f5 !important;
 }
-html.dark main .text-slate-700,
-html.dark div[role="dialog"] .text-slate-700 {
+html.dark main .text-slate-700:not(.print-paper):not(.print-paper *),
+html.dark div[role="dialog"] .text-slate-700:not(.print-paper):not(.print-paper *) {
   color: #d4d4d8 !important;
 }
-html.dark main .text-slate-600,
-html.dark main .text-slate-500,
-html.dark div[role="dialog"] .text-slate-600,
-html.dark div[role="dialog"] .text-slate-500 {
+html.dark main .text-slate-600:not(.print-paper):not(.print-paper *),
+html.dark main .text-slate-500:not(.print-paper):not(.print-paper *),
+html.dark div[role="dialog"] .text-slate-600:not(.print-paper):not(.print-paper *),
+html.dark div[role="dialog"] .text-slate-500:not(.print-paper):not(.print-paper *) {
   color: #a1a1aa !important;
 }
-html.dark main input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.bg-transparent),
-html.dark main select,
-html.dark main textarea,
-html.dark div[role="dialog"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.bg-transparent),
-html.dark div[role="dialog"] select,
-html.dark div[role="dialog"] textarea,
+html.dark main input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.bg-transparent):not(.print-paper *),
+html.dark main select:not(.print-paper *),
+html.dark main textarea:not(.print-paper *),
+html.dark div[role="dialog"] input:not([type="checkbox"]):not([type="radio"]):not([type="color"]):not(.bg-transparent):not(.print-paper *),
+html.dark div[role="dialog"] select:not(.print-paper *),
+html.dark div[role="dialog"] textarea:not(.print-paper *),
 html.dark header select {
   background-color: #1a1a1a !important;
   border-color: #262626 !important;
@@ -428,12 +600,12 @@ html.dark div[role="dialog"] input::placeholder,
 html.dark div[role="dialog"] textarea::placeholder {
   color: #71717a !important;
 }
-html.dark div[role="dialog"] label,
-html.dark div[role="dialog"] legend,
-html.dark div[role="dialog"] dt {
+html.dark div[role="dialog"] label:not(.print-paper *),
+html.dark div[role="dialog"] legend:not(.print-paper *),
+html.dark div[role="dialog"] dt:not(.print-paper *) {
   color: #a1a1aa !important;
 }
-html.dark main tbody tr:hover {
+html.dark main tbody tr:not(.print-paper tr):hover {
   background-color: #1a1a1a !important;
 }
 html.dark .recharts-cartesian-grid line {
@@ -447,7 +619,7 @@ html.dark main section.text-white .text-slate-300 {
   color: #d4d4d8 !important;
 }
 
-/* Subtle custom scrollbars for monochrome sidebar & main scroll pane */
+/* Subtle custom scrollbars for sidebar & main scroll pane */
 .sidebar-scroll::-webkit-scrollbar {
   width: 5px;
 }
@@ -455,19 +627,22 @@ html.dark main section.text-white .text-slate-300 {
   background: transparent;
 }
 .sidebar-scroll::-webkit-scrollbar-thumb {
-  background: rgba(115, 115, 115, 0.24);
+  background: rgba(100, 116, 139, 0.28);
   border-radius: 9999px;
 }
 .sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(115, 115, 115, 0.42);
+  background: rgba(100, 116, 139, 0.48);
 }
-html.dark .sidebar-scroll::-webkit-scrollbar-thumb {
-  background: rgba(161, 161, 170, 0.2);
+html.dark .sidebar-scroll::-webkit-scrollbar-thumb,
+[data-sidebar-theme="dark"] .sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(161, 161, 170, 0.22);
 }
-html.dark .sidebar-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(161, 161, 170, 0.36);
+html.dark .sidebar-scroll::-webkit-scrollbar-thumb:hover,
+[data-sidebar-theme="dark"] .sidebar-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(161, 161, 170, 0.4);
 }
 
+/* Bulletproof print isolation — guarantees sidebar, topbar, banners & chrome NEVER leak into print PDFs */
 @media print {
   html,
   html.dark,
@@ -475,13 +650,53 @@ html.dark .sidebar-scroll::-webkit-scrollbar-thumb:hover {
   html.dark body {
     background-color: #ffffff !important;
     color: #0f172a !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    color-scheme: light !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  [data-app-chrome="true"],
+  aside[data-app-sidebar="true"],
+  header[data-app-topbar="true"],
+  nav[aria-label="Mobile Floating Dock"] {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    visibility: hidden !important;
+  }
+
+  [data-app-shell="true"],
+  [data-app-main-col="true"],
+  [data-app-main="true"],
+  [data-app-anim="true"] {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    transform: none !important;
   }
 
   .erp-card {
     box-shadow: none !important;
     background-color: #ffffff !important;
+  }
+
+  .print-paper {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
   }
 
   .animate-ui-enter,
@@ -497,14 +712,19 @@ html.dark .sidebar-scroll::-webkit-scrollbar-thumb:hover {
   }
 }
 
-/* Force crisp light printable paper even when Dark Mode is active */
+/* Force pure white official stationery paper even when Admin is using Dark Mode */
 .print-paper,
 html.dark .print-paper,
 html.dark main .print-paper {
+  color-scheme: light !important;
   background-color: #ffffff !important;
   color: #0f172a !important;
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
+  -webkit-print-color-adjust: exact !important;
+  print-color-adjust: exact !important;
+}
+html.dark .print-paper *,
+html.dark main .print-paper * {
+  color-scheme: light !important;
 }
 html.dark .print-paper .bg-white,
 html.dark main .print-paper .bg-white {
@@ -512,20 +732,30 @@ html.dark main .print-paper .bg-white {
 }
 html.dark .print-paper .bg-slate-50,
 html.dark .print-paper .bg-slate-50\/70,
+html.dark .print-paper .bg-slate-50\/50,
+html.dark .print-paper .bg-slate-50\/40,
 html.dark main .print-paper .bg-slate-50,
-html.dark main .print-paper .bg-slate-50\/70 {
+html.dark main .print-paper .bg-slate-50\/70,
+html.dark main .print-paper .bg-slate-50\/50,
+html.dark main .print-paper .bg-slate-50\/40 {
   background-color: #f8fafc !important;
 }
 html.dark .print-paper .bg-slate-100,
 html.dark main .print-paper .bg-slate-100 {
   background-color: #f1f5f9 !important;
 }
+html.dark .print-paper .bg-slate-200,
+html.dark main .print-paper .bg-slate-200 {
+  background-color: #e2e8f0 !important;
+}
 html.dark .print-paper .bg-slate-900,
 html.dark main .print-paper .bg-slate-900 {
   background-color: #0f172a !important;
 }
+html.dark .print-paper .text-slate-950,
 html.dark .print-paper .text-slate-900,
 html.dark .print-paper .text-slate-800,
+html.dark main .print-paper .text-slate-950,
 html.dark main .print-paper .text-slate-900,
 html.dark main .print-paper .text-slate-800 {
   color: #0f172a !important;
@@ -552,8 +782,10 @@ html.dark main .print-paper .border-slate-800,
 html.dark main .print-paper .border-slate-700 {
   border-color: #334155 !important;
 }
+html.dark .print-paper .border-slate-400,
 html.dark .print-paper .border-slate-300,
 html.dark .print-paper .border-slate-200,
+html.dark main .print-paper .border-slate-400,
 html.dark main .print-paper .border-slate-300,
 html.dark main .print-paper .border-slate-200 {
   border-color: #cbd5e1 !important;

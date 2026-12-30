@@ -94,8 +94,8 @@ export function DashboardQuickOpsPills({
           className="ui-press flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
         >
           <span className="inline-flex items-center gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-              <UserX className="h-4 w-4 stroke-[1.75]" />
+            <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-200/70 bg-rose-50 text-rose-600 dark:border-rose-500/25 dark:bg-rose-500/15 dark:text-rose-400">
+              <UserX className="h-4 w-4 stroke-[1.9]" />
             </span>
             <span>Absent Today</span>
           </span>
@@ -119,11 +119,11 @@ export function DashboardQuickOpsPills({
           className="ui-press flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
         >
           <span className="inline-flex items-center gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+            <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-amber-200/70 bg-amber-50 text-amber-600 dark:border-amber-500/25 dark:bg-amber-500/15 dark:text-amber-400">
               {data && unmarkedCount > 0 ? (
-                <ClipboardX className="h-4 w-4 stroke-[1.75]" />
+                <ClipboardX className="h-4 w-4 stroke-[1.9]" />
               ) : (
-                <CheckCircle2 className="h-4 w-4 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
+                <CheckCircle2 className="h-4 w-4 stroke-[1.9] text-emerald-600 dark:text-emerald-400" />
               )}
             </span>
             <span>Unmarked Classes</span>
@@ -148,8 +148,8 @@ export function DashboardQuickOpsPills({
           className="ui-press flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
         >
           <span className="inline-flex items-center gap-2.5">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-              <Cake className="h-4 w-4 stroke-[1.75]" />
+            <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-violet-200/70 bg-violet-50 text-violet-600 dark:border-violet-500/25 dark:bg-violet-500/15 dark:text-violet-400">
+              <Cake className="h-4 w-4 stroke-[1.9]" />
             </span>
             <span>Today&apos;s Birthdays</span>
           </span>

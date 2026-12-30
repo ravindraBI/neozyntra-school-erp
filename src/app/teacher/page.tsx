@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ClipboardCheck,
   ClipboardList,
+  FileText,
   Loader2,
 } from "lucide-react";
 import { getTodayIstString } from "@/lib/attendance/format";
@@ -269,6 +270,27 @@ export default function TeacherHomePage() {
           );
         })}
       </section>
+
+      {/* Question Paper Builder Quick Action Tile */}
+      <Link
+        href="/teacher/papers"
+        className="erp-card flex items-center justify-between gap-3 rounded-2xl border-violet-200/80 bg-gradient-to-r from-violet-50/90 via-indigo-50/70 to-white px-4 py-3 transition hover:border-violet-300 active:scale-[0.99] dark:border-violet-900/60 dark:from-violet-950/40 dark:via-indigo-950/30 dark:to-[#121212]"
+      >
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-600 text-white shadow-sm shadow-violet-500/25">
+            <FileText className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-extrabold text-slate-900 dark:text-white">
+              Question Paper
+            </p>
+            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+              Create Hindi &amp; English exam papers · Print A4 PDF
+            </p>
+          </div>
+        </div>
+        <ChevronRight className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
+      </Link>
 
       {/* Mon–Sat Day Pill Strip + Color-Coded Lecture Timeline */}
       <section className="space-y-3">

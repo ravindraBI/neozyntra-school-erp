@@ -156,7 +156,10 @@ export function PrintableCertificatesView({
       <style>{`@media print { @page { size: A4 landscape; margin: 7mm; } }`}</style>
 
       {/* Non-printable Action Bar */}
-      <div className="mx-auto flex max-w-[297mm] flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-xs print:hidden">
+      <div
+        data-app-chrome="true"
+        className="mx-auto flex max-w-[297mm] flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-xs print:hidden"
+      >
         <div>
           <p className="text-sm font-bold text-slate-900">
             {toppers.length} Merit Certificate
@@ -198,10 +201,17 @@ export function PrintableCertificatesView({
           return (
             <article
               key={st.student_id}
-              className={`mx-auto w-full max-w-[297mm] bg-white p-3 shadow-md print:h-[195mm] print:max-w-none print:p-0 print:shadow-none ${
+              className={`print-paper mx-auto w-full max-w-[297mm] border border-slate-300 bg-white p-3 text-slate-900 shadow-lg print:h-[195mm] print:max-w-none print:border-0 print:p-0 print:shadow-none ${
                 !isLast ? "break-after-page" : ""
               }`}
-              style={{ pageBreakAfter: !isLast ? "always" : "auto" }}
+              style={{
+                pageBreakAfter: !isLast ? "always" : "auto",
+                backgroundColor: "#ffffff",
+                color: "#0f172a",
+                colorScheme: "light",
+                WebkitPrintColorAdjust: "exact",
+                printColorAdjust: "exact",
+              }}
             >
               {/* Outer Indigo Frame */}
               <div className="relative flex h-full min-h-[188mm] flex-col justify-between rounded-sm border-[6px] border-indigo-950 bg-gradient-to-br from-amber-50/40 via-white to-indigo-50/40 p-3 print:min-h-[195mm]">

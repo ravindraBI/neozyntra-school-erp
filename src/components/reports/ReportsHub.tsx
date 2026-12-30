@@ -264,7 +264,15 @@ export function ReportsHub() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5">
-      <div className="print:hidden space-y-5">
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: landscape;
+            margin: 8mm;
+          }
+        }
+      `}</style>
+      <div data-app-chrome="true" className="print:hidden space-y-5">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Reports Hub
@@ -378,8 +386,10 @@ export function ReportsHub() {
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-                      <Icon className="h-4 w-4 stroke-[1.75]" />
+                    <span
+                      className={`nz-icon-well flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] ${r.color}`}
+                    >
+                      <Icon className="h-4 w-4 stroke-[1.9]" />
                     </span>
                     {r.isNew && (
                       <span className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#52525B] dark:text-[#A1A1AA]">
@@ -471,7 +481,10 @@ export function ReportsHub() {
       {/* On-Screen Preview & Forced-White Printable Report Sheet */}
       {preview && (
         <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] print:hidden">
+          <div
+            data-app-chrome="true"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] print:hidden"
+          >
             <div>
               <p className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
                 Preview: {preview.title}
@@ -498,7 +511,7 @@ export function ReportsHub() {
                 className="nz-accent-btn inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold"
               >
                 <Printer className="h-3.5 w-3.5 stroke-[1.75]" />
-                Print PDF
+                Print / PDF
               </button>
               <button
                 type="button"
@@ -512,8 +525,11 @@ export function ReportsHub() {
           </div>
 
           <div
-            className="print-paper rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-sm print:rounded-none print:border-0 print:p-0 print:shadow-none"
+            className="print-paper rounded-2xl border border-slate-300 bg-white p-6 text-slate-900 shadow-lg print:w-full print:max-w-none print:overflow-visible print:rounded-none print:border-0 print:p-0 print:shadow-none"
             style={{
+              backgroundColor: "#ffffff",
+              color: "#0f172a",
+              colorScheme: "light",
               WebkitPrintColorAdjust: "exact",
               printColorAdjust: "exact",
             }}

@@ -130,37 +130,51 @@ export function PrintableTcView({ id }: { id: string }) {
 
   return (
     <div className="space-y-5">
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: A4 portrait;
+            margin: 6mm;
+          }
+        }
+      `}</style>
       {/* Screen-only toolbar */}
-      <div className="mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 shadow-xs print:hidden">
+      <div
+        data-app-chrome="true"
+        className="mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-2 rounded-2xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3 shadow-[var(--shadow-card)] print:hidden"
+      >
         <div>
-          <p className="text-sm font-bold text-slate-900">
+          <p className="text-sm font-bold text-[#0F172A] dark:text-[#F5F5F5]">
             {record.tc_number} · {title}
           </p>
-          <p className="text-[11px] text-slate-500">
-            Official A4 portrait layout (enable Background Graphics when saving PDF)
+          <p className="text-[11px] text-[#64748B] dark:text-[#A1A1AA]">
+            Official A4 portrait stationery — always prints black-on-white paper
           </p>
         </div>
         <div className="flex gap-2">
           <Link
             href="/dashboard/tc"
-            className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[#334155] hover:bg-[var(--surface-muted)] dark:text-[#E5E5E5]"
           >
             <ArrowLeft className="h-3.5 w-3.5" /> Back
           </Link>
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#0B1120] px-4 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            className="nz-accent-btn inline-flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-xs font-semibold shadow-xs"
           >
             <Printer className="h-3.5 w-3.5" /> Print / Save PDF
           </button>
         </div>
       </div>
 
-      {/* Printable A4 Sheet */}
+      {/* Printable A4 Sheet — STRICT forced pure-white official stationery (immune to Dark Mode) */}
       <article
-        className="relative mx-auto w-full max-w-[210mm] bg-white p-3 shadow-sm print:max-w-none print:p-0 print:shadow-none"
+        className="print-paper relative mx-auto w-full max-w-[210mm] rounded-sm border border-slate-300 bg-white p-3 text-slate-900 shadow-lg print:max-w-none print:rounded-none print:border-0 print:p-0 print:shadow-none"
         style={{
+          backgroundColor: "#ffffff",
+          color: "#0f172a",
+          colorScheme: "light",
           WebkitPrintColorAdjust: "exact",
           printColorAdjust: "exact",
         }}

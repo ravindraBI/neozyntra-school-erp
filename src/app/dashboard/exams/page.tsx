@@ -12,7 +12,13 @@ interface ExamsPageProps {
   }>;
 }
 
-const VALID_TABS = new Set<ExamsTabKey>(["exams", "schedule", "marks", "reports"]);
+const VALID_TABS = new Set<ExamsTabKey>([
+  "exams",
+  "schedule",
+  "marks",
+  "reports",
+  "papers",
+]);
 
 export default async function ExamsPage({ searchParams }: ExamsPageProps) {
   const params = await searchParams;

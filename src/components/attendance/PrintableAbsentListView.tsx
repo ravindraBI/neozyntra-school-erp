@@ -85,7 +85,10 @@ export function PrintableAbsentListView({
       <style>{`@media print { @page { size: A4 portrait; margin: 10mm; } body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; background: #fff !important; } }`}</style>
 
       {/* Sticky Toolbar */}
-      <div className="sticky top-2 z-30 mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-md backdrop-blur print:hidden">
+      <div
+        data-app-chrome="true"
+        className="sticky top-2 z-30 mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-md backdrop-blur print:hidden"
+      >
         <div>
           <p className="text-sm font-bold text-slate-900">
             Absent Today List ({data.totalAbsent} students)

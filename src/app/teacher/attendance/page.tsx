@@ -503,41 +503,86 @@ export default function TeacherAttendancePage() {
         </div>
       )}
 
-      {/* Live Counter Strip */}
-      {rows.length > 0 && (
-        <div className="grid grid-cols-4 gap-1.5 text-center">
-          <div className="erp-card rounded-xl px-2 py-2">
-            <p className="text-[9px] font-bold uppercase text-slate-500">Total</p>
-            <p className="text-base font-extrabold tabular-nums text-slate-900 dark:text-white">
-              {counts.total}
-            </p>
+      {/* Live Sticky Counter Strip + Quick Actions (Fixed below h-16 Teacher header while scrolling) */}
+      <div className="sticky top-16 z-20 -mx-4 space-y-2 border-b border-slate-200/90 bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur-md dark:border-slate-800 dark:bg-[#121212]/95">
+        {rows.length > 0 && (
+          <div className="grid grid-cols-4 gap-1.5 text-center">
+            <div className="rounded-xl border border-slate-200/80 bg-slate-50/90 px-1.5 py-1.5 dark:border-slate-800 dark:bg-slate-900/90">
+              <p className="text-[9px] font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                Total
+              </p>
+              <p className="text-sm font-extrabold leading-tight tabular-nums text-slate-900 dark:text-white">
+                {counts.total}
+              </p>
+            </div>
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/90 px-1.5 py-1.5 dark:border-emerald-900/80 dark:bg-emerald-950/50">
+              <p className="text-[9px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                Present
+              </p>
+              <p className="text-sm font-extrabold leading-tight tabular-nums text-emerald-700 dark:text-emerald-300">
+                {counts.present}
+              </p>
+            </div>
+            <div className="rounded-xl border border-rose-200 bg-rose-50/90 px-1.5 py-1.5 dark:border-rose-900/80 dark:bg-rose-950/50">
+              <p className="text-[9px] font-bold uppercase tracking-wide text-rose-700 dark:text-rose-300">
+                Absent
+              </p>
+              <p className="text-sm font-extrabold leading-tight tabular-nums text-rose-700 dark:text-rose-300">
+                {counts.absent}
+              </p>
+            </div>
+            <div
+              title={`Half-Day: ${counts.halfDay}, Leave: ${counts.leave}, Late: ${counts.late}`}
+              className="rounded-xl border border-indigo-200 bg-indigo-50/90 px-1.5 py-1.5 dark:border-indigo-900/80 dark:bg-indigo-950/50"
+            >
+              <p className="text-[9px] font-bold uppercase tracking-wide text-indigo-700 dark:text-indigo-300">
+                HD/LV/L
+              </p>
+              <p className="text-sm font-extrabold leading-tight tabular-nums text-indigo-700 dark:text-indigo-300">
+                {counts.halfDay + counts.leave + counts.late}
+              </p>
+            </div>
           </div>
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 px-2 py-2 dark:border-emerald-900 dark:bg-emerald-950/40">
-            <p className="text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
-              Present
-            </p>
-            <p className="text-base font-extrabold tabular-nums text-emerald-700 dark:text-emerald-300">
-              {counts.present}
-            </p>
-          </div>
-          <div className="rounded-xl border border-rose-200 bg-rose-50/80 px-2 py-2 dark:border-rose-900 dark:bg-rose-950/40">
-            <p className="text-[9px] font-bold uppercase text-rose-700 dark:text-rose-300">
-              Absent
-            </p>
-            <p className="text-base font-extrabold tabular-nums text-rose-700 dark:text-rose-300">
-              {counts.absent}
-            </p>
-          </div>
-          <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 px-2 py-2 dark:border-indigo-900 dark:bg-indigo-950/40">
-            <p className="text-[9px] font-bold uppercase text-indigo-700 dark:text-indigo-300">
-              Other
-            </p>
-            <p className="text-base font-extrabold tabular-nums text-indigo-700 dark:text-indigo-300">
-              {counts.halfDay + counts.leave + counts.late}
-            </p>
-          </div>
+        )}
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={markAllPresent}
+            disabled={rows.length === 0 || isLocked}
+            className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 py-2 text-xs font-bold text-emerald-700 transition active:scale-[0.98] disabled:opacity-50 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-300"
+          >
+            <CheckCheck className="h-3.5 w-3.5" />
+            All Present
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSave()}
+            disabled={
+              saving ||
+              rows.length === 0 ||
+              isLocked ||
+              (Boolean(holiday) && !overrideHoliday)
+            }
+            className="nz-accent-btn relative inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2 text-xs font-bold shadow-sm disabled:opacity-60"
+          >
+            {saving ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Save className="h-3.5 w-3.5" />
+            )}
+            <span>
+              Save ({counts.marked}/{counts.total})
+            </span>
+          </button>
+          {isDirty && !isLocked && (
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300 bg-amber-100 px-2 py-1 text-[10px] font-extrabold text-amber-800 dark:border-amber-700 dark:bg-amber-950/80 dark:text-amber-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+              Unsaved
+            </span>
+          )}
         </div>
-      )}
+      </div>
 
       {error && (
         <div className="flex items-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
@@ -561,37 +606,6 @@ export default function TeacherAttendancePage() {
           </button>
         </div>
       )}
-
-      {/* Action Buttons */}
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={markAllPresent}
-          disabled={rows.length === 0 || isLocked}
-          className="inline-flex flex-1 items-center justify-center gap-1 rounded-xl border border-emerald-200 bg-emerald-50 py-2.5 text-xs font-bold text-emerald-700 active:scale-[0.98] disabled:opacity-50 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300"
-        >
-          <CheckCheck className="h-3.5 w-3.5" />
-          All Present
-        </button>
-        <button
-          type="button"
-          onClick={() => void handleSave()}
-          disabled={
-            saving ||
-            rows.length === 0 ||
-            isLocked ||
-            (Boolean(holiday) && !overrideHoliday)
-          }
-          className="nz-accent-btn inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl py-2.5 text-xs font-bold shadow-sm disabled:opacity-60"
-        >
-          {saving ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Save className="h-3.5 w-3.5" />
-          )}
-          Save ({counts.marked}/{counts.total})
-        </button>
-      </div>
 
       {/* Instant Student Search Bar */}
       {rows.length > 0 && (

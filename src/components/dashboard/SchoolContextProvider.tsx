@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+import { useTheme } from "@/components/theme/ThemeProvider";
 import {
   getCachedOfflineAuth,
   saveCachedOfflineAuth,
@@ -42,6 +43,7 @@ export function SchoolContextProvider({
   children,
 }: SchoolContextProviderProps) {
   const router = useRouter();
+  const { hydrateFromSchoolSettings } = useTheme();
   const [school, setSchool] = useState<SchoolDetails>(initialContext.school);
   const [profile, setProfile] = useState(initialContext.profile);
   const [settings, setSettings] = useState<SchoolSettingsRecord | null>(
@@ -53,6 +55,13 @@ export function SchoolContextProvider({
   const [activeSessionId, setActiveSessionIdState] = useState<string | null>(
     initialContext.activeSessionId
   );
+
+  // Inherit school_settings.ui_preferences on fresh devices with no local override yet
+  useEffect(() => {
+    if (initialContext.settings?.ui_preferences) {
+      hydrateFromSchoolSettings(initialContext.settings.ui_preferences);
+    }
+  }, [initialContext.settings?.ui_preferences, hydrateFromSchoolSettings]);
 
   // When online SSR loaded the real school context, persist minimal non-secret
   // identity for offline Dexie scoping. When SSR rendered offline fallback,

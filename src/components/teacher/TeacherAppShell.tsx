@@ -16,6 +16,7 @@ import {
   BookOpenText,
   ClipboardCheck,
   ClipboardList,
+  FileText,
   Home,
   Plus,
   User,
@@ -51,24 +52,35 @@ const FAB_ITEMS = [
     href: "/teacher/attendance",
     icon: ClipboardCheck,
     color: "bg-sky-50 text-sky-600",
+    span: "",
   },
   {
     label: "Add Daily Logbook",
     href: "/teacher/diary?tab=logbook",
     icon: ClipboardList,
     color: "bg-emerald-50 text-emerald-600",
+    span: "",
   },
   {
     label: "Enter Exam Marks",
     href: "/teacher/marks",
     icon: Award,
     color: "bg-amber-50 text-amber-600",
+    span: "",
   },
   {
     label: "Post Class Notice",
     href: "/teacher/diary?tab=notices",
     icon: Bell,
     color: "bg-rose-50 text-rose-600",
+    span: "",
+  },
+  {
+    label: "Question Paper",
+    href: "/teacher/papers",
+    icon: FileText,
+    color: "bg-violet-50 text-violet-600",
+    span: "col-span-2",
   },
 ];
 
@@ -173,6 +185,7 @@ export function TeacherAppShell({
     exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
   const isPrintIsolated = pathname.startsWith("/teacher/report-cards");
+  const isWideTeacherPage = pathname.startsWith("/teacher/papers");
 
   return (
     <TeacherCtx.Provider
@@ -192,9 +205,13 @@ export function TeacherAppShell({
         </div>
       ) : (
       <div className="min-h-screen bg-[#F5F7FF] dark:bg-[#0B1120] print:bg-white">
-        <div className="mx-auto flex min-h-screen w-full max-w-lg flex-col bg-[#F5F7FF] dark:bg-[#0B1120] sm:shadow-2xl sm:shadow-slate-950/10 print:max-w-none print:bg-white print:shadow-none">
+        <div
+          className={`mx-auto flex min-h-screen w-full flex-col bg-[#F5F7FF] dark:bg-[#0B1120] sm:shadow-2xl sm:shadow-slate-950/10 print:max-w-none print:bg-white print:shadow-none ${
+            isWideTeacherPage ? "max-w-5xl" : "max-w-lg"
+          }`}
+        >
           {/* Clean Airy Native Header */}
-          <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-[#F5F7FF]/90 px-4 pb-2.5 pt-3.5 backdrop-blur-lg dark:bg-[#0B1120]/90 print:hidden">
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 bg-[#F5F7FF]/95 px-4 backdrop-blur-lg dark:bg-[#0B1120]/95 print:hidden">
             <div className="min-w-0">
               <p className="truncate text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
                 {getIstGreeting()}, {firstName}
@@ -270,7 +287,7 @@ export function TeacherAppShell({
                         key={item.label}
                         href={item.href}
                         onClick={() => setFabOpen(false)}
-                        className="flex items-center gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-xs font-bold text-slate-800 transition hover:bg-indigo-50 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-100"
+                        className={`flex items-center gap-2.5 rounded-2xl border border-slate-100 bg-slate-50/80 p-3 text-xs font-bold text-slate-800 transition hover:bg-indigo-50 dark:border-slate-800 dark:bg-slate-800/70 dark:text-slate-100 ${item.span}`}
                       >
                         <span
                           className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${item.color}`}

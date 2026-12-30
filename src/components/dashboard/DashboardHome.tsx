@@ -130,11 +130,22 @@ export function DashboardHome() {
     profile.role === "teacher";
 
   const activeStudents = stats?.activeStudents ?? 0;
-  const maxStudents = stats?.maxStudents ?? school.max_students;
-  const quotaPct =
-    maxStudents > 0
-      ? Math.min(100, Math.round((activeStudents / maxStudents) * 100))
-      : 0;
+  const studentBreakdown = stats?.studentsBreakdown;
+  const boysCount = studentBreakdown?.boys ?? 0;
+  const girlsCount = studentBreakdown?.girls ?? 0;
+  const tcIssuedCount = studentBreakdown?.tcIssued ?? 0;
+  const discontinuedCount = studentBreakdown?.discontinued ?? 0;
+  const totalEnrolledCount =
+    studentBreakdown?.totalEnrolled ??
+    activeStudents + (stats?.tcDiscontinuedCount ?? 0);
+  const studentTeacherRatio =
+    stats && stats.teachersCount > 0
+      ? Math.round(activeStudents / stats.teachersCount)
+      : null;
+  const avgClassStrength =
+    stats && stats.classesCount > 0
+      ? Math.round(activeStudents / stats.classesCount)
+      : null;
 
   const logoUploaded = Boolean(school.logo_url);
   const addressAndTimingsDone = Boolean(
@@ -289,255 +300,371 @@ export function DashboardHome() {
         />
       )}
 
-      {/* Uniform Monochrome Bento KPI Grid */}
-      <section className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
-        {/* 1. Today's Collection */}
-        <Link
-          href="/dashboard/fees"
-          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
-              Today&apos;s Fees
-            </span>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-              <IndianRupee className="h-4 w-4 stroke-[1.75]" />
-            </span>
-          </div>
-          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
-            {statsInitialLoading ? (
-              <SkeletonBar className="h-7 w-28" />
-            ) : statsFailedNoData ? (
-              "—"
-            ) : (
-              formatINR(stats?.fees.todayCollection ?? 0)
-            )}
-          </p>
-          <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            {statsInitialLoading ? (
-              <SkeletonBar className="h-3 w-20" />
-            ) : statsFailedNoData ? (
-              "Mo: —"
-            ) : (
-              `Mo: ${formatINR(stats?.fees.monthCollection ?? 0)}`
-            )}
-          </span>
-        </Link>
-
-        {/* 2. Active Students */}
+      {/* Actionable Flowora-Inspired Bento KPI Grid */}
+      <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+        {/* 1. STUDENTS */}
         <Link
           href="/dashboard/students"
-          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
+          className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
-              Students
-            </span>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-              <GraduationCap className="h-4 w-4 stroke-[1.75]" />
-            </span>
+          <span
+            aria-hidden="true"
+            className="nz-kpi-hairline absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-indigo-500 to-blue-500"
+          />
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
+                Students
+              </span>
+              <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-indigo-200/70 bg-indigo-50 text-indigo-600 dark:border-indigo-500/25 dark:bg-indigo-500/15 dark:text-indigo-400">
+                <GraduationCap className="h-4 w-4 stroke-[2]" />
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-2">
+              <p className="text-2xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-[#F5F5F5]">
+                {statsInitialLoading ? (
+                  <SkeletonBar className="h-7 w-20" />
+                ) : statsFailedNoData ? (
+                  "—"
+                ) : (
+                  activeStudents.toLocaleString("en-IN")
+                )}
+              </p>
+              <span className="text-[11px] font-medium text-[#64748B] dark:text-[#A1A1AA]">
+                Active
+              </span>
+            </div>
           </div>
-          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
+          <div className="mt-3 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-[var(--border)] pt-2.5 text-[11px] tabular-nums text-[#475569] dark:text-[#A1A1AA]">
             {statsInitialLoading ? (
-              <SkeletonBar className="h-7 w-20" />
+              <SkeletonBar className="h-3.5 w-full" />
             ) : statsFailedNoData ? (
-              "—"
+              <span>Breakdown unavailable</span>
             ) : (
-              activeStudents.toLocaleString("en-IN")
+              <>
+                <span className="font-medium text-[#0F172A] dark:text-[#E5E5E5]">
+                  B: {boysCount.toLocaleString("en-IN")} / G:{" "}
+                  {girlsCount.toLocaleString("en-IN")}
+                </span>
+                <span className="text-[#CBD5E1] dark:text-[#3F3F46]">·</span>
+                <span>TC ({tcIssuedCount.toLocaleString("en-IN")})</span>
+                <span className="text-[#CBD5E1] dark:text-[#3F3F46]">·</span>
+                <span>Enrolled {totalEnrolledCount.toLocaleString("en-IN")}</span>
+              </>
             )}
-          </p>
-          <span className="mt-2 inline-flex rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
-            {statsInitialLoading ? (
-              <SkeletonBar className="h-3 w-16" />
-            ) : statsFailedNoData ? (
-              "—"
-            ) : (
-              `${quotaPct}% of ${maxStudents}`
-            )}
-          </span>
+          </div>
         </Link>
 
-        {/* 3. Pending Fees */}
+        {/* 2. PENDING FEES */}
         <Link
           href="/dashboard/fees?tab=defaulters"
-          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
+          className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
-              Pending Fees
-            </span>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-              <IndianRupee className="h-4 w-4 stroke-[1.75]" />
-            </span>
+          <span
+            aria-hidden="true"
+            className="nz-kpi-hairline absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-rose-500 to-amber-500"
+          />
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
+                Pending Fees
+              </span>
+              <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-200/70 bg-rose-50 text-rose-600 dark:border-rose-500/25 dark:bg-rose-500/15 dark:text-rose-400">
+                <AlertTriangle className="h-4 w-4 stroke-[2]" />
+              </span>
+            </div>
+            <div className="mt-2.5 flex items-baseline gap-2">
+              <p className="text-2xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-[#F5F5F5]">
+                {statsInitialLoading ? (
+                  <SkeletonBar className="h-7 w-28" />
+                ) : statsFailedNoData ? (
+                  "—"
+                ) : (
+                  formatINR(stats?.fees.pendingFees ?? 0)
+                )}
+              </p>
+            </div>
           </div>
-          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
+          <div className="mt-3 space-y-1 border-t border-[var(--border)] pt-2.5 text-[11px] tabular-nums text-[#475569] dark:text-[#A1A1AA]">
             {statsInitialLoading ? (
-              <SkeletonBar className="h-7 w-28" />
+              <SkeletonBar className="h-3.5 w-full" />
             ) : statsFailedNoData ? (
-              "—"
+              <span>Breakdown unavailable</span>
             ) : (
-              formatINR(stats?.fees.pendingFees ?? 0)
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1 font-semibold text-rose-700 dark:text-rose-400">
+                    <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                    {(stats?.fees.defaultersCount ?? stats?.redFlags.overdueDefaultersCount ?? 0).toLocaleString("en-IN")} Defaulters
+                  </span>
+                  <span className="text-amber-700 dark:text-amber-400">
+                    Old: {formatINR(stats?.fees.oldArrearsPending ?? 0)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-[10.5px] text-[#64748B] dark:text-[#A1A1AA]">
+                  <span>
+                    Current Session:{" "}
+                    <strong className="font-semibold text-[#0F172A] dark:text-[#E5E5E5]">
+                      {formatINR(
+                        stats?.fees.currentSessionPending ??
+                          stats?.fees.pendingFees ??
+                          0
+                      )}
+                    </strong>
+                  </span>
+                  <ArrowRight className="h-3 w-3 opacity-60 transition-transform group-hover:translate-x-0.5" />
+                </div>
+              </>
             )}
-          </p>
-          <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium text-rose-700 dark:text-rose-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
-            Defaulters <ArrowRight className="h-2.5 w-2.5" />
-          </span>
+          </div>
         </Link>
 
-        {/* 4. Attendance */}
+        {/* 3. TODAY'S FEES */}
+        <Link
+          href="/dashboard/fees"
+          className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
+        >
+          <span
+            aria-hidden="true"
+            className="nz-kpi-hairline absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-emerald-500 to-teal-500"
+          />
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
+                Today&apos;s Fees
+              </span>
+              <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200/70 bg-emerald-50 text-emerald-600 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400">
+                <IndianRupee className="h-4 w-4 stroke-[2]" />
+              </span>
+            </div>
+            <p className="mt-2.5 text-2xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-[#F5F5F5]">
+              {statsInitialLoading ? (
+                <SkeletonBar className="h-7 w-28" />
+              ) : statsFailedNoData ? (
+                "—"
+              ) : (
+                formatINR(stats?.fees.todayCollection ?? 0)
+              )}
+            </p>
+          </div>
+          <div className="mt-3 space-y-1 border-t border-[var(--border)] pt-2.5 text-[11px] tabular-nums text-[#475569] dark:text-[#A1A1AA]">
+            {statsInitialLoading ? (
+              <SkeletonBar className="h-3.5 w-full" />
+            ) : statsFailedNoData ? (
+              <span>Breakdown unavailable</span>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span>
+                    Cash:{" "}
+                    <strong className="font-semibold text-emerald-700 dark:text-emerald-400">
+                      {formatINR(stats?.fees.todayCash ?? 0)}
+                    </strong>
+                  </span>
+                  <span>
+                    Online:{" "}
+                    <strong className="font-semibold text-indigo-700 dark:text-indigo-400">
+                      {formatINR(stats?.fees.todayOnline ?? 0)}
+                    </strong>
+                  </span>
+                </div>
+                <div className="text-[10.5px] text-[#64748B] dark:text-[#A1A1AA]">
+                  This Month:{" "}
+                  <strong className="font-semibold text-[#0F172A] dark:text-[#E5E5E5]">
+                    {formatINR(stats?.fees.monthCollection ?? 0)}
+                  </strong>
+                </div>
+              </>
+            )}
+          </div>
+        </Link>
+
+        {/* 4. ATTENDANCE */}
         <Link
           href="/dashboard/attendance"
-          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
+          className="group relative flex flex-col justify-between overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow,transform] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
-              Attendance
-            </span>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-              <ClipboardCheck className="h-4 w-4 stroke-[1.75]" />
-            </span>
+          <span
+            aria-hidden="true"
+            className="nz-kpi-hairline absolute inset-x-0 top-0 h-[3px] bg-gradient-to-r from-sky-500 to-indigo-500"
+          />
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
+                Attendance
+              </span>
+              <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-200/70 bg-sky-50 text-sky-600 dark:border-sky-500/25 dark:bg-sky-500/15 dark:text-sky-400">
+                <ClipboardCheck className="h-4 w-4 stroke-[2]" />
+              </span>
+            </div>
+            <p className="mt-2.5 text-2xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-[#F5F5F5]">
+              {statsInitialLoading ? (
+                <SkeletonBar className="h-7 w-16" />
+              ) : stats && stats.attendance.studentAttendancePct !== null ? (
+                `${stats.attendance.studentAttendancePct}%`
+              ) : (
+                "—"
+              )}
+            </p>
           </div>
-          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
+          <div className="mt-3 space-y-1 border-t border-[var(--border)] pt-2.5 text-[11px] tabular-nums text-[#475569] dark:text-[#A1A1AA]">
             {statsInitialLoading ? (
-              <SkeletonBar className="h-7 w-16" />
-            ) : stats && stats.attendance.studentAttendancePct !== null ? (
-              `${stats.attendance.studentAttendancePct}%`
-            ) : (
-              "—"
-            )}
-          </p>
-          <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            {statsInitialLoading ? (
-              <SkeletonBar className="h-3 w-20" />
+              <SkeletonBar className="h-3.5 w-full" />
             ) : !stats ? (
-              "—"
+              <span>Breakdown unavailable</span>
             ) : (
-              `${stats.attendance.classesMarked}/${stats.attendance.totalClasses ?? stats.classesCount} marked`
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-medium text-[#0F172A] dark:text-[#E5E5E5]">
+                    Classes: {stats.attendance.classesMarked}/
+                    {stats.attendance.totalClasses ?? stats.classesCount}
+                  </span>
+                  <span className="text-[10.5px] text-[#64748B] dark:text-[#A1A1AA]">
+                    marked
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-[10.5px]">
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                    P: {stats.attendance.presentStudents.toLocaleString("en-IN")}
+                  </span>
+                  <span className="text-[#CBD5E1] dark:text-[#3F3F46]">·</span>
+                  <span className="font-semibold text-rose-700 dark:text-rose-400">
+                    A: {stats.attendance.absentStudents.toLocaleString("en-IN")}
+                  </span>
+                </div>
+              </>
             )}
-          </span>
+          </div>
         </Link>
 
         {/* 5. Teachers */}
         <Link
           href="/dashboard/teachers"
-          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
+          className="group relative flex items-center justify-between gap-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)]"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
               Teachers
             </span>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-              <Users className="h-4 w-4 stroke-[1.75]" />
-            </span>
+            <p className="mt-1 text-xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-[#F5F5F5]">
+              {statsInitialLoading ? (
+                <SkeletonBar className="h-6 w-12" />
+              ) : !stats ? (
+                "—"
+              ) : (
+                stats.teachersCount.toLocaleString("en-IN")
+              )}
+            </p>
+            <p className="mt-1 text-[11px] tabular-nums text-[#64748B] dark:text-[#A1A1AA]">
+              {studentTeacherRatio !== null
+                ? `Ratio ${studentTeacherRatio}:1 students`
+                : "Active faculty"}
+            </p>
           </div>
-          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
-            {statsInitialLoading ? (
-              <SkeletonBar className="h-7 w-14" />
-            ) : !stats ? (
-              "—"
-            ) : (
-              stats.teachersCount.toLocaleString("en-IN")
-            )}
-          </p>
-          <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium text-[#52525B] dark:text-[#A1A1AA]">
-            Faculty <ArrowRight className="h-2.5 w-2.5" />
+          <span className="nz-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-200/70 bg-violet-50 text-violet-600 dark:border-violet-500/25 dark:bg-violet-500/15 dark:text-violet-400">
+            <Users className="h-5 w-5 stroke-[1.85]" />
           </span>
         </Link>
 
         {/* 6. Staff Present Today */}
         <Link
           href="/dashboard/attendance?tab=staff"
-          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
+          className="group relative flex items-center justify-between gap-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)]"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
               Staff Today
             </span>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-              <UserCheck className="h-4 w-4 stroke-[1.75]" />
-            </span>
+            <p className="mt-1 text-xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-[#F5F5F5]">
+              {statsInitialLoading ? (
+                <SkeletonBar className="h-6 w-16" />
+              ) : !stats ? (
+                "—"
+              ) : stats.attendance.staffMarked ? (
+                `${stats.attendance.staffPresent}/${stats.attendance.totalTeachers}`
+              ) : (
+                `0/${stats.teachersCount}`
+              )}
+            </p>
+            <p className="mt-1 text-[11px] tabular-nums text-[#64748B] dark:text-[#A1A1AA]">
+              {statsInitialLoading ? (
+                <SkeletonBar className="h-3 w-16" />
+              ) : !stats ? (
+                "—"
+              ) : stats.attendance.staffAbsent + stats.attendance.staffOnLeave >
+                0 ? (
+                `${stats.attendance.staffAbsent} absent · ${stats.attendance.staffOnLeave} leave`
+              ) : stats.attendance.staffMarked ? (
+                "All present today"
+              ) : (
+                "Pending mark"
+              )}
+            </p>
           </div>
-          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
-            {statsInitialLoading ? (
-              <SkeletonBar className="h-7 w-16" />
-            ) : !stats ? (
-              "—"
-            ) : stats.attendance.staffMarked ? (
-              `${stats.attendance.staffPresent}/${stats.attendance.totalTeachers}`
-            ) : (
-              `0/${stats.teachersCount}`
-            )}
-          </p>
-          <span className="mt-2 inline-flex rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
-            {statsInitialLoading ? (
-              <SkeletonBar className="h-3 w-16" />
-            ) : !stats ? (
-              "—"
-            ) : stats.attendance.staffAbsent + stats.attendance.staffOnLeave >
-              0 ? (
-              `${stats.attendance.staffAbsent + stats.attendance.staffOnLeave} absent`
-            ) : stats.attendance.staffMarked ? (
-              "All present"
-            ) : (
-              "Unmarked"
-            )}
+          <span className="nz-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-teal-200/70 bg-teal-50 text-teal-600 dark:border-teal-500/25 dark:bg-teal-500/15 dark:text-teal-400">
+            <UserCheck className="h-5 w-5 stroke-[1.85]" />
           </span>
         </Link>
 
         {/* 7. Active Classes */}
         <Link
           href="/dashboard/classes"
-          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
+          className="group relative flex items-center justify-between gap-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)]"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
               Classes
             </span>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-              <Layers className="h-4 w-4 stroke-[1.75]" />
-            </span>
+            <p className="mt-1 text-xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-[#F5F5F5]">
+              {statsInitialLoading ? (
+                <SkeletonBar className="h-6 w-12" />
+              ) : !stats ? (
+                "—"
+              ) : (
+                stats.classesCount.toLocaleString("en-IN")
+              )}
+            </p>
+            <p className="mt-1 text-[11px] tabular-nums text-[#64748B] dark:text-[#A1A1AA]">
+              {avgClassStrength !== null
+                ? `Avg ${avgClassStrength} / section`
+                : "Active sections"}
+            </p>
           </div>
-          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
-            {statsInitialLoading ? (
-              <SkeletonBar className="h-7 w-14" />
-            ) : !stats ? (
-              "—"
-            ) : (
-              stats.classesCount.toLocaleString("en-IN")
-            )}
-          </p>
-          <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium text-[#52525B] dark:text-[#A1A1AA]">
-            Sections <ArrowRight className="h-2.5 w-2.5" />
+          <span className="nz-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-200/70 bg-blue-50 text-blue-600 dark:border-blue-500/25 dark:bg-blue-500/15 dark:text-blue-400">
+            <Layers className="h-5 w-5 stroke-[1.85]" />
           </span>
         </Link>
 
         {/* 8. TC / Alumni */}
         <Link
           href="/dashboard/tc"
-          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
+          className="group relative flex items-center justify-between gap-3 overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)]"
         >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
+          <div className="min-w-0">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
               TC / Alumni
             </span>
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-              <UserMinus className="h-4 w-4 stroke-[1.75]" />
-            </span>
+            <p className="mt-1 text-xl font-bold tracking-tight tabular-nums text-[#0F172A] dark:text-[#F5F5F5]">
+              {statsInitialLoading ? (
+                <SkeletonBar className="h-6 w-12" />
+              ) : !stats ? (
+                "—"
+              ) : (
+                stats.tcDiscontinuedCount.toLocaleString("en-IN")
+              )}
+            </p>
+            <p className="mt-1 text-[11px] tabular-nums text-[#64748B] dark:text-[#A1A1AA]">
+              {statsInitialLoading ? (
+                <SkeletonBar className="h-3 w-20" />
+              ) : studentBreakdown ? (
+                `${tcIssuedCount} TC · ${discontinuedCount} left`
+              ) : (
+                "Certificates & exits"
+              )}
+            </p>
           </div>
-          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
-            {statsInitialLoading ? (
-              <SkeletonBar className="h-7 w-14" />
-            ) : !stats ? (
-              "—"
-            ) : (
-              stats.tcDiscontinuedCount.toLocaleString("en-IN")
-            )}
-          </p>
-          <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium text-[#52525B] dark:text-[#A1A1AA]">
-            Certificates <ArrowRight className="h-2.5 w-2.5" />
+          <span className="nz-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-200/70 bg-amber-50 text-amber-600 dark:border-amber-500/25 dark:bg-amber-500/15 dark:text-amber-400">
+            <UserMinus className="h-5 w-5 stroke-[1.85]" />
           </span>
         </Link>
       </section>
@@ -619,8 +746,8 @@ export function DashboardHome() {
       {/* Exams Compact Bar */}
       <section className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3.5 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-            <Award className="h-4 w-4 stroke-[1.75]" />
+          <span className="nz-icon-well flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet-200/70 bg-violet-50 text-violet-600 dark:border-violet-500/25 dark:bg-violet-500/15 dark:text-violet-400">
+            <Award className="h-4 w-4 stroke-[1.9]" />
           </span>
           <div>
             <p className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
@@ -649,8 +776,8 @@ export function DashboardHome() {
             <div className="flex items-center gap-2">
               <div className="h-1.5 w-24 overflow-hidden rounded-full bg-[var(--surface-subtle)] dark:bg-[#262626]">
                 <div
-                  className="h-full rounded-full bg-[#171717] transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#F5F5F5]"
-                  style={{ width: `${examPct}%` }}
+                  className="h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                  style={{ width: `${examPct}%`, backgroundColor: "var(--accent)" }}
                 />
               </div>
               <span className="font-mono text-xs font-semibold tabular-nums text-[#171717] dark:text-[#F5F5F5]">

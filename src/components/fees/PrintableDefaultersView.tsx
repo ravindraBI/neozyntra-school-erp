@@ -94,7 +94,10 @@ export function PrintableDefaultersView({
       `}</style>
 
       {/* Toolbar (hidden when printing) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs print:hidden">
+      <div
+        data-app-chrome="true"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs print:hidden"
+      >
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/dashboard/fees"
@@ -188,7 +191,16 @@ export function PrintableDefaultersView({
           <span>{error.message || "Failed to load defaulter sheet."}</span>
         </div>
       ) : (
-        <div className="rounded-xl border border-slate-300 bg-white p-5 text-slate-900 shadow-xs print:border-0 print:p-0 print:shadow-none">
+        <div
+          className="print-paper rounded-xl border border-slate-300 bg-white p-5 text-slate-900 shadow-lg print:border-0 print:p-0 print:shadow-none"
+          style={{
+            backgroundColor: "#ffffff",
+            color: "#0f172a",
+            colorScheme: "light",
+            WebkitPrintColorAdjust: "exact",
+            printColorAdjust: "exact",
+          }}
+        >
           {/* Official Print Header */}
           <div className="flex items-start justify-between gap-4 border-b-2 border-slate-900 pb-3">
             <div className="flex items-center gap-3">

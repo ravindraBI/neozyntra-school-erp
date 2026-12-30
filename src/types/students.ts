@@ -349,8 +349,22 @@ export interface DashboardStatsResponse {
   };
   fees: {
     todayCollection: number;
+    todayCash?: number;
+    todayOnline?: number;
     monthCollection: number;
     pendingFees: number;
+    oldArrearsPending?: number;
+    currentSessionPending?: number;
+    defaultersCount?: number;
+  };
+  studentsBreakdown?: {
+    active: number;
+    boys: number;
+    girls: number;
+    other: number;
+    tcIssued: number;
+    discontinued: number;
+    totalEnrolled: number;
   };
   attendance: {
     date: string;

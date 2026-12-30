@@ -67,9 +67,16 @@ function ReceiptCopyCard({
 
   return (
     <div
-      className={`relative overflow-hidden border border-slate-300 bg-white text-slate-900 break-inside-avoid ${
+      className={`print-paper relative overflow-hidden border border-slate-300 bg-white text-slate-900 break-inside-avoid ${
         compact ? "mx-auto w-[80mm] p-3 text-[10px]" : "p-5 text-[11px]"
       }`}
+      style={{
+        backgroundColor: "#ffffff",
+        color: "#0f172a",
+        colorScheme: "light",
+        WebkitPrintColorAdjust: "exact",
+        printColorAdjust: "exact",
+      }}
     >
       {/* Status Watermarks */}
       {(isCancelled || isRefunded) && (
@@ -563,7 +570,10 @@ export function PrintableReceiptView({ receiptId }: { receiptId: string }) {
       `}</style>
 
       {/* Action Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs print:hidden">
+      <div
+        data-app-chrome="true"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs print:hidden"
+      >
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/dashboard/fees?tab=receipts"

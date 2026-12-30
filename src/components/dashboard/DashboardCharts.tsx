@@ -15,6 +15,7 @@ import {
   YAxis,
 } from "recharts";
 import { ArrowRight, IndianRupee, TrendingUp } from "lucide-react";
+import { useTheme } from "@/components/theme/ThemeProvider";
 import {
   InlineErrorState,
   SkeletonBar,
@@ -51,6 +52,7 @@ export function DashboardCharts({
   onRetry,
 }: DashboardChartsProps) {
   const [mounted, setMounted] = useState(false);
+  const { accentHex, resolvedTheme } = useTheme();
 
   useEffect(() => {
     setMounted(true);
@@ -59,6 +61,7 @@ export function DashboardCharts({
   const hasAnalytics = Boolean(analytics);
   const feeTrend = analytics?.feeTrend ?? [];
   const hasFeeActivity = feeTrend.some((d) => d.total > 0);
+  const trackColor = resolvedTheme === "dark" ? "#262626" : "#E2E8F0";
 
   const recovery = analytics?.feeRecovery ?? {
     totalBilled: 0,
@@ -73,16 +76,16 @@ export function DashboardCharts({
         { name: "Collected", value: recovery.totalCollected, color: "#10B981" },
         { name: "Pending", value: recovery.totalPending, color: "#F43F5E" },
       ]
-    : [{ name: "No Dues", value: 1, color: "#E2E8F0" }];
+    : [{ name: "No Dues", value: 1, color: trackColor }];
 
   const hasAttToday = attendancePctToday !== null;
   const attValue = hasAttToday ? Math.min(100, Math.max(0, attendancePctToday)) : 0;
   const attDonut = hasAttToday
     ? [
-        { name: "Present", value: attValue, color: "#3B5BFD" },
-        { name: "Absent/Other", value: Math.max(0, 100 - attValue), color: "#E2E8F0" },
+        { name: "Present", value: attValue, color: accentHex },
+        { name: "Absent/Other", value: Math.max(0, 100 - attValue), color: trackColor },
       ]
-    : [{ name: "Unmarked", value: 1, color: "#E2E8F0" }];
+    : [{ name: "Unmarked", value: 1, color: trackColor }];
 
   return (
     <section className="grid gap-4 lg:grid-cols-12">
@@ -91,8 +94,8 @@ export function DashboardCharts({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-                <TrendingUp className="h-4 w-4 stroke-[1.75]" />
+              <span className="nz-icon-well flex h-7 w-7 items-center justify-center rounded-lg border border-indigo-200/70 bg-indigo-50 text-indigo-600 dark:border-indigo-500/25 dark:bg-indigo-500/15 dark:text-indigo-400">
+                <TrendingUp className="h-4 w-4 stroke-[1.9]" />
               </span>
               <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
                 Fee Collection Trend
@@ -107,7 +110,10 @@ export function DashboardCharts({
           </div>
           <div className="flex items-center gap-3 text-[11px] font-medium text-[#52525B] dark:text-[#A1A1AA]">
             <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full bg-[#3B5BFD]" />
+              <span
+                className="h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: accentHex }}
+              />
               Digital
             </span>
             <span className="inline-flex items-center gap-1.5">
@@ -169,8 +175,8 @@ export function DashboardCharts({
               >
                 <defs>
                   <linearGradient id="gradDigitalS5" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3B5BFD" stopOpacity={0.32} />
-                    <stop offset="95%" stopColor="#3B5BFD" stopOpacity={0.02} />
+                    <stop offset="5%" stopColor={accentHex} stopOpacity={0.32} />
+                    <stop offset="95%" stopColor={accentHex} stopOpacity={0.02} />
                   </linearGradient>
                   <linearGradient id="gradCashS5" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#10B981" stopOpacity={0.28} />
@@ -227,7 +233,7 @@ export function DashboardCharts({
                   type="monotone"
                   dataKey="digital"
                   stackId="1"
-                  stroke="#3B5BFD"
+                  stroke={accentHex}
                   strokeWidth={2.2}
                   fill="url(#gradDigitalS5)"
                 />
@@ -295,7 +301,7 @@ export function DashboardCharts({
                     <span className="h-2 w-2 rounded-full bg-emerald-500" />
                     Collected
                   </span>
-                  <span className="font-bold text-emerald-700">
+                  <span className="font-bold text-emerald-700 dark:text-emerald-400">
                     {formatINR(recovery.totalCollected)}
                   </span>
                 </div>
@@ -304,7 +310,7 @@ export function DashboardCharts({
                     <span className="h-2 w-2 rounded-full bg-rose-500" />
                     Pending
                   </span>
-                  <span className="font-bold text-rose-600">
+                  <span className="font-bold text-rose-600 dark:text-rose-400">
                     {formatINR(recovery.totalPending)}
                   </span>
                 </div>
@@ -365,7 +371,7 @@ export function DashboardCharts({
                 </p>
                 <Link
                   href="/dashboard/attendance"
-                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#171717] hover:underline dark:text-[#F5F5F5]"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--accent-text)] hover:underline"
                 >
                   Open Attendance <ArrowRight className="h-3 w-3" />
                 </Link>

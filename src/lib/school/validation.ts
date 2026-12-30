@@ -151,6 +151,8 @@ export function validateSchoolSettingsPatch(
 
   if ("ui_preferences" in body && body.ui_preferences !== undefined) {
     settingsUpdates.ui_preferences = normalizeUiPreferences(body.ui_preferences);
+  } else if ("theme_config" in body && body.theme_config !== undefined) {
+    settingsUpdates.ui_preferences = normalizeUiPreferences(body.theme_config);
   }
 
   if ("whatsapp_templates" in body && body.whatsapp_templates !== undefined) {

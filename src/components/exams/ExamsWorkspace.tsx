@@ -7,21 +7,29 @@ import {
   CalendarDays,
   ClipboardEdit,
   FileText,
+  ScrollText,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import type { ExamsListResponse } from "@/types/exams";
 import { ExamScheduleTab } from "./ExamScheduleTab";
 import { ExamsStatusTab } from "./ExamsStatusTab";
 import { MarksEntryTab } from "./MarksEntryTab";
+import { QuestionPapersTab } from "./QuestionPapersTab";
 import { ResultsReportsTab } from "./ResultsReportsTab";
 
-export type ExamsTabKey = "exams" | "schedule" | "marks" | "reports";
+export type ExamsTabKey =
+  | "exams"
+  | "schedule"
+  | "marks"
+  | "reports"
+  | "papers";
 
 const TABS: { key: ExamsTabKey; label: string; icon: typeof Award }[] = [
   { key: "exams", label: "Exams & Status", icon: Award },
   { key: "schedule", label: "Exam Schedule (Date Sheet)", icon: CalendarDays },
   { key: "marks", label: "Fast Marks Entry", icon: ClipboardEdit },
   { key: "reports", label: "Hall Tickets & Report Cards", icon: FileText },
+  { key: "papers", label: "Question Papers", icon: ScrollText },
 ];
 
 interface ExamsWorkspaceProps {
@@ -186,6 +194,12 @@ export function ExamsWorkspace({
             onSelectExamId={setSelectedExamId}
             refreshToken={refreshToken}
           />
+        </div>
+      )}
+
+      {visitedTabs.has("papers") && (
+        <div className={activeTab === "papers" ? "" : "hidden"}>
+          <QuestionPapersTab />
         </div>
       )}
     </div>

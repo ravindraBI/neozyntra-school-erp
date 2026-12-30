@@ -38,17 +38,6 @@ interface FamilyAuthRow {
   portal_last_login: string | null;
 }
 
-interface StudentAuthRow {
-  id: string;
-  school_id: string;
-  family_id: string | null;
-  admission_no: string;
-  scholar_no: string | null;
-  full_name: string;
-  dob: string | null;
-  status: string;
-}
-
 export async function POST(request: Request) {
   let rawBody: unknown;
   try {
@@ -64,9 +53,16 @@ export async function POST(request: Request) {
   const mode = String(body.mode ?? "parent").trim().toLowerCase();
   const schoolCode = String(body.school_code ?? "").trim().toUpperCase();
 
-  if (mode !== "parent" && mode !== "student") {
+  if (mode === "student") {
     return NextResponse.json(
-      { error: "Login mode must be 'parent' or 'student'." },
+      { error: "Student login is disabled. Please sign in with Parent Portal." },
+      { status: 403 }
+    );
+  }
+
+  if (mode !== "parent") {
+    return NextResponse.json(
+      { error: "Only Parent Portal sign-in is supported." },
       { status: 400 }
     );
   }
@@ -311,133 +307,8 @@ export async function POST(request: Request) {
     return response;
   }
 
-  // Student Mode: school_code + scholar_or_admission_no + dob (YYYY-MM-DD)
-  const identifier = String(body.scholar_or_admission_no ?? "").trim();
-  const dob = String(body.dob ?? "").trim();
-
-  if (!identifier || identifier.length > 60) {
-    return NextResponse.json(
-      { error: "Please enter your Scholar No or Admission No." },
-      { status: 400 }
-    );
-  }
-  if (!isValidPortalDob(dob)) {
-    return NextResponse.json(
-      { error: "Please enter a valid Date of Birth (YYYY-MM-DD)." },
-      { status: 400 }
-    );
-  }
-
-  const escapedId = escapeLike(identifier);
-  const { data: matchedStudents, error: stuErr } = await supabaseAdmin
-    .from("students")
-    .select(
-      "id, school_id, family_id, admission_no, scholar_no, full_name, dob, status"
-    )
-    .eq("school_id", school.id)
-    .eq("status", "active")
-    .or(`admission_no.ilike.${escapedId},scholar_no.ilike.${escapedId}`)
-    .returns<StudentAuthRow[]>();
-
-  if (stuErr) {
-    return NextResponse.json(
-      { error: "Unable to verify student credentials right now." },
-      { status: 500 }
-    );
-  }
-
-  const matchedStudent = (matchedStudents ?? []).find((s) => {
-    const sDob = extractDateOnly(s.dob);
-    return sDob && safeCompareStrings(sDob, dob);
-  });
-
-  if (!matchedStudent) {
-    return NextResponse.json(
-      { error: "Invalid Scholar/Admission No or Date of Birth." },
-      { status: 401 }
-    );
-  }
-
-  if (!matchedStudent.family_id) {
-    return NextResponse.json(
-      {
-        error:
-          "Your student record is not yet linked to a family profile. Please contact the school office.",
-      },
-      { status: 403 }
-    );
-  }
-
-  const { data: family } = await supabaseAdmin
-    .from("families")
-    .select(
-      "id, family_code, father_name, mother_name, portal_enabled, portal_pin_hash"
-    )
-    .eq("id", matchedStudent.family_id)
-    .eq("school_id", school.id)
-    .maybeSingle<{
-      id: string;
-      family_code: string;
-      father_name: string;
-      mother_name: string | null;
-      portal_enabled: boolean | null;
-      portal_pin_hash: string | null;
-    }>();
-
-  if (!family) {
-    return NextResponse.json(
-      { error: "Linked family profile not found. Please contact school office." },
-      { status: 403 }
-    );
-  }
-  if (family.portal_enabled === false) {
-    return NextResponse.json(
-      {
-        error:
-          "Portal access is currently disabled for your family. Please contact the school office.",
-      },
-      { status: 403 }
-    );
-  }
-
-  const loaded = await loadPortalChildrenAndSession(
-    supabaseAdmin,
-    school.id,
-    family.id,
-    matchedStudent.id
+  return NextResponse.json(
+    { error: "Only Parent Portal sign-in is supported." },
+    { status: 400 }
   );
-
-  const nowIso = new Date().toISOString();
-  await supabaseAdmin
-    .from("families")
-    .update({ portal_last_login: nowIso })
-    .eq("id", family.id)
-    .eq("school_id", school.id);
-
-  const token = createPortalSessionToken({
-    schoolId: school.id,
-    familyId: family.id,
-    studentId: matchedStudent.id,
-    mode: "student",
-  });
-
-  const response = NextResponse.json(
-    {
-      ok: true,
-      mode: "student",
-      school: schoolBranding,
-      family: {
-        id: family.id,
-        family_code: family.family_code,
-        father_name: family.father_name,
-        mother_name: family.mother_name,
-        has_pin: Boolean(family.portal_pin_hash),
-        portal_last_login: nowIso,
-      },
-      children: loaded.children,
-    },
-    { status: 200 }
-  );
-  setPortalSessionCookie(response, token);
-  return response;
 }

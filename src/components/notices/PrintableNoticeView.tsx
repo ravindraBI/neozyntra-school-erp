@@ -140,7 +140,10 @@ export function PrintableNoticeView({ id }: { id: string }) {
       `}</style>
 
       {/* Sticky Non-Print Top Bar */}
-      <div className="sticky top-0 z-20 mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur print:hidden">
+      <div
+        data-app-chrome="true"
+        className="sticky top-0 z-20 mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-sm backdrop-blur print:hidden"
+      >
         <div className="flex items-center gap-2.5 min-w-0">
           <Link
             href="/dashboard/notices"
@@ -178,9 +181,12 @@ export function PrintableNoticeView({ id }: { id: string }) {
 
       {/* Forced-White A4 Letterhead Sheet */}
       <article
-        className="print-paper relative mx-auto w-full max-w-[210mm] rounded-lg border border-slate-200 bg-white text-slate-900 shadow-sm print:max-w-none print:rounded-none print:border-0 print:shadow-none"
+        className="print-paper relative mx-auto w-full max-w-[210mm] rounded-lg border border-slate-300 bg-white text-slate-900 shadow-lg print:max-w-none print:rounded-none print:border-0 print:shadow-none"
         style={{
           fontFamily: DEVANAGARI_FONT_STACK,
+          backgroundColor: "#ffffff",
+          color: "#0f172a",
+          colorScheme: "light",
           WebkitPrintColorAdjust: "exact",
           printColorAdjust: "exact",
         }}

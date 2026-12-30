@@ -203,10 +203,17 @@ export function PrintableHallTicketsView({
     return (
       <article
         key={st.student_id}
-        className={`flex h-full flex-col justify-between overflow-hidden rounded-md border-2 bg-white text-slate-900 ${
+        className={`print-paper flex h-full flex-col justify-between overflow-hidden rounded-md border-2 bg-white text-slate-900 ${
           compact ? "p-2" : "p-4"
         }`}
-        style={{ borderColor: config.accentColor }}
+        style={{
+          borderColor: config.accentColor,
+          backgroundColor: "#ffffff",
+          color: "#0f172a",
+          colorScheme: "light",
+          WebkitPrintColorAdjust: "exact",
+          printColorAdjust: "exact",
+        }}
       >
         <div>
           {/* Accent Header */}
@@ -661,10 +668,15 @@ export function PrintableHallTicketsView({
             return (
               <section
                 key={pageIdx}
-                className={`mx-auto grid w-full max-w-[210mm] grid-cols-1 gap-3 bg-white p-3 shadow-sm sm:grid-cols-2 print:h-[283mm] print:max-w-none print:grid-cols-2 print:grid-rows-2 print:gap-2.5 print:p-1 print:shadow-none ${
+                className={`print-paper mx-auto grid w-full max-w-[210mm] grid-cols-1 gap-3 border border-slate-300 bg-white p-3 text-slate-900 shadow-lg sm:grid-cols-2 print:h-[283mm] print:max-w-none print:grid-cols-2 print:grid-rows-2 print:gap-2.5 print:border-0 print:p-1 print:shadow-none ${
                   !isLastPage ? "break-after-page" : ""
                 }`}
-                style={{ pageBreakAfter: !isLastPage ? "always" : "auto" }}
+                style={{
+                  pageBreakAfter: !isLastPage ? "always" : "auto",
+                  backgroundColor: "#ffffff",
+                  color: "#0f172a",
+                  colorScheme: "light",
+                }}
               >
                 {group.map((st) => renderCard(st, true))}
               </section>
@@ -674,10 +686,15 @@ export function PrintableHallTicketsView({
           return (
             <section
               key={pageIdx}
-              className={`mx-auto flex w-full max-w-[210mm] flex-col justify-between bg-white p-4 shadow-sm print:min-h-[282mm] print:max-w-none print:p-2 print:shadow-none ${
+              className={`print-paper mx-auto flex w-full max-w-[210mm] flex-col justify-between border border-slate-300 bg-white p-4 text-slate-900 shadow-lg print:min-h-[282mm] print:max-w-none print:border-0 print:p-2 print:shadow-none ${
                 !isLastPage ? "break-after-page" : ""
               }`}
-              style={{ pageBreakAfter: !isLastPage ? "always" : "auto" }}
+              style={{
+                pageBreakAfter: !isLastPage ? "always" : "auto",
+                backgroundColor: "#ffffff",
+                color: "#0f172a",
+                colorScheme: "light",
+              }}
             >
               {group.map((st, idxInPair) => (
                 <div key={st.student_id}>

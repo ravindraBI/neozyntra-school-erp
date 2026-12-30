@@ -6,22 +6,28 @@ import {
   AlertCircle,
   Building2,
   CalendarRange,
+  Check,
   CheckCircle2,
   FileSpreadsheet,
   KeyRound,
+  Layers,
   Loader2,
   MessageCircle,
   Monitor,
   Moon,
   Palette,
+  PanelLeft,
   Plus,
   RotateCcw,
   Save,
   ScrollText,
   ShieldCheck,
   Sliders,
+  Sparkles,
+  Square,
   Sun,
   Trash2,
+  Type,
   Upload,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
@@ -48,9 +54,14 @@ import {
   ACCENT_SWATCHES,
   DEFAULT_ACADEMIC_RULES,
   DEFAULT_WHATSAPP_TEMPLATES,
+  FONT_OPTIONS,
   normalizeUiPreferences,
   normalizeWhatsAppTemplates,
   type AccentPreset,
+  type AppFontFamily,
+  type CardStyle,
+  type ColorVibrancy,
+  type SidebarTheme,
   type ThemeMode,
   type UiDensity,
   type WhatsAppTemplates,
@@ -92,8 +103,20 @@ export function SchoolSettingsView({
     updateSettings,
     updateSessions,
   } = useSchoolContext();
-  const { prefs, setTheme, setAccent, setDensity, applyPreferences } =
-    useTheme();
+  const {
+    prefs,
+    accentHex,
+    resolvedTheme,
+    setTheme,
+    setAccent,
+    setVibrancy,
+    setSidebarTheme,
+    setFontFamily,
+    setDensity,
+    setCardStyle,
+    applyPreferences,
+    resetPreferences,
+  } = useTheme();
 
   const isSchoolAdmin = profile.role === "school_admin";
   const [activeTab, setActiveTab] = useState<SettingsTabKey>(initialTab);
@@ -724,133 +747,549 @@ export function SchoolSettingsView({
         </div>
       )}
 
-      {/* TAB 2: Appearance & Theme */}
+      {/* TAB 2: Live Appearance & Theme Studio */}
       {activeTab === "appearance" && (
-        <div className="erp-card rounded-2xl p-5 space-y-6">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">Theme Mode</h2>
-            <p className="text-xs text-slate-500">
-              Updates instantly on this device and syncs school defaults when saved.
-            </p>
-            <div className="mt-3 grid grid-cols-3 gap-3">
-              {(
-                [
-                  { id: "light", label: "Light", icon: Sun, desc: "Crisp white workspace" },
-                  { id: "dark", label: "Dark", icon: Moon, desc: "Midnight slate canvas" },
-                  { id: "system", label: "System", icon: Monitor, desc: "Matches OS theme" },
-                ] as { id: ThemeMode; label: string; icon: typeof Sun; desc: string }[]
-              ).map((m) => {
-                const Icon = m.icon;
-                const active = prefs.theme === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() => setTheme(m.id)}
-                    className={`flex flex-col items-start rounded-xl border p-4 text-left transition-colors ${
-                      active
-                        ? "border-[#171717] bg-[var(--surface-muted)] ring-1 ring-[#171717]/15 dark:border-[#F5F5F5] dark:bg-[#1A1A1A] dark:ring-[#F5F5F5]/20"
-                        : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-hover)]"
-                    }`}
-                  >
-                    <Icon
-                      className={`h-5 w-5 stroke-[1.75] ${
-                        active
-                          ? "text-[#171717] dark:text-[#F5F5F5]"
-                          : "text-[#737373] dark:text-[#A1A1AA]"
-                      }`}
-                    />
-                    <span className="mt-2 text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
-                      {m.label}
-                    </span>
-                    <span className="text-[11px] text-[#737373] dark:text-[#A1A1AA]">{m.desc}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">
-              Brand Accent Color
-            </h2>
-            <div className="mt-3 flex flex-wrap gap-3">
-              {ACCENT_SWATCHES.map((s) => {
-                const active = prefs.accent === s.id;
-                return (
-                  <button
-                    key={s.id}
-                    type="button"
-                    onClick={() => setAccent(s.id as AccentPreset)}
-                    className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
-                      active
-                        ? "border-[#171717] bg-[var(--surface)] ring-1 ring-[#171717]/20 dark:border-[#F5F5F5] dark:bg-[#1A1A1A] dark:ring-[#F5F5F5]/20"
-                        : "border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--border-hover)]"
-                    }`}
-                  >
-                    <span
-                      className="h-4 w-4 rounded-full"
-                      style={{ backgroundColor: s.swatch }}
-                    />
-                    <span>{s.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">UI Density</h2>
-            <div className="mt-3 inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-1">
-              {(
-                [
-                  { id: "comfortable", label: "Comfortable" },
-                  { id: "compact", label: "Compact" },
-                ] as { id: UiDensity; label: string }[]
-              ).map((d) => (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => setDensity(d.id)}
-                  className={`rounded-md px-4 py-1.5 text-xs font-semibold transition-colors ${
-                    prefs.density === d.id
-                      ? "bg-[#171717] text-white dark:bg-[#F5F5F5] dark:text-[#0A0A0A]"
-                      : "text-slate-600"
-                  }`}
+        <div className="space-y-5">
+          {/* Live Interactive Mini Preview */}
+          <div className="erp-card overflow-hidden rounded-2xl">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] bg-[var(--surface-muted)] px-5 py-3">
+              <div className="flex items-center gap-2">
+                <span
+                  className="flex h-7 w-7 items-center justify-center rounded-lg"
+                  style={{
+                    backgroundColor: "var(--accent-soft)",
+                    color: "var(--accent-text)",
+                  }}
                 >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {isSchoolAdmin && (
-            <div className="flex justify-end border-t border-slate-100 pt-4">
+                  <Sparkles className="h-3.5 w-3.5" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+                    Live Appearance &amp; Theme Studio
+                  </h2>
+                  <p className="text-[11px] text-[#64748B] dark:text-[#A1A1AA]">
+                    Every change applies instantaneously across the entire Admin workspace.
+                  </p>
+                </div>
+              </div>
               <button
                 type="button"
-                disabled={isSaving}
-                onClick={() => {
-                  applyPreferences({
-                    theme: prefs.theme,
-                    accent: prefs.accent,
-                    density: prefs.density,
-                  });
-                  void patchSettings(
-                    { ui_preferences: prefs },
-                    "Appearance preferences synced to school settings."
-                  );
-                }}
-                className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm"
+                onClick={resetPreferences}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[#475569] hover:border-[var(--border-hover)] hover:text-[#0F172A] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
               >
-                {isSaving ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Save className="h-3.5 w-3.5" />
-                )}
-                Save Theme to School Settings
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset Defaults
               </button>
             </div>
-          )}
+
+            <div className="grid gap-4 bg-[var(--surface-canvas)] p-4 sm:grid-cols-12">
+              {/* Mini Sidebar Preview */}
+              <div
+                className={`hidden rounded-xl border p-3 sm:col-span-3 sm:block ${
+                  prefs.sidebarTheme === "dark"
+                    ? "border-slate-700 bg-[#0F172A] text-slate-200 dark:border-[#262626] dark:bg-[#121212]"
+                    : "border-[var(--border)] bg-[var(--surface)] text-[#0F172A]"
+                }`}
+              >
+                <div className="flex items-center gap-2 pb-2.5">
+                  <span
+                    className="h-6 w-6 rounded-md"
+                    style={{ backgroundColor: "var(--accent)" }}
+                  />
+                  <span className="text-xs font-semibold">NeoZyntra</span>
+                </div>
+                <div className="space-y-1 text-[11px]">
+                  <div
+                    className="flex items-center gap-2 rounded-md px-2 py-1.5 font-semibold"
+                    style={{
+                      backgroundColor:
+                        prefs.sidebarTheme === "dark"
+                          ? "color-mix(in srgb, var(--accent) 24%, transparent)"
+                          : "var(--accent-soft)",
+                      color:
+                        prefs.sidebarTheme === "dark"
+                          ? "#FFFFFF"
+                          : "var(--accent-text)",
+                    }}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: "var(--accent)" }}
+                    />
+                    Dashboard
+                  </div>
+                  <div className="flex items-center gap-2 px-2 py-1 opacity-75">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        prefs.vibrancy === "vibrant"
+                          ? "bg-emerald-500"
+                          : "bg-slate-400"
+                      }`}
+                    />
+                    Fees &amp; Receipts
+                  </div>
+                  <div className="flex items-center gap-2 px-2 py-1 opacity-75">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        prefs.vibrancy === "vibrant"
+                          ? "bg-indigo-500"
+                          : "bg-slate-400"
+                      }`}
+                    />
+                    Students
+                  </div>
+                </div>
+              </div>
+
+              {/* Mini Workspace Preview */}
+              <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-9">
+                <div className="erp-card relative flex-1 min-w-[200px] overflow-hidden rounded-xl p-3.5">
+                  <span
+                    aria-hidden="true"
+                    className="nz-kpi-hairline absolute inset-x-0 top-0 h-[2.5px] bg-emerald-500"
+                  />
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-[#64748B] dark:text-[#A1A1AA]">
+                      Today&apos;s Fees
+                    </span>
+                    <span className="nz-icon-well inline-flex h-6 w-6 items-center justify-center rounded-md bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+                  <p className="mt-1.5 text-lg font-bold tabular-nums text-[#0F172A] dark:text-[#F5F5F5]">
+                    ₹42,500
+                  </p>
+                  <p className="text-[10px] text-[#64748B] dark:text-[#A1A1AA]">
+                    Font: {FONT_OPTIONS.find((f) => f.id === prefs.fontFamily)?.label} · {prefs.cardStyle === "elevated" ? "Crisp Elevated" : "Soft Flat"}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  {/* Live Accent Progress Ring */}
+                  <div className="relative h-12 w-12 shrink-0">
+                    <svg className="h-12 w-12 -rotate-90" viewBox="0 0 36 36">
+                      <circle
+                        cx="18"
+                        cy="18"
+                        r="14"
+                        fill="none"
+                        stroke={resolvedTheme === "dark" ? "#262626" : "#E2E8F0"}
+                        strokeWidth="4"
+                      />
+                      <circle
+                        cx="18"
+                        cy="18"
+                        r="14"
+                        fill="none"
+                        stroke={accentHex}
+                        strokeWidth="4"
+                        strokeLinecap="round"
+                        strokeDasharray="88"
+                        strokeDashoffset="18"
+                      />
+                    </svg>
+                    <span className="absolute inset-0 flex items-center justify-center text-[10px] font-bold tabular-nums text-[#0F172A] dark:text-[#F5F5F5]">
+                      80%
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <span className="nz-accent-btn inline-flex items-center justify-center rounded-lg px-3 py-1.5 text-[11px] font-semibold">
+                      Primary Action
+                    </span>
+                    <span
+                      className="inline-flex items-center justify-center rounded-lg px-3 py-1 text-[10px] font-semibold"
+                      style={{
+                        backgroundColor: "var(--accent-soft)",
+                        color: "var(--accent-text)",
+                      }}
+                    >
+                      Active Tab / Pill
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* All 7 Studio Controls */}
+          <div className="erp-card rounded-2xl p-5 space-y-6">
+            {/* 1. Theme Mode */}
+            <div>
+              <h2 className="text-sm font-bold text-[#0F172A] dark:text-[#F5F5F5]">
+                1. Theme Mode
+              </h2>
+              <p className="text-xs text-[#64748B] dark:text-[#A1A1AA]">
+                Light mode uses deepened canvas (#F3F5F9) with crisp elevated white cards. Dark mode uses sleek Obsidian.
+              </p>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {(
+                  [
+                    { id: "light", label: "Light", icon: Sun, desc: "Crisp white cards on cool canvas" },
+                    { id: "dark", label: "Dark", icon: Moon, desc: "Obsidian dark with muted tints" },
+                    { id: "system", label: "System", icon: Monitor, desc: "Follows OS preference" },
+                  ] as { id: ThemeMode; label: string; icon: typeof Sun; desc: string }[]
+                ).map((m) => {
+                  const Icon = m.icon;
+                  const active = prefs.theme === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setTheme(m.id)}
+                      className={`flex flex-col items-start rounded-xl border p-4 text-left transition-colors ${
+                        active
+                          ? "border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]/25"
+                          : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-hover)]"
+                      }`}
+                    >
+                      <div className="flex w-full items-center justify-between">
+                        <Icon
+                          className={`h-5 w-5 stroke-[1.75] ${
+                            active
+                              ? "text-[var(--accent-text)]"
+                              : "text-[#64748B] dark:text-[#A1A1AA]"
+                          }`}
+                        />
+                        {active && (
+                          <span
+                            className="flex h-4 w-4 items-center justify-center rounded-full"
+                            style={{
+                              backgroundColor: "var(--accent)",
+                              color: "var(--accent-fg)",
+                            }}
+                          >
+                            <Check className="h-2.5 w-2.5 stroke-[3]" />
+                          </span>
+                        )}
+                      </div>
+                      <span className="mt-2 text-sm font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+                        {m.label}
+                      </span>
+                      <span className="text-[11px] text-[#64748B] dark:text-[#A1A1AA]">
+                        {m.desc}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 2. Brand Accent Color */}
+            <div>
+              <h2 className="text-sm font-bold text-[#0F172A] dark:text-[#F5F5F5]">
+                2. Brand Accent Color
+              </h2>
+              <p className="text-xs text-[#64748B] dark:text-[#A1A1AA]">
+                Dynamically colors primary CTA buttons, active sidebar item, active tabs, progress rings, and focus rings.
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2.5">
+                {ACCENT_SWATCHES.map((s) => {
+                  const active = prefs.accent === s.id;
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => setAccent(s.id as AccentPreset)}
+                      className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-all ${
+                        active
+                          ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)] ring-1 ring-[var(--accent)]/30"
+                          : "border-[var(--border)] bg-[var(--surface-muted)] text-[#334155] hover:border-[var(--border-hover)] dark:text-[#E5E5E5]"
+                      }`}
+                    >
+                      <span
+                        className="flex h-4 w-4 items-center justify-center rounded-full ring-1 ring-black/10"
+                        style={{ backgroundColor: s.swatch }}
+                      >
+                        {active && <Check className="h-2.5 w-2.5 text-white stroke-[3]" />}
+                      </span>
+                      <span>{s.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 3. Color Vibrancy & 4. Sidebar Theme */}
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              <div>
+                <h2 className="text-sm font-bold text-[#0F172A] dark:text-[#F5F5F5]">
+                  3. Color Vibrancy
+                </h2>
+                <p className="text-xs text-[#64748B] dark:text-[#A1A1AA]">
+                  Flowora-style pastel icon wells &amp; hairline accents vs crisp monochrome.
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      {
+                        id: "vibrant",
+                        label: "Vibrant Accent",
+                        desc: "Colored icon wells & hairline bars",
+                      },
+                      {
+                        id: "minimal",
+                        label: "Minimal Monochrome",
+                        desc: "Restrained architectural gray",
+                      },
+                    ] as { id: ColorVibrancy; label: string; desc: string }[]
+                  ).map((v) => {
+                    const active = prefs.vibrancy === v.id;
+                    return (
+                      <button
+                        key={v.id}
+                        type="button"
+                        onClick={() => setVibrancy(v.id)}
+                        className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
+                          active
+                            ? "border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]/25"
+                            : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-hover)]"
+                        }`}
+                      >
+                        <div className="flex items-center gap-1">
+                          <span
+                            className={`h-2.5 w-2.5 rounded-full ${
+                              v.id === "vibrant" ? "bg-emerald-500" : "bg-slate-400"
+                            }`}
+                          />
+                          <span
+                            className={`h-2.5 w-2.5 rounded-full ${
+                              v.id === "vibrant" ? "bg-indigo-500" : "bg-slate-500"
+                            }`}
+                          />
+                          <span
+                            className={`h-2.5 w-2.5 rounded-full ${
+                              v.id === "vibrant" ? "bg-amber-500" : "bg-slate-600"
+                            }`}
+                          />
+                        </div>
+                        <span className="mt-2 text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+                          {v.label}
+                        </span>
+                        <span className="text-[11px] text-[#64748B] dark:text-[#A1A1AA]">
+                          {v.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <h2 className="text-sm font-bold text-[#0F172A] dark:text-[#F5F5F5]">
+                  4. Sidebar Theme
+                </h2>
+                <p className="text-xs text-[#64748B] dark:text-[#A1A1AA]">
+                  Match current light/dark mode or pin a sleek dark left rail in Light Mode.
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      {
+                        id: "match",
+                        label: "Match Mode",
+                        desc: "Light in Light · Dark in Dark",
+                      },
+                      {
+                        id: "dark",
+                        label: "Always Dark Rail",
+                        desc: "Eduplex-style contrast rail",
+                      },
+                    ] as { id: SidebarTheme; label: string; desc: string }[]
+                  ).map((st) => {
+                    const active = prefs.sidebarTheme === st.id;
+                    return (
+                      <button
+                        key={st.id}
+                        type="button"
+                        onClick={() => setSidebarTheme(st.id)}
+                        className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
+                          active
+                            ? "border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]/25"
+                            : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-hover)]"
+                        }`}
+                      >
+                        <PanelLeft
+                          className={`h-4 w-4 ${
+                            st.id === "dark"
+                              ? "text-slate-900 dark:text-white"
+                              : "text-[var(--accent-text)]"
+                          }`}
+                        />
+                        <span className="mt-2 text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+                          {st.label}
+                        </span>
+                        <span className="text-[11px] text-[#64748B] dark:text-[#A1A1AA]">
+                          {st.desc}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* 5. Font Family */}
+            <div>
+              <h2 className="flex items-center gap-1.5 text-sm font-bold text-[#0F172A] dark:text-[#F5F5F5]">
+                <Type className="h-4 w-4 text-[var(--accent-text)]" />
+                5. Font Family
+              </h2>
+              <p className="text-xs text-[#64748B] dark:text-[#A1A1AA]">
+                Google Fonts preloaded via Next.js — switching applies immediately to headings, tables, and forms.
+              </p>
+              <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
+                {FONT_OPTIONS.map((font) => {
+                  const active = prefs.fontFamily === font.id;
+                  return (
+                    <button
+                      key={font.id}
+                      type="button"
+                      onClick={() => setFontFamily(font.id as AppFontFamily)}
+                      style={{ fontFamily: font.cssVar }}
+                      className={`flex flex-col items-start rounded-xl border p-3 text-left transition-colors ${
+                        active
+                          ? "border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]/25"
+                          : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-hover)]"
+                      }`}
+                    >
+                      <span className="text-base font-bold leading-tight text-[#0F172A] dark:text-[#F5F5F5]">
+                        Aa
+                      </span>
+                      <span className="mt-1 text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+                        {font.label}
+                      </span>
+                      <span className="text-[10.5px] text-[#64748B] dark:text-[#A1A1AA]">
+                        {font.sample}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 6. UI Density & 7. Card Border & Shadow Style */}
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              <div>
+                <h2 className="text-sm font-bold text-[#0F172A] dark:text-[#F5F5F5]">
+                  6. UI Density
+                </h2>
+                <p className="text-xs text-[#64748B] dark:text-[#A1A1AA]">
+                  Adjust table row height and card padding for high-density screens.
+                </p>
+                <div className="mt-3 inline-flex rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-1">
+                  {(
+                    [
+                      { id: "comfortable", label: "Comfortable" },
+                      { id: "compact", label: "Compact" },
+                    ] as { id: UiDensity; label: string }[]
+                  ).map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => setDensity(d.id)}
+                      className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition-colors ${
+                        prefs.density === d.id
+                          ? "nz-accent-btn shadow-xs"
+                          : "text-[#475569] hover:text-[#0F172A] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <h2 className="text-sm font-bold text-[#0F172A] dark:text-[#F5F5F5]">
+                  7. Card Border &amp; Shadow Style
+                </h2>
+                <p className="text-xs text-[#64748B] dark:text-[#A1A1AA]">
+                  Crisp elevated edges vs minimal flat outlines.
+                </p>
+                <div className="mt-3 grid grid-cols-2 gap-2.5">
+                  {(
+                    [
+                      {
+                        id: "elevated",
+                        label: "Crisp Elevated",
+                        icon: Layers,
+                        desc: "Sharp border + soft lift",
+                      },
+                      {
+                        id: "flat",
+                        label: "Soft Flat",
+                        icon: Square,
+                        desc: "Subtle flat hairline",
+                      },
+                    ] as {
+                      id: CardStyle;
+                      label: string;
+                      icon: typeof Layers;
+                      desc: string;
+                    }[]
+                  ).map((cs) => {
+                    const Icon = cs.icon;
+                    const active = prefs.cardStyle === cs.id;
+                    return (
+                      <button
+                        key={cs.id}
+                        type="button"
+                        onClick={() => setCardStyle(cs.id)}
+                        className={`flex items-center gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-colors ${
+                          active
+                            ? "border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]/25"
+                            : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-hover)]"
+                        }`}
+                      >
+                        <Icon
+                          className={`h-4 w-4 shrink-0 ${
+                            active
+                              ? "text-[var(--accent-text)]"
+                              : "text-[#64748B] dark:text-[#A1A1AA]"
+                          }`}
+                        />
+                        <span className="min-w-0">
+                          <span className="block text-xs font-semibold text-[#0F172A] dark:text-[#F5F5F5]">
+                            {cs.label}
+                          </span>
+                          <span className="block text-[10.5px] text-[#64748B] dark:text-[#A1A1AA]">
+                            {cs.desc}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {isSchoolAdmin && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--border)] pt-4">
+                <p className="text-[11px] text-[#64748B] dark:text-[#A1A1AA]">
+                  Saved locally immediately. Sync to School Settings so new devices inherit this brand theme.
+                </p>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => {
+                    applyPreferences(prefs);
+                    void patchSettings(
+                      { ui_preferences: prefs },
+                      "Theme Studio preferences synced to school settings."
+                    );
+                  }}
+                  className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm disabled:opacity-60"
+                >
+                  {isSaving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Save Theme to School Settings
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

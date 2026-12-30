@@ -122,7 +122,10 @@ export function PrintableReportCardView({
       <style>{`@media print { @page { size: A4 portrait; margin: 7mm; } body { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; background: #ffffff !important; } }`}</style>
 
       {/* Non-printable Sticky Action Toolbar */}
-      <div className="sticky top-2 z-30 mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-md backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95 print:hidden sm:px-5">
+      <div
+        data-app-chrome="true"
+        className="sticky top-2 z-30 mx-auto flex max-w-[210mm] flex-wrap items-center justify-between gap-2.5 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 shadow-md backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95 print:hidden sm:px-5"
+      >
         <div className="min-w-0">
           <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
             {targetStudents.length} Progress Report Card
