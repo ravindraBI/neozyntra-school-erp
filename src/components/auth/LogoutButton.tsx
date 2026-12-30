@@ -39,8 +39,8 @@ export function LogoutButton({
 
   const buttonStyles =
     variant === "dark"
-      ? "border border-slate-700 bg-slate-800/80 text-slate-100 hover:bg-slate-700 focus:ring-slate-400"
-      : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 focus:ring-slate-900";
+      ? "border border-[#262626] bg-[#1A1A1A] text-[#F5F5F5] hover:border-[#3F3F46] hover:bg-[#262626] focus:ring-white/20"
+      : "border border-[#E4E4E7] bg-white text-[#171717] hover:border-[#D4D4D8] hover:bg-[#F3F4F6] focus:ring-[#171717]/20 dark:border-[#262626] dark:bg-[#121212] dark:text-[#F5F5F5] dark:hover:border-[#3F3F46] dark:hover:bg-[#262626] dark:focus:ring-white/20";
 
   return (
     <div className={fullWidth ? "w-full space-y-2" : "flex flex-col items-end gap-1"}>
@@ -53,7 +53,7 @@ export function LogoutButton({
         <button
           type="submit"
           disabled={isPending}
-          className={`inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 ${
+          className={`inline-flex items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.985] focus:outline-none focus:ring-2 focus:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-60 ${
             fullWidth ? "w-full" : ""
           } ${buttonStyles}`}
         >

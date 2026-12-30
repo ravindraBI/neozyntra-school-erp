@@ -105,13 +105,13 @@ export function Sidebar({ onNavigate }: SidebarProps) {
   const planMeta = getPlanMeta(school.plan_type);
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden border-r border-slate-200/70 bg-white text-slate-700 dark:border-slate-800 dark:bg-[#0F172A] dark:text-slate-200">
-      {/* Minimalist School Brand Header */}
-      <div className="border-b border-slate-100 px-4 py-4 dark:border-slate-800">
+    <div className="relative flex h-full flex-col overflow-hidden border-r border-[#E4E4E7] bg-white text-[#171717] shadow-[1px_0_2px_rgba(0,0,0,0.02)] transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-[#262626] dark:bg-[#121212] dark:text-[#F5F5F5] dark:shadow-none">
+      {/* Minimalist School Brand Header (Aligned with Topbar Height) */}
+      <div className="flex h-14 shrink-0 items-center border-b border-[#E4E4E7] px-4 sm:h-16 dark:border-[#262626]">
         <Link
           href="/dashboard"
           onClick={onNavigate}
-          className="group flex items-center gap-3"
+          className="group flex min-w-0 flex-1 items-center gap-3 pr-7 lg:pr-0"
         >
           {showLogo ? (
             /* eslint-disable-next-line @next/next/no-img-element */
@@ -119,19 +119,19 @@ export function Sidebar({ onNavigate }: SidebarProps) {
               src={school.logo_url!}
               alt={`${displaySchoolName} logo`}
               onError={() => setLogoFailed(true)}
-              className="h-10 w-10 shrink-0 rounded-2xl bg-white object-contain p-0.5 shadow-sm ring-1 ring-slate-200/80 dark:ring-slate-700"
+              className="h-9 w-9 shrink-0 rounded-xl bg-white object-contain p-0.5 ring-1 ring-[#E4E4E7] dark:ring-[#262626]"
             />
           ) : (
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3B5BFD] to-[#4F46E5] text-sm font-bold text-white shadow-md shadow-indigo-500/25">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#171717] text-xs font-bold tracking-tight text-white dark:bg-[#F5F5F5] dark:text-[#0A0A0A]">
               {getSchoolInitials(displaySchoolName)}
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-bold leading-snug text-slate-900 dark:text-white">
+            <p className="truncate text-sm font-semibold leading-snug text-[#171717] dark:text-[#F5F5F5]">
               {displaySchoolName}
             </p>
             <div className="mt-0.5 flex items-center gap-1.5">
-              <span className="inline-flex items-center rounded-md bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+              <span className="inline-flex items-center rounded border border-[#E4E4E7] bg-[#F3F4F6] px-1.5 py-px font-mono text-[10px] font-medium uppercase tracking-wider tabular-nums text-[#666666] dark:border-[#262626] dark:bg-[#1A1A1A] dark:text-[#A1A1AA]">
                 {school.school_code}
               </span>
             </div>
@@ -156,13 +156,17 @@ export function Sidebar({ onNavigate }: SidebarProps) {
                 type="button"
                 onClick={() => toggleGroup(group.id)}
                 aria-expanded={isOpen}
-                className="flex w-full items-center justify-between rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-slate-400 transition hover:text-slate-700 dark:text-slate-500 dark:hover:text-slate-300"
+                className="flex w-full items-center justify-between rounded-md px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-[#737373] transition-colors duration-150 hover:text-[#171717] dark:text-[#71717A] dark:hover:text-[#F5F5F5]"
               >
-                <span className={groupHasActive ? "text-indigo-600 dark:text-indigo-400" : ""}>
+                <span
+                  className={
+                    groupHasActive ? "text-[#171717] dark:text-[#F5F5F5]" : ""
+                  }
+                >
                   {GROUP_DISPLAY_TITLE[group.id] ?? group.title}
                 </span>
                 <ChevronDown
-                  className={`h-3 w-3 transition-transform duration-200 ${
+                  className={`h-3 w-3 transition-transform duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${
                     isOpen ? "rotate-0" : "-rotate-90"
                   }`}
                 />
@@ -180,17 +184,24 @@ export function Sidebar({ onNavigate }: SidebarProps) {
                           href={item.href}
                           prefetch={true}
                           onClick={onNavigate}
-                          className={`group flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-semibold transition-all duration-150 ${
+                          aria-current={active ? "page" : undefined}
+                          className={`group relative flex items-center gap-2.5 rounded-lg py-2 pl-3 pr-2.5 text-[13px] transition-[background-color,color,transform] duration-150 active:scale-[0.985] ${
                             active
-                              ? "bg-gradient-to-r from-[#3B5BFD] to-[#4F46E5] text-white shadow-md shadow-indigo-500/25"
-                              : "text-slate-600 hover:bg-slate-100/80 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                              ? "bg-[#171717]/[0.06] font-semibold text-[#171717] dark:bg-white/[0.08] dark:text-white"
+                              : "font-medium text-[#666666] hover:bg-[#F3F4F6] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:bg-white/[0.05] dark:hover:text-[#F5F5F5]"
                           }`}
                         >
+                          {active && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute bottom-1.5 left-0 top-1.5 w-[2.5px] rounded-full bg-[#171717] dark:bg-[#F5F5F5]"
+                            />
+                          )}
                           <Icon
-                            className={`h-4 w-4 shrink-0 transition-colors ${
+                            className={`h-4 w-4 shrink-0 transition-colors duration-150 ${
                               active
-                                ? "text-white"
-                                : "text-slate-400 group-hover:text-indigo-600 dark:group-hover:text-indigo-300"
+                                ? "text-[#171717] dark:text-white"
+                                : "text-[#737373] group-hover:text-[#171717] dark:text-[#71717A] dark:group-hover:text-[#F5F5F5]"
                             }`}
                           />
                           <span className="truncate">{item.label}</span>
@@ -205,37 +216,33 @@ export function Sidebar({ onNavigate }: SidebarProps) {
         })}
       </nav>
 
-      {/* Compact Dark Navy Plan & Session Card */}
-      <div className="p-3">
-        <div className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0F172A] to-[#1E1B4B] p-3.5 text-white shadow-lg">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-6 -top-6 h-20 w-20 rounded-full bg-indigo-500/30 blur-2xl"
-          />
-          <div className="relative flex items-center justify-between gap-2">
+      {/* Bordered Monochrome Plan & Session Card */}
+      <div className="shrink-0 border-t border-[#E4E4E7] p-3 dark:border-[#262626]">
+        <div className="rounded-xl border border-[#E4E4E7] bg-[#FAFAFA] p-3 text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-[#262626] dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-indigo-300">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-[#737373] dark:text-[#A1A1AA]">
                 {planMeta.label}
                 {subscription.normalizedStatus === "trial" ? " Trial" : ""}
               </p>
-              <p className="font-mono text-xs font-bold tabular-nums text-white">
+              <p className="font-mono text-xs font-semibold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
                 {activeSession?.name ?? "No Session"}
               </p>
             </div>
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-xl bg-white/10 text-indigo-200">
+            <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[#E4E4E7] bg-white text-[#666666] dark:border-[#262626] dark:bg-[#121212] dark:text-[#A1A1AA]">
               <Sparkles className="h-3.5 w-3.5" />
             </span>
           </div>
-          <div className="relative mt-2.5 flex items-center justify-between text-[10px] text-slate-300">
+          <div className="mt-2.5 flex items-center justify-between text-[11px] text-[#666666] dark:text-[#A1A1AA]">
             <span>Max Quota</span>
-            <span className="font-mono font-bold tabular-nums text-white">
+            <span className="font-mono font-semibold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
               {school.max_students} students
             </span>
           </div>
           <Link
             href="/dashboard/about"
             onClick={onNavigate}
-            className="relative mt-2.5 block rounded-xl bg-white/10 py-1.5 text-center text-[11px] font-semibold text-white transition hover:bg-white/20"
+            className="mt-2.5 block rounded-lg border border-[#E4E4E7] bg-white py-1.5 text-center text-[11px] font-semibold text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.03)] transition-[background-color,border-color,color,transform] duration-150 hover:border-[#D4D4D8] hover:bg-[#F3F4F6] active:scale-[0.985] dark:border-[#262626] dark:bg-[#121212] dark:text-[#F5F5F5] dark:shadow-none dark:hover:border-[#3F3F46] dark:hover:bg-[#262626]"
           >
             License &amp; Support
           </Link>

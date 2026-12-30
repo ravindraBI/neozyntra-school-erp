@@ -360,7 +360,7 @@ export function ReportsHub() {
           </div>
         )}
 
-        {/* 11 Export Cards */}
+        {/* 11 Standardized Monochrome Report Cards */}
         <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
           {reports.map((r) => {
             const Icon = r.icon;
@@ -370,39 +370,41 @@ export function ReportsHub() {
             return (
               <div
                 key={r.key}
-                className={`erp-card erp-card-interactive flex flex-col justify-between rounded-2xl p-5 ${
-                  isSelected ? "ring-2 ring-indigo-500/40 border-indigo-400" : ""
+                className={`flex flex-col justify-between rounded-xl border bg-[var(--surface)] p-5 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] ${
+                  isSelected
+                    ? "border-[#171717] ring-1 ring-[#171717]/20 dark:border-[#F5F5F5] dark:ring-[#F5F5F5]/20"
+                    : "border-[var(--border)]"
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span
-                      className={`flex h-10 w-10 items-center justify-center rounded-xl ${r.color}`}
-                    >
-                      <Icon className="h-5 w-5" />
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+                      <Icon className="h-4 w-4 stroke-[1.75]" />
                     </span>
                     {r.isNew && (
-                      <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700 border border-indigo-200">
+                      <span className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#52525B] dark:text-[#A1A1AA]">
                         Preview + PDF
                       </span>
                     )}
                   </div>
-                  <h2 className="mt-3 text-sm font-bold text-slate-900">
+                  <h2 className="mt-3 text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
                     {r.title}
                   </h2>
-                  <p className="mt-1 text-xs text-slate-500">{r.desc}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-[#737373] dark:text-[#A1A1AA]">
+                    {r.desc}
+                  </p>
                 </div>
                 <div className="mt-4 flex gap-2">
                   <button
                     type="button"
                     disabled={r.disabled || pBusy}
                     onClick={() => void previewReport(r.key, r.title)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[#171717] hover:bg-[var(--surface-muted)] disabled:cursor-not-allowed disabled:opacity-40 dark:text-[#F5F5F5]"
                   >
                     {pBusy ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Eye className="h-3.5 w-3.5" />
+                      <Eye className="h-3.5 w-3.5 stroke-[1.75]" />
                     )}
                     <span>Preview</span>
                   </button>
@@ -410,12 +412,12 @@ export function ReportsHub() {
                     type="button"
                     disabled={r.disabled || busy}
                     onClick={() => void downloadReport(r.key)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#0B1120] px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="nz-accent-btn inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     {busy ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Download className="h-3.5 w-3.5" />
+                      <Download className="h-3.5 w-3.5 stroke-[1.75]" />
                     )}
                     <span>.xlsx</span>
                   </button>
@@ -429,33 +431,39 @@ export function ReportsHub() {
         <div className="grid gap-3 sm:grid-cols-3">
           <Link
             href="/dashboard/exams?tab=reports"
-            className="erp-card erp-card-interactive flex items-center justify-between rounded-2xl p-4 text-xs font-semibold text-slate-800"
+            className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
           >
-            <span className="inline-flex items-center gap-2">
-              <Award className="h-4 w-4 text-amber-600" />
+            <span className="inline-flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+                <Award className="h-4 w-4 stroke-[1.75]" />
+              </span>
               Printable Hall Tickets &amp; Report Cards
             </span>
-            <ArrowRight className="h-4 w-4 text-slate-400" />
+            <ArrowRight className="h-4 w-4 text-[#737373]" />
           </Link>
           <Link
             href="/dashboard/id-cards"
-            className="erp-card erp-card-interactive flex items-center justify-between rounded-2xl p-4 text-xs font-semibold text-slate-800"
+            className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
           >
-            <span className="inline-flex items-center gap-2">
-              <IdCard className="h-4 w-4 text-indigo-600" />
+            <span className="inline-flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+                <IdCard className="h-4 w-4 stroke-[1.75]" />
+              </span>
               WYSIWYG ID Card Studio
             </span>
-            <ArrowRight className="h-4 w-4 text-slate-400" />
+            <ArrowRight className="h-4 w-4 text-[#737373]" />
           </Link>
           <Link
             href="/dashboard/tc"
-            className="erp-card erp-card-interactive flex items-center justify-between rounded-2xl p-4 text-xs font-semibold text-slate-800"
+            className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
           >
-            <span className="inline-flex items-center gap-2">
-              <FileCheck2 className="h-4 w-4 text-emerald-600" />
+            <span className="inline-flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+                <FileCheck2 className="h-4 w-4 stroke-[1.75]" />
+              </span>
               TC, Bonafide &amp; Character Print
             </span>
-            <ArrowRight className="h-4 w-4 text-slate-400" />
+            <ArrowRight className="h-4 w-4 text-[#737373]" />
           </Link>
         </div>
       </div>
@@ -463,12 +471,12 @@ export function ReportsHub() {
       {/* On-Screen Preview & Forced-White Printable Report Sheet */}
       {preview && (
         <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200 bg-indigo-50/70 px-4 py-3 print:hidden">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] print:hidden">
             <div>
-              <p className="text-sm font-bold text-slate-900">
+              <p className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
                 Preview: {preview.title}
               </p>
-              <p className="text-[11px] text-slate-600">
+              <p className="text-[11px] text-[#737373] dark:text-[#A1A1AA]">
                 {preview.period} · {preview.rows.length} row(s)
               </p>
             </div>
@@ -479,23 +487,23 @@ export function ReportsHub() {
                 onClick={() =>
                   void exportToExcel(preview.rows, preview.filename)
                 }
-                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5 stroke-[1.75]" />
                 Export Excel (.xlsx)
               </button>
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B1120] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800"
+                className="nz-accent-btn inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold"
               >
-                <Printer className="h-3.5 w-3.5" />
+                <Printer className="h-3.5 w-3.5 stroke-[1.75]" />
                 Print PDF
               </button>
               <button
                 type="button"
                 onClick={() => setPreview(null)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-600 hover:bg-slate-100"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] hover:bg-[var(--surface-subtle)] dark:text-[#A1A1AA]"
                 aria-label="Close preview"
               >
                 <X className="h-4 w-4" />

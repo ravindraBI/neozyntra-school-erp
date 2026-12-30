@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { TableSkeletonRows } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { formatINR, roundCurrency } from "@/lib/fees/calc";
 import {
@@ -347,10 +348,10 @@ export function ReceiptsRefundsTab({ onDataChanged }: ReceiptsRefundsTabProps) {
           </button>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-100 text-left text-xs">
-            <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              <tr>
+        <div className="sidebar-scroll max-h-[65vh] overflow-auto">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+              <tr className="lg:divide-x lg:divide-[var(--border)]/60">
                 <th className="px-4 py-3">Receipt &amp; Slip</th>
                 <th className="px-3 py-3">Date</th>
                 <th className="px-3 py-3">Student / Family</th>
@@ -361,14 +362,9 @@ export function ReceiptsRefundsTab({ onDataChanged }: ReceiptsRefundsTabProps) {
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
               {isLoading && !data ? (
-                <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-500">
-                    <Loader2 className="mx-auto mb-1 h-5 w-5 animate-spin text-indigo-600" />
-                    Loading receipts...
-                  </td>
-                </tr>
+                <TableSkeletonRows rows={8} cols={8} />
               ) : receipts.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="py-12 text-center text-slate-500">

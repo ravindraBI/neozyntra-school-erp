@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { SkeletonBar } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { getTodayIstString } from "@/lib/attendance/format";
 import { formatINR } from "@/lib/fees/calc";
@@ -616,9 +617,15 @@ export function InventoryHub() {
 
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
             {assetLoading ? (
-              <div className="flex items-center justify-center gap-2 py-14 text-sm text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                Loading assets...
+              <div className="divide-y divide-[var(--border)] p-4" aria-busy="true">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center justify-between gap-4 py-3">
+                    <SkeletonBar className="h-3.5 w-40" />
+                    <SkeletonBar className="h-3.5 w-24" />
+                    <SkeletonBar className="h-3.5 w-20" />
+                    <SkeletonBar className="h-6 w-16 rounded-full" />
+                  </div>
+                ))}
               </div>
             ) : assets.length === 0 ? (
               <div className="py-14 text-center text-sm text-slate-500">
@@ -740,9 +747,14 @@ export function InventoryHub() {
 
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
             {maintLoading ? (
-              <div className="flex items-center justify-center gap-2 py-14 text-sm text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                Loading maintenance logs...
+              <div className="divide-y divide-[var(--border)] p-4" aria-busy="true">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center justify-between gap-4 py-3">
+                    <SkeletonBar className="h-3.5 w-36" />
+                    <SkeletonBar className="h-3.5 w-44" />
+                    <SkeletonBar className="h-3.5 w-20" />
+                  </div>
+                ))}
               </div>
             ) : maintenance.length === 0 ? (
               <div className="py-14 text-center text-sm text-slate-500">
@@ -927,9 +939,14 @@ export function InventoryHub() {
 
           <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
             {stockLoading ? (
-              <div className="flex items-center justify-center gap-2 py-14 text-sm text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                Loading store inventory...
+              <div className="divide-y divide-[var(--border)] p-4" aria-busy="true">
+                {Array.from({ length: 5 }).map((_, i) => (
+                  <div key={i} className="flex items-center justify-between gap-4 py-3">
+                    <SkeletonBar className="h-3.5 w-40" />
+                    <SkeletonBar className="h-3.5 w-24" />
+                    <SkeletonBar className="h-3.5 w-16" />
+                  </div>
+                ))}
               </div>
             ) : visibleStockItems.length === 0 ? (
               <div className="py-14 text-center text-sm text-slate-500">

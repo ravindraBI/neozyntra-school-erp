@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { TableSkeletonRows } from "@/components/ui/AsyncStates";
 import { BILLING_PERIOD_PRESETS, formatINR } from "@/lib/fees/calc";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import type {
@@ -602,9 +603,9 @@ export function GenerateDuesTab({
 
         <div className="overflow-x-auto">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-            <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-5 py-3">Student</th>
+            <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+              <tr className="lg:divide-x lg:divide-[var(--border)]/60">
+                <th className="px-4 py-3">Student</th>
                 <th className="px-3 py-3">Class</th>
                 <th className="px-3 py-3">Fee Head</th>
                 <th className="px-3 py-3">Period</th>
@@ -613,17 +614,12 @@ export function GenerateDuesTab({
                 <th className="px-3 py-3 text-right">Concession</th>
                 <th className="px-3 py-3 text-right">Net</th>
                 <th className="px-3 py-3 text-right">Balance</th>
-                <th className="px-5 py-3">Status</th>
+                <th className="px-4 py-3">Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
               {isLoadingDues ? (
-                <tr>
-                  <td colSpan={10} className="px-6 py-10 text-center text-slate-500">
-                    <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
-                    Loading dues...
-                  </td>
-                </tr>
+                <TableSkeletonRows rows={7} cols={10} />
               ) : dues.length === 0 ? (
                 <tr>
                   <td colSpan={10} className="px-6 py-10 text-center text-slate-500">

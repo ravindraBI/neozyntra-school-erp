@@ -6,6 +6,7 @@ import {
   AlertTriangle,
   ArrowRight,
   CalendarClock,
+  Check,
   CheckCircle2,
   Loader2,
   Lock,
@@ -270,7 +271,7 @@ export function SessionRolloverModal({
                   : "bg-emerald-100 text-emerald-700"
               }`}
             >
-              {step > 1 ? "✓" : "1"}
+              {step > 1 ? <Check className="h-3 w-3 stroke-[2.5]" /> : "1"}
             </span>
             Select Closing Session &amp; Dry-Run Preview
           </span>
@@ -289,7 +290,7 @@ export function SessionRolloverModal({
                     : "bg-slate-200 text-slate-600"
               }`}
             >
-              {step === 3 ? "✓" : "2"}
+              {step === 3 ? <Check className="h-3 w-3 stroke-[2.5]" /> : "2"}
             </span>
             Type &ldquo;ROLLOVER&rdquo; to Execute
           </span>
@@ -318,7 +319,7 @@ export function SessionRolloverModal({
                       <option key={s.id} value={s.id}>
                         {s.name}
                         {s.is_current ? " (Current)" : ""}
-                        {s.fee_rollover_completed_at ? " — Rolled Over ✓" : ""}
+                        {s.fee_rollover_completed_at ? " (Rolled Over)" : ""}
                       </option>
                     ))}
                   </select>

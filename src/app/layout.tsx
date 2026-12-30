@@ -12,7 +12,10 @@ const inter = Inter({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#0B1120",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F7F7F7" },
+    { media: "(prefers-color-scheme: dark)", color: "#0A0A0A" },
+  ],
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -70,7 +73,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }}
         />
       </head>
-      <body className="min-h-screen bg-[#F4F6FB] font-sans text-slate-900 antialiased dark:bg-[#090D16] dark:text-slate-100">
+      <body className="min-h-screen bg-[#F7F7F7] font-sans text-[#171717] antialiased transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#0A0A0A] dark:text-[#F5F5F5]">
         <ThemeProvider>
           <SWRProvider>{children}</SWRProvider>
         </ThemeProvider>

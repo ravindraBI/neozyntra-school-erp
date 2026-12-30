@@ -141,44 +141,40 @@ export function AboutErpView({
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
-      {/* Hero Card */}
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#0B1120] via-[#0F172A] to-[#1E1B4B] p-6 text-white shadow-xl sm:p-8">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-indigo-500/25 blur-3xl"
-        />
+      {/* Hero Card (Obsidian Monochrome) */}
+      <section className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[#171717] p-6 text-white shadow-[var(--shadow-card)] dark:bg-[#121212] sm:p-8">
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500 to-violet-600 text-xl font-black text-white shadow-lg ring-2 ring-white/20">
+            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-xl font-bold tracking-tight text-white">
               {initials}
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-extrabold tracking-tight sm:text-3xl">
+                <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                   {platformSettings.brand_name}
                 </h1>
-                <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-300 ring-1 ring-inset ring-emerald-400/30">
+                <span className="rounded-md border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-300">
                   {platformSettings.app_version}
                 </span>
               </div>
-              <p className="mt-1 text-sm text-slate-300">
+              <p className="mt-1 text-sm text-zinc-300">
                 {platformSettings.tagline}
               </p>
-              <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-semibold">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-indigo-200">
-                  <Cloud className="h-3 w-3" />
+              <div className="mt-3 flex flex-wrap gap-2 text-[11px] font-medium">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-zinc-200">
+                  <Cloud className="h-3 w-3 stroke-[1.75]" />
                   Mumbai (ap-south-1)
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-emerald-200">
-                  <ShieldCheck className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-emerald-300">
+                  <ShieldCheck className="h-3 w-3 stroke-[1.75]" />
                   Row-Level Security
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-sky-200">
-                  <Lock className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-zinc-200">
+                  <Lock className="h-3 w-3 stroke-[1.75]" />
                   SSL Encrypted
                 </span>
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-1 text-amber-200">
-                  <Database className="h-3 w-3" />
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-white/15 bg-white/5 px-2.5 py-1 text-amber-300">
+                  <Database className="h-3 w-3 stroke-[1.75]" />
                   APK {platformSettings.apk_version}
                 </span>
               </div>
@@ -187,80 +183,80 @@ export function AboutErpView({
 
           <Link
             href="/download"
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-xs font-bold text-slate-900 shadow-lg transition hover:bg-indigo-50"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-4 py-2.5 text-xs font-semibold text-[#171717] shadow-sm transition hover:bg-zinc-100"
           >
-            <Smartphone className="h-4 w-4 text-indigo-600" />
+            <Smartphone className="h-4 w-4 stroke-[1.75]" />
             <span>Download Android App</span>
           </Link>
         </div>
       </section>
 
       {/* Active School & License Summary */}
-      <section className="erp-card rounded-2xl p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+      <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-card)] sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border)] pb-3.5">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-semibold text-[#171717] dark:text-[#F5F5F5]">
               Active School &amp; License Summary
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#737373] dark:text-[#A1A1AA]">
               Live subscription details from your tenant record
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-            <CheckCircle2 className="h-3.5 w-3.5" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-400">
+            <CheckCircle2 className="h-3.5 w-3.5 stroke-[1.75]" />
             {subscription.normalizedStatus.toUpperCase()}
           </span>
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-4">
           <div>
-            <p className="text-[11px] font-medium text-slate-500">School Name</p>
-            <p className="mt-0.5 text-sm font-bold text-slate-900">
+            <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-[#737373] dark:text-[#A1A1AA]">School Name</p>
+            <p className="mt-0.5 text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
               {toTitleCase(school.name)}
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-medium text-slate-500">School Code</p>
-            <p className="mt-0.5 font-mono text-sm font-bold text-indigo-700">
+            <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-[#737373] dark:text-[#A1A1AA]">School Code</p>
+            <p className="mt-0.5 font-mono text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
               {school.school_code}
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-medium text-slate-500">
+            <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-[#737373] dark:text-[#A1A1AA]">
               Active Session
             </p>
-            <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900">
+            <p className="mt-0.5 text-sm font-semibold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
               {activeSession?.name ?? "Not Set"}
             </p>
           </div>
           <div>
-            <p className="text-[11px] font-medium text-slate-500">
+            <p className="text-[11px] font-medium uppercase tracking-[0.05em] text-[#737373] dark:text-[#A1A1AA]">
               Plan &amp; Validity
             </p>
-            <p className="mt-0.5 text-sm font-bold text-slate-900">
+            <p className="mt-0.5 text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
               {planMeta.label} ·{" "}
-              <span className="tabular-nums text-slate-600">
+              <span className="tabular-nums text-[#737373] dark:text-[#A1A1AA]">
                 {formatShortDate(subscription.validUntilDate)}
               </span>
             </p>
           </div>
         </div>
 
-        <div className="mt-5 rounded-xl bg-slate-50 p-3.5">
+        <div className="mt-5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-3.5">
           <div className="flex items-center justify-between text-xs font-semibold">
-            <span className="text-slate-700">Active Students / Max Quota</span>
-            <span className="font-mono tabular-nums text-slate-900">
+            <span className="text-[#52525B] dark:text-[#D4D4D8]">Active Students / Max Quota</span>
+            <span className="font-mono tabular-nums text-[#171717] dark:text-[#F5F5F5]">
               {activeStudentsCount} / {school.max_students} ({quotaPct}%)
             </span>
           </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-[#E4E4E7] dark:bg-[#262626]">
             <div
-              className={`h-full rounded-full transition-all duration-500 ${
+              className={`h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
                 quotaPct >= 95
                   ? "bg-rose-500"
                   : quotaPct >= 80
                     ? "bg-amber-500"
-                    : "bg-gradient-to-r from-indigo-500 to-emerald-500"
+                    : "bg-[#171717] dark:bg-[#F5F5F5]"
               }`}
               style={{ width: `${quotaPct}%` }}
             />
@@ -271,10 +267,10 @@ export function AboutErpView({
       {/* Installed Modules Grid */}
       <section className="space-y-3">
         <div>
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base font-semibold text-[#171717] dark:text-[#F5F5F5]">
             Installed ERP Modules
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[#737373] dark:text-[#A1A1AA]">
             Complete suite enabled for your school workspace
           </p>
         </div>
@@ -285,16 +281,16 @@ export function AboutErpView({
               <Link
                 key={m.title}
                 href={m.href}
-                className="erp-card erp-card-interactive flex items-start gap-3 rounded-2xl p-4"
+                className="flex items-start gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)]"
               >
-                <span
-                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${m.color}`}
-                >
-                  <Icon className="h-4 w-4" />
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+                  <Icon className="h-4 w-4 stroke-[1.75]" />
                 </span>
                 <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-slate-900">{m.title}</h3>
-                  <p className="mt-0.5 text-xs leading-relaxed text-slate-500">
+                  <h3 className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                    {m.title}
+                  </h3>
+                  <p className="mt-0.5 text-xs leading-relaxed text-[#737373] dark:text-[#A1A1AA]">
                     {m.desc}
                   </p>
                 </div>
@@ -306,19 +302,19 @@ export function AboutErpView({
 
       {/* Support & Changelog */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <section className="erp-card space-y-4 rounded-2xl p-5 lg:col-span-5">
+        <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-card)] lg:col-span-5">
           <div>
-            <h2 className="text-base font-bold text-slate-900">
+            <h2 className="text-base font-semibold text-[#171717] dark:text-[#F5F5F5]">
               {platformSettings.company_name}
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#737373] dark:text-[#A1A1AA]">
               Dedicated onboarding, plan upgrades &amp; technical support
             </p>
             {(addressClean || safeWebsite) && (
-              <div className="mt-2.5 space-y-1 text-xs text-slate-600">
+              <div className="mt-2.5 space-y-1 text-xs text-[#52525B] dark:text-[#A1A1AA]">
                 {addressClean && (
                   <p className="flex items-start gap-1.5">
-                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#737373]" />
                     <span>{addressClean}</span>
                   </p>
                 )}
@@ -327,7 +323,7 @@ export function AboutErpView({
                     href={safeWebsite}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-1.5 font-medium text-indigo-600 hover:underline"
+                    className="flex items-center gap-1.5 font-medium text-[#171717] hover:underline dark:text-[#F5F5F5]"
                   >
                     <Globe className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">{safeWebsite}</span>
@@ -337,7 +333,7 @@ export function AboutErpView({
             )}
           </div>
 
-          <div className="space-y-2.5 text-xs">
+          <div className="space-y-2 text-xs">
             {waDigits && (
               <a
                 href={`https://wa.me/${waDigits}?text=${encodeURIComponent(
@@ -347,9 +343,9 @@ export function AboutErpView({
                 )}`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 font-semibold text-white shadow-sm hover:bg-emerald-700"
+                className="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white shadow-sm hover:bg-emerald-700"
               >
-                <MessageCircle className="h-4 w-4" />
+                <MessageCircle className="h-4 w-4 stroke-[1.75]" />
                 WhatsApp Support
               </a>
             )}
@@ -358,23 +354,23 @@ export function AboutErpView({
                 href={`mailto:${emailClean}?subject=${encodeURIComponent(
                   `ERP Support — ${school.school_code}`
                 )}`}
-                className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50"
+                className="flex items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 font-semibold text-[#171717] hover:bg-[var(--surface-subtle)] dark:text-[#F5F5F5]"
               >
-                <Mail className="h-4 w-4 text-indigo-600" />
+                <Mail className="h-4 w-4 stroke-[1.75] text-[#52525B] dark:text-[#A1A1AA]" />
                 {emailClean}
               </a>
             )}
             {phoneClean && (
               <a
                 href={`tel:${phoneClean.replace(/\s+/g, "")}`}
-                className="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50"
+                className="flex items-center justify-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 font-semibold text-[#171717] hover:bg-[var(--surface-subtle)] dark:text-[#F5F5F5]"
               >
-                <Phone className="h-4 w-4 text-sky-600" />
+                <Phone className="h-4 w-4 stroke-[1.75] text-[#52525B] dark:text-[#A1A1AA]" />
                 Call {phoneClean}
               </a>
             )}
             {!waDigits && !emailClean && !phoneClean && (
-              <p className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-3 text-center text-xs text-slate-500">
+              <p className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3.5 py-3 text-center text-xs text-[#737373] dark:text-[#A1A1AA]">
                 Support contact details can be configured by your Super Admin in{" "}
                 <strong>About, Support &amp; App</strong> settings.
               </p>
@@ -382,32 +378,32 @@ export function AboutErpView({
           </div>
         </section>
 
-        <section className="erp-card space-y-4 rounded-2xl p-5 lg:col-span-7">
+        <section className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-card)] lg:col-span-7">
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-indigo-600" />
-            <h2 className="text-base font-bold text-slate-900">
+            <Sparkles className="h-4 w-4 stroke-[1.75] text-[#52525B] dark:text-[#A1A1AA]" />
+            <h2 className="text-base font-semibold text-[#171717] dark:text-[#F5F5F5]">
               What&apos;s New / Changelog
             </h2>
           </div>
 
-          <div className="space-y-4">
+          <div className="space-y-3">
             {platformSettings.changelog.map((rel) => (
               <div
                 key={`${rel.version}-${rel.date}`}
-                className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-4 dark:bg-[#161616]"
               >
                 <div className="flex items-center justify-between">
-                  <span className="rounded-md bg-indigo-600 px-2 py-0.5 font-mono text-xs font-bold text-white">
+                  <span className="rounded-md border border-[var(--border)] bg-[#171717] px-2 py-0.5 font-mono text-xs font-semibold text-white dark:bg-[#F5F5F5] dark:text-[#0A0A0A]">
                     {rel.version}
                   </span>
-                  <span className="text-xs font-medium text-slate-500">
+                  <span className="text-xs font-medium tabular-nums text-[#737373] dark:text-[#A1A1AA]">
                     {rel.date}
                   </span>
                 </div>
-                <ul className="mt-2.5 space-y-1.5 text-xs text-slate-700">
+                <ul className="mt-2.5 space-y-1.5 text-xs text-[#52525B] dark:text-[#D4D4D8]">
                   {rel.items.map((line) => (
                     <li key={line} className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
                       <span>{line}</span>
                     </li>
                   ))}

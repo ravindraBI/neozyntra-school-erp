@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { SkeletonBar } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { DOCUMENT_CATEGORIES, type DocumentItem } from "@/types/sprint4b";
 
@@ -217,8 +218,24 @@ export function DocumentVault() {
 
       {/* Card Grid */}
       {isLoading ? (
-        <div className="flex items-center justify-center gap-2 py-16 text-xs text-slate-500">
-          <Loader2 className="h-4 w-4 animate-spin" /> Loading vault...
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)]"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <SkeletonBar className="h-9 w-9 rounded-lg" />
+                <SkeletonBar className="h-5 w-20 rounded-full" />
+              </div>
+              <SkeletonBar className="mt-3 h-4 w-40" />
+              <SkeletonBar className="mt-2 h-3 w-full" />
+              <div className="mt-4 flex items-center justify-between border-t border-[var(--border)] pt-3">
+                <SkeletonBar className="h-3 w-28" />
+                <SkeletonBar className="h-3 w-12" />
+              </div>
+            </div>
+          ))}
         </div>
       ) : docs.length === 0 ? (
         <div className="erp-card flex flex-col items-center justify-center rounded-2xl py-16 text-center">

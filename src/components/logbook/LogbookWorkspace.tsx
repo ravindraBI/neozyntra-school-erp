@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { SkeletonBar } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { getTodayIstString } from "@/lib/attendance/format";
 import { toTitleCase } from "@/lib/format/text";
@@ -346,9 +347,15 @@ export function LogbookWorkspace() {
       {/* Table */}
       <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         {isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-            Loading log entries...
+          <div className="divide-y divide-[var(--border)] p-4" aria-busy="true">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center justify-between gap-4 py-3">
+                <SkeletonBar className="h-3.5 w-24" />
+                <SkeletonBar className="h-3.5 w-36" />
+                <SkeletonBar className="h-3.5 w-48" />
+                <SkeletonBar className="h-6 w-20 rounded-full" />
+              </div>
+            ))}
           </div>
         ) : entries.length === 0 ? (
           <div className="py-16 text-center text-sm text-slate-500">

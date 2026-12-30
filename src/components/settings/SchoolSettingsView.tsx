@@ -397,7 +397,7 @@ export function SchoolSettingsView({
       </div>
 
       {/* Scrollable Tabs */}
-      <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm">
+      <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-card)]">
         {tabs.map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.key;
@@ -409,13 +409,13 @@ export function SchoolSettingsView({
                 setActiveTab(t.key);
                 setNotice(null);
               }}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors ${
                 active
-                  ? "nz-accent-btn shadow-sm"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  ? "nz-accent-btn shadow-xs"
+                  : "text-[#52525B] hover:bg-[var(--surface-muted)] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
+              <Icon className="h-3.5 w-3.5 stroke-[1.75]" />
               {t.label}
             </button>
           );
@@ -424,10 +424,10 @@ export function SchoolSettingsView({
 
       {notice && (
         <div
-          className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-medium ${
+          className={`flex items-center gap-2 rounded-lg border px-4 py-2.5 text-xs font-medium ${
             notice.tone === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-rose-200 bg-rose-50 text-rose-700"
+              ? "border-emerald-200 bg-emerald-500/10 text-emerald-800 dark:border-emerald-500/25 dark:text-emerald-300"
+              : "border-rose-200 bg-rose-500/10 text-rose-700 dark:border-rose-500/25 dark:text-rose-300"
           }`}
         >
           {notice.tone === "success" ? (
@@ -443,18 +443,18 @@ export function SchoolSettingsView({
       {activeTab === "branding" && (
         <div className="space-y-4">
           {/* Asset Uploads */}
-          <div className="erp-card rounded-2xl p-5">
-            <h2 className="text-sm font-bold text-slate-900">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-card)]">
+            <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
               Brand Identity, Signature &amp; Stamp
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#737373] dark:text-[#A1A1AA]">
               PNG/JPG/WEBP (max 2 MB) used across Fee Receipts, ID Cards, TC Certificates &amp; Report Cards.
             </p>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
               {/* Logo */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-center">
-                <p className="text-xs font-semibold text-slate-700">School Logo</p>
-                <div className="mx-auto my-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-center">
+                <p className="text-xs font-semibold text-[#171717] dark:text-[#E5E5E5]">School Logo</p>
+                <div className="upload-checker mx-auto my-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-xl border border-dashed border-[var(--border-hover)]">
                   {school.logo_url ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
@@ -463,7 +463,7 @@ export function SchoolSettingsView({
                       className="h-full w-full object-contain p-1"
                     />
                   ) : (
-                    <Building2 className="h-7 w-7 text-slate-300" />
+                    <Building2 className="h-7 w-7 stroke-[1.5] text-[#737373]" />
                   )}
                 </div>
                 <input
@@ -480,12 +480,12 @@ export function SchoolSettingsView({
                     type="button"
                     disabled={uploadingKind === "logo"}
                     onClick={() => logoRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-[var(--surface-subtle)] dark:text-[#F5F5F5]"
                   >
                     {uploadingKind === "logo" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Upload className="h-3.5 w-3.5" />
+                      <Upload className="h-3.5 w-3.5 stroke-[1.75]" />
                     )}
                     Upload Logo
                   </button>
@@ -493,11 +493,11 @@ export function SchoolSettingsView({
               </div>
 
               {/* Principal Signature */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-center">
-                <p className="text-xs font-semibold text-slate-700">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-center">
+                <p className="text-xs font-semibold text-[#171717] dark:text-[#E5E5E5]">
                   Principal Signature
                 </p>
-                <div className="mx-auto my-3 flex h-20 w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-slate-300 bg-white">
+                <div className="upload-checker mx-auto my-3 flex h-20 w-full items-center justify-center overflow-hidden rounded-xl border border-dashed border-[var(--border-hover)]">
                   {signatureUrl ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
@@ -506,7 +506,7 @@ export function SchoolSettingsView({
                       className="max-h-16 max-w-full object-contain p-1"
                     />
                   ) : (
-                    <span className="text-[11px] text-slate-400">
+                    <span className="text-[11px] text-[#737373] dark:text-[#A1A1AA]">
                       Transparent PNG recommended
                     </span>
                   )}
@@ -525,12 +525,12 @@ export function SchoolSettingsView({
                     type="button"
                     disabled={uploadingKind === "signature"}
                     onClick={() => sigRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-[var(--surface-subtle)] dark:text-[#F5F5F5]"
                   >
                     {uploadingKind === "signature" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Upload className="h-3.5 w-3.5" />
+                      <Upload className="h-3.5 w-3.5 stroke-[1.75]" />
                     )}
                     Upload Signature
                   </button>
@@ -538,11 +538,11 @@ export function SchoolSettingsView({
               </div>
 
               {/* School Stamp */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 text-center">
-                <p className="text-xs font-semibold text-slate-700">
+              <div className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-3.5 text-center">
+                <p className="text-xs font-semibold text-[#171717] dark:text-[#E5E5E5]">
                   Official School Stamp
                 </p>
-                <div className="mx-auto my-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-dashed border-slate-300 bg-white">
+                <div className="upload-checker mx-auto my-3 flex h-20 w-20 items-center justify-center overflow-hidden rounded-full border border-dashed border-[var(--border-hover)]">
                   {stampUrl ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
@@ -551,7 +551,7 @@ export function SchoolSettingsView({
                       className="h-full w-full object-contain p-1"
                     />
                   ) : (
-                    <span className="text-[10px] text-slate-400">PNG</span>
+                    <span className="text-[10px] text-[#737373] dark:text-[#A1A1AA]">PNG</span>
                   )}
                 </div>
                 <input
@@ -568,12 +568,12 @@ export function SchoolSettingsView({
                     type="button"
                     disabled={uploadingKind === "stamp"}
                     onClick={() => stampRef.current?.click()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-[var(--surface-subtle)] dark:text-[#F5F5F5]"
                   >
                     {uploadingKind === "stamp" ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     ) : (
-                      <Upload className="h-3.5 w-3.5" />
+                      <Upload className="h-3.5 w-3.5 stroke-[1.75]" />
                     )}
                     Upload Stamp
                   </button>
@@ -747,21 +747,23 @@ export function SchoolSettingsView({
                     key={m.id}
                     type="button"
                     onClick={() => setTheme(m.id)}
-                    className={`flex flex-col items-start rounded-2xl border p-4 text-left transition ${
+                    className={`flex flex-col items-start rounded-xl border p-4 text-left transition-colors ${
                       active
-                        ? "border-indigo-500 bg-indigo-50/70 ring-2 ring-indigo-500/20"
-                        : "border-slate-200 bg-slate-50/60 hover:border-slate-300"
+                        ? "border-[#171717] bg-[var(--surface-muted)] ring-1 ring-[#171717]/15 dark:border-[#F5F5F5] dark:bg-[#1A1A1A] dark:ring-[#F5F5F5]/20"
+                        : "border-[var(--border)] bg-[var(--surface)] hover:border-[var(--border-hover)]"
                     }`}
                   >
                     <Icon
-                      className={`h-5 w-5 ${
-                        active ? "text-indigo-600" : "text-slate-500"
+                      className={`h-5 w-5 stroke-[1.75] ${
+                        active
+                          ? "text-[#171717] dark:text-[#F5F5F5]"
+                          : "text-[#737373] dark:text-[#A1A1AA]"
                       }`}
                     />
-                    <span className="mt-2 text-sm font-bold text-slate-900">
+                    <span className="mt-2 text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
                       {m.label}
                     </span>
-                    <span className="text-[11px] text-slate-500">{m.desc}</span>
+                    <span className="text-[11px] text-[#737373] dark:text-[#A1A1AA]">{m.desc}</span>
                   </button>
                 );
               })}
@@ -780,10 +782,10 @@ export function SchoolSettingsView({
                     key={s.id}
                     type="button"
                     onClick={() => setAccent(s.id as AccentPreset)}
-                    className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
+                    className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-2 text-xs font-semibold transition-colors ${
                       active
-                        ? `border-slate-900 bg-white ring-2 ${s.ring}`
-                        : "border-slate-200 bg-slate-50 hover:bg-white"
+                        ? "border-[#171717] bg-[var(--surface)] ring-1 ring-[#171717]/20 dark:border-[#F5F5F5] dark:bg-[#1A1A1A] dark:ring-[#F5F5F5]/20"
+                        : "border-[var(--border)] bg-[var(--surface-muted)] hover:border-[var(--border-hover)]"
                     }`}
                   >
                     <span
@@ -799,7 +801,7 @@ export function SchoolSettingsView({
 
           <div>
             <h2 className="text-sm font-bold text-slate-900">UI Density</h2>
-            <div className="mt-3 inline-flex rounded-xl bg-slate-100 p-1">
+            <div className="mt-3 inline-flex rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] p-1">
               {(
                 [
                   { id: "comfortable", label: "Comfortable" },
@@ -810,9 +812,9 @@ export function SchoolSettingsView({
                   key={d.id}
                   type="button"
                   onClick={() => setDensity(d.id)}
-                  className={`rounded-lg px-4 py-1.5 text-xs font-semibold transition ${
+                  className={`rounded-md px-4 py-1.5 text-xs font-semibold transition-colors ${
                     prefs.density === d.id
-                      ? "bg-white text-slate-900 shadow-sm"
+                      ? "bg-[#171717] text-white dark:bg-[#F5F5F5] dark:text-[#0A0A0A]"
                       : "text-slate-600"
                   }`}
                 >

@@ -91,25 +91,24 @@ export function DashboardQuickOpsPills({
         <button
           type="button"
           onClick={() => setOpenModal("absent")}
-          className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left text-xs font-bold transition active:scale-[0.99] ${
-            data && totalAbsent > 0
-              ? "border-rose-200 bg-rose-50/90 text-rose-800 hover:bg-rose-100/80 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
-              : "erp-card text-slate-700 hover:border-indigo-300"
-          }`}
+          className="ui-press flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
         >
-          <span className="inline-flex items-center gap-2">
-            <span
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
-                data && totalAbsent > 0
-                  ? "bg-rose-600 text-white"
-                  : "bg-slate-100 text-slate-500"
-              }`}
-            >
-              <UserX className="h-3.5 w-3.5" />
+          <span className="inline-flex items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+              <UserX className="h-4 w-4 stroke-[1.75]" />
             </span>
             <span>Absent Today</span>
           </span>
-          <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-mono text-xs font-extrabold tabular-nums text-slate-900 dark:bg-slate-900 dark:text-white">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+              data && totalAbsent > 0
+                ? "border-rose-200 bg-rose-500/10 text-rose-700 dark:border-rose-500/25 dark:text-rose-400"
+                : "border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]"
+            }`}
+          >
+            {data && totalAbsent > 0 && (
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+            )}
             {opsLoading ? <SkeletonBar className="h-3.5 w-6" /> : data ? totalAbsent : "—"}
           </span>
         </button>
@@ -117,29 +116,28 @@ export function DashboardQuickOpsPills({
         <button
           type="button"
           onClick={() => setOpenModal("unmarked")}
-          className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left text-xs font-bold transition active:scale-[0.99] ${
-            data && unmarkedCount > 0
-              ? "border-amber-200 bg-amber-50/90 text-amber-900 hover:bg-amber-100/80 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
-              : "erp-card text-slate-700 hover:border-emerald-300"
-          }`}
+          className="ui-press flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
         >
-          <span className="inline-flex items-center gap-2">
-            <span
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
-                data && unmarkedCount > 0
-                  ? "bg-amber-500 text-white"
-                  : "bg-emerald-50 text-emerald-600"
-              }`}
-            >
+          <span className="inline-flex items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
               {data && unmarkedCount > 0 ? (
-                <ClipboardX className="h-3.5 w-3.5" />
+                <ClipboardX className="h-4 w-4 stroke-[1.75]" />
               ) : (
-                <CheckCircle2 className="h-3.5 w-3.5" />
+                <CheckCircle2 className="h-4 w-4 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
               )}
             </span>
             <span>Unmarked Classes</span>
           </span>
-          <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-mono text-xs font-extrabold tabular-nums text-slate-900 dark:bg-slate-900 dark:text-white">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 font-mono text-xs font-semibold tabular-nums ${
+              data && unmarkedCount > 0
+                ? "border-amber-200 bg-amber-500/10 text-amber-700 dark:border-amber-500/25 dark:text-amber-400"
+                : "border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]"
+            }`}
+          >
+            {data && unmarkedCount > 0 && (
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
+            )}
             {opsLoading ? <SkeletonBar className="h-3.5 w-6" /> : data ? unmarkedCount : "—"}
           </span>
         </button>
@@ -147,25 +145,18 @@ export function DashboardQuickOpsPills({
         <button
           type="button"
           onClick={() => setOpenModal("birthdays")}
-          className={`flex items-center justify-between rounded-2xl border px-4 py-3 text-left text-xs font-bold transition active:scale-[0.99] ${
-            data && birthdaysCount > 0
-              ? "border-indigo-200 bg-indigo-50/90 text-indigo-900 hover:bg-indigo-100/80 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200"
-              : "erp-card text-slate-700 hover:border-indigo-300"
-          }`}
+          className="ui-press flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-left text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
         >
-          <span className="inline-flex items-center gap-2">
-            <span
-              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-xl ${
-                data && birthdaysCount > 0
-                  ? "bg-indigo-600 text-white"
-                  : "bg-slate-100 text-slate-500"
-              }`}
-            >
-              <Cake className="h-3.5 w-3.5" />
+          <span className="inline-flex items-center gap-2.5">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+              <Cake className="h-4 w-4 stroke-[1.75]" />
             </span>
             <span>Today&apos;s Birthdays</span>
           </span>
-          <span className="rounded-full bg-white/80 px-2.5 py-0.5 font-mono text-xs font-extrabold tabular-nums text-slate-900 dark:bg-slate-900 dark:text-white">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
+            {data && birthdaysCount > 0 && (
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+            )}
             {opsLoading ? <SkeletonBar className="h-3.5 w-6" /> : data ? birthdaysCount : "—"}
           </span>
         </button>
@@ -335,7 +326,7 @@ export function DashboardQuickOpsPills({
                     return (
                       <li
                         key={cls.class_id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-200/80 bg-amber-50/40 px-4 py-3 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-500/5 px-4 py-3 text-xs dark:border-amber-500/25 dark:bg-amber-500/10"
                       >
                         <div>
                           <p className="font-bold text-slate-900">
@@ -435,7 +426,7 @@ export function DashboardQuickOpsPills({
                     return (
                       <li
                         key={b.id}
-                        className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-indigo-200/80 bg-indigo-50/40 px-4 py-3 text-xs"
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-4 py-3 text-xs"
                       >
                         <div>
                           <p className="font-bold text-slate-900">
@@ -487,17 +478,17 @@ export function ClassCapacityHeatmapCard({
   const items = data?.classCapacity ?? [];
 
   return (
-    <section className="erp-card rounded-3xl p-5 lg:col-span-5">
-      <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+    <section className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-card)] lg:col-span-5">
+      <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3.5">
         <div>
-          <h2 className="text-sm font-bold text-slate-900">
+          <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
             Class Capacity Heatmap
           </h2>
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-[#737373] dark:text-[#A1A1AA]">
             Enrolled / seat capacity ({data?.sessionName ?? "Session"})
           </p>
         </div>
-        <div className="flex items-center gap-1.5 text-[9px] font-bold uppercase text-slate-500">
+        <div className="flex items-center gap-1.5 text-[9px] font-semibold uppercase text-[#737373] dark:text-[#A1A1AA]">
           <span className="inline-flex items-center gap-1">
             <span className="h-2 w-2 rounded-full bg-emerald-500" />
             &lt;75%
@@ -518,7 +509,7 @@ export function ClassCapacityHeatmapCard({
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div
               key={i}
-              className="rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5"
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-2.5"
             >
               <div className="flex items-center justify-between gap-2">
                 <SkeletonBar className="h-3.5 w-16" />
@@ -543,48 +534,51 @@ export function ClassCapacityHeatmapCard({
           />
         </div>
       ) : items.length === 0 ? (
-        <p className="py-10 text-center text-xs text-slate-400">
+        <p className="py-10 text-center text-xs text-[#737373] dark:text-[#A1A1AA]">
           No active classes yet.
         </p>
       ) : (
-        <div className="mt-3 grid max-h-64 grid-cols-2 gap-2.5 overflow-y-auto pr-1">
+        <div className="sidebar-scroll mt-3 grid max-h-64 grid-cols-2 gap-2.5 overflow-y-auto pr-1">
           {items.map((cls) => {
             const tone =
               cls.pct > 95
                 ? {
                     bar: "bg-rose-500",
-                    badge: "bg-rose-50 text-rose-700 border-rose-200",
+                    badge:
+                      "border-rose-200 bg-rose-500/10 text-rose-700 dark:border-rose-500/25 dark:text-rose-400",
                   }
                 : cls.pct >= 75
                   ? {
                       bar: "bg-amber-500",
-                      badge: "bg-amber-50 text-amber-800 border-amber-200",
+                      badge:
+                        "border-amber-200 bg-amber-500/10 text-amber-800 dark:border-amber-500/25 dark:text-amber-400",
                     }
                   : {
                       bar: "bg-emerald-500",
-                      badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+                      badge:
+                        "border-emerald-200 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-400",
                     };
             return (
               <div
                 key={cls.id}
-                className="rounded-2xl border border-slate-100 bg-slate-50/70 p-2.5"
+                className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] p-2.5"
               >
                 <div className="flex items-center justify-between gap-1 text-xs">
-                  <span className="truncate font-bold text-slate-900">
+                  <span className="truncate font-semibold text-[#171717] dark:text-[#F5F5F5]">
                     {cls.label}
                   </span>
                   <span
-                    className={`shrink-0 rounded-full border px-1.5 py-0.5 font-mono text-[9px] font-bold ${tone.badge}`}
+                    className={`shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[9px] font-semibold tabular-nums ${tone.badge}`}
                   >
                     {cls.pct}%
                   </span>
                 </div>
-                <p className="mt-0.5 font-mono text-[10px] font-semibold tabular-nums text-slate-500">
+                <p className="mt-0.5 font-mono text-[10px] font-medium tabular-nums text-[#737373] dark:text-[#A1A1AA]">
                   {cls.enrolled} / {cls.max_capacity} seats
                 </p>
-                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-[#E4E4E7] dark:bg-[#262626]">
                   <div
-                    className={`h-full rounded-full transition-all ${tone.bar}`}
+                    className={`h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${tone.bar}`}
                     style={{ width: `${Math.min(100, cls.pct)}%` }}
                   />
                 </div>

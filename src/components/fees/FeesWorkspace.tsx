@@ -113,16 +113,18 @@ export function FeesWorkspace({
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3.5 lg:h-full lg:min-h-0 lg:overflow-hidden">
+      {/* Top Pinned Zone */}
+      <div className="shrink-0 space-y-3 border-b border-[var(--border)] pb-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+          <h1 className="text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
             Enterprise Fees &amp; Family Ledger
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <p className="mt-0.5 text-xs text-[#737373] dark:text-[#A1A1AA] sm:text-sm">
             Combined FIFO collection, split Cash + Online receipts, slip audit,
             refunds &amp; billing for{" "}
-            <span className="font-semibold text-slate-700">
+            <span className="font-semibold text-[#171717] dark:text-[#E5E5E5]">
               {activeSession?.name ?? "Session"}
             </span>
             .
@@ -131,17 +133,17 @@ export function FeesWorkspace({
 
         <div className="flex flex-wrap items-center gap-2">
           {summary && (
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200/80 bg-white px-4 py-2 text-xs shadow-xs">
-              <span className="text-slate-500">
+            <div className="flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs shadow-[var(--shadow-card)]">
+              <span className="text-[#737373] dark:text-[#A1A1AA]">
                 Collected:{" "}
-                <strong className="font-mono text-emerald-700 tabular-nums">
+                <strong className="font-mono font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
                   {formatINR(summary.totalPaidAmount)}
                 </strong>
               </span>
-              <span className="h-4 w-px bg-slate-200" />
-              <span className="text-slate-500">
+              <span className="h-4 w-px bg-[var(--border)]" />
+              <span className="text-[#737373] dark:text-[#A1A1AA]">
                 Pending:{" "}
-                <strong className="font-mono text-rose-700 tabular-nums">
+                <strong className="font-mono font-semibold text-rose-700 tabular-nums dark:text-rose-400">
                   {formatINR(summary.totalPendingAmount)}
                 </strong>
               </span>
@@ -151,7 +153,7 @@ export function FeesWorkspace({
       </div>
 
       {/* Primary Tab Bar */}
-      <div className="flex gap-1.5 overflow-x-auto rounded-2xl border border-slate-200/80 bg-white p-1.5 shadow-sm">
+      <div className="flex gap-1.5 overflow-x-auto rounded-xl border border-[var(--border)] bg-[var(--surface)] p-1.5 shadow-[var(--shadow-card)]">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.key;
@@ -160,18 +162,22 @@ export function FeesWorkspace({
               key={tab.key}
               type="button"
               onClick={() => selectTab(tab.key)}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition sm:text-sm ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm ${
                 active
-                  ? "nz-accent-btn shadow-sm"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                  ? "nz-accent-btn shadow-xs"
+                  : "text-[#52525B] hover:bg-[var(--surface-muted)] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
               }`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-4 w-4 stroke-[1.75]" />
               <span>{tab.label}</span>
             </button>
           );
         })}
       </div>
+      </div>
+
+      {/* Scrollable Workspace Content */}
+      <div className="sidebar-scroll min-h-0 flex-1 space-y-4 lg:overflow-y-auto lg:pr-1">
 
       {/* TAB 1: Family Ledger & Collect (with 1-click Single-Student counter toggle) */}
       {visitedTabs.has("family") && (
@@ -292,6 +298,7 @@ export function FeesWorkspace({
           )}
         </div>
       )}
+      </div>
       <SessionRolloverModal
         open={rolloverOpen}
         onClose={() => setRolloverOpen(false)}

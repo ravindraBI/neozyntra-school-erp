@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { TableSkeletonRows } from "@/components/ui/AsyncStates";
 import { formatINR } from "@/lib/fees/calc";
 import type {
   ConcessionType,
@@ -388,21 +389,11 @@ export function ConcessionsTab() {
           </h2>
         </div>
 
-        {isLoading ? (
-          <div className="flex items-center justify-center py-12 text-sm text-slate-500">
-            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-            Loading concessions...
-          </div>
-        ) : concessions.length === 0 ? (
-          <div className="px-6 py-10 text-center text-sm text-slate-500">
-            No fee concessions granted in this session yet.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-              <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-                <tr>
-                  <th className="px-6 py-3">Student</th>
+        <div className="sidebar-scroll overflow-auto">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+              <tr className="lg:divide-x lg:divide-[var(--border)]/60">
+                <th className="px-6 py-3">Student</th>
                   <th className="px-4 py-3">Class</th>
                   <th className="px-4 py-3">Fee Head</th>
                   <th className="px-4 py-3">Discount</th>
@@ -411,8 +402,17 @@ export function ConcessionsTab() {
                   <th className="px-6 py-3 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
-                {concessions.map((c) => (
+              <tbody className="divide-y divide-[var(--border)]">
+                {isLoading ? (
+                  <TableSkeletonRows rows={6} cols={7} />
+                ) : concessions.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="px-6 py-10 text-center text-sm text-[#737373] dark:text-[#A1A1AA]">
+                      No fee concessions granted in this session yet.
+                    </td>
+                  </tr>
+                ) : (
+                concessions.map((c) => (
                   <tr key={c.id} className="hover:bg-slate-50/70">
                     <td className="px-6 py-3">
                       <p className="font-semibold text-slate-900">
@@ -476,11 +476,11 @@ export function ConcessionsTab() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                ))
+                )}
               </tbody>
             </table>
-          </div>
-        )}
+        </div>
       </section>
     </div>
   );

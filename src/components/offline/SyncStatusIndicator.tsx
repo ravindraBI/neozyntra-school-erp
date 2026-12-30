@@ -98,14 +98,14 @@ export function SyncStatusIndicator({
   return (
     <>
       <div
-        className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-2 py-1 text-[11px] font-semibold transition ${
+        className={`inline-flex h-9 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors duration-150 ${
           !snapshot.online
-            ? "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/50 dark:text-rose-300"
+            ? "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300"
             : snapshot.failedCount > 0
-              ? "border-rose-200 bg-rose-50/80 text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-300"
+              ? "border-rose-200 bg-rose-50/80 text-rose-700 dark:border-rose-500/25 dark:bg-rose-500/10 dark:text-rose-300"
               : snapshot.pendingCount > 0
-                ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
-                : "border-slate-200 bg-white text-slate-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300"
+                ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-300"
+                : "border-[#E4E4E7] bg-white text-[#171717] shadow-[0_1px_2px_rgba(0,0,0,0.03)] dark:border-[#262626] dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]"
         }`}
         title={
           !snapshot.online
@@ -141,7 +141,7 @@ export function SyncStatusIndicator({
             type="button"
             onClick={handleSyncNow}
             disabled={snapshot.isSyncing}
-            className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-1.5 py-0.5 text-[10px] font-semibold text-white transition hover:bg-slate-700 disabled:opacity-60 dark:bg-indigo-600 dark:hover:bg-indigo-500"
+            className="inline-flex items-center gap-1 rounded-md bg-[#171717] px-1.5 py-0.5 text-[10px] font-semibold text-white transition-[background-color,transform] duration-150 hover:bg-[#262626] active:scale-[0.985] disabled:opacity-60 dark:bg-[#F5F5F5] dark:text-[#0A0A0A] dark:hover:bg-[#E5E5E5]"
           >
             <RefreshCw
               className={`h-2.5 w-2.5 ${snapshot.isSyncing ? "animate-spin" : ""}`}
@@ -157,14 +157,14 @@ export function SyncStatusIndicator({
         <div
           role="status"
           aria-live="polite"
-          className={`fixed bottom-24 right-4 z-50 flex max-w-xs items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-xl md:bottom-5 ${
+          className={`animate-ui-enter fixed bottom-24 right-4 z-50 flex max-w-xs items-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs font-semibold shadow-[var(--shadow-elevated)] md:bottom-5 ${
             toast.tone === "success"
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200"
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/25 dark:bg-[#121212] dark:text-emerald-300"
               : toast.tone === "warning"
-                ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+                ? "border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/25 dark:bg-[#121212] dark:text-amber-300"
                 : toast.tone === "error"
-                  ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200"
-                  : "border-slate-200 bg-white text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-500/25 dark:bg-[#121212] dark:text-rose-300"
+                  : "border-[#E4E4E7] bg-white text-[#171717] dark:border-[#262626] dark:bg-[#1A1A1A] dark:text-[#F5F5F5]"
           }`}
         >
           {toast.tone === "success" ? (

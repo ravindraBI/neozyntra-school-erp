@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { SkeletonBar } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { getTodayIstString } from "@/lib/attendance/format";
 import { toTitleCase } from "@/lib/format/text";
@@ -303,9 +304,23 @@ export function NoticesWorkspace() {
 
       {/* Notices Feed */}
       {isLoading ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white py-16 text-sm text-slate-500">
-          <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-          Loading circulars...
+        <div className="space-y-3" aria-busy="true">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <div
+              key={i}
+              className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)]"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <SkeletonBar className="h-5 w-16 rounded-full" />
+                  <SkeletonBar className="h-4 w-56" />
+                </div>
+                <SkeletonBar className="h-4 w-20" />
+              </div>
+              <SkeletonBar className="mt-3 h-3 w-full" />
+              <SkeletonBar className="mt-1.5 h-3 w-2/3" />
+            </div>
+          ))}
         </div>
       ) : notices.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center">

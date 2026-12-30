@@ -16,6 +16,11 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import {
+  InlineErrorState,
+  SkeletonBar,
+  TableSkeletonRows,
+} from "@/components/ui/AsyncStates";
 import type { SubjectRecord } from "@/types/academics";
 
 export function SubjectsView() {
@@ -24,6 +29,7 @@ export function SubjectsView() {
 
   const [subjects, setSubjects] = useState<SubjectRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
@@ -55,6 +61,7 @@ export function SubjectsView() {
         return;
       }
       setSubjects(data.subjects);
+      setHasLoaded(true);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Network error loading subjects."
@@ -176,121 +183,124 @@ export function SubjectsView() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Subjects
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Manage curriculum subjects and theory/practical classification.
-          </p>
-        </div>
+    <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-3.5 lg:h-full lg:min-h-0 lg:overflow-hidden">
+      {/* Top Pinned Zone */}
+      <div className="shrink-0 space-y-3 border-b border-[var(--border)] pb-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
+              Subjects
+            </h1>
+            <p className="mt-0.5 text-xs text-[#737373] dark:text-[#A1A1AA] sm:text-sm">
+              Manage curriculum subjects and theory/practical classification.
+            </p>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={fetchSubjects}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-          >
-            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
-          </button>
-          {isSchoolAdmin && (
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={openCreate}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              onClick={fetchSubjects}
+              disabled={isLoading}
+              className="ui-press inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] disabled:opacity-60 dark:text-[#F5F5F5]"
             >
-              <Plus className="h-4 w-4" />
-              <span>Add Subject</span>
+              <RefreshCw className={`h-3.5 w-3.5 stroke-[1.75] ${isLoading ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
             </button>
-          )}
-        </div>
-      </div>
-
-      {!isSchoolAdmin && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
-          <Lock className="h-4 w-4 shrink-0 text-amber-600" />
-          <span>Read-only view. Only School Admin can modify subjects.</span>
-        </div>
-      )}
-
-      {notice && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            <span>{notice}</span>
+            {isSchoolAdmin && (
+              <button
+                type="button"
+                onClick={openCreate}
+                className="nz-accent-btn inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold shadow-[var(--shadow-card)]"
+              >
+                <Plus className="h-3.5 w-3.5 stroke-[1.75]" />
+                <span>Add Subject</span>
+              </button>
+            )}
           </div>
-          <button type="button" onClick={() => setNotice(null)}>
-            <X className="h-4 w-4" />
-          </button>
         </div>
-      )}
 
-      {error && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0 text-red-600" />
-            <span>{error}</span>
+        {!isSchoolAdmin && (
+          <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-800 dark:border-amber-500/25 dark:text-amber-300">
+            <Lock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>Read-only view. Only School Admin can modify subjects.</span>
           </div>
-          <button type="button" onClick={() => setError(null)}>
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+        )}
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-            {filtered.length} subject{filtered.length === 1 ? "" : "s"}
+        {notice && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-500/25 dark:text-emerald-300">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>{notice}</span>
+            </div>
+            <button type="button" onClick={() => setNotice(null)}>
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {error && (
+          <InlineErrorState
+            message={error}
+            onRetry={() => void fetchSubjects()}
+            retrying={isLoading}
+            compact
+          />
+        )}
+
+        <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] tabular-nums text-[#737373] dark:text-[#A1A1AA]">
+            {!hasLoaded && isLoading ? (
+              <SkeletonBar className="h-3.5 w-24 align-middle" />
+            ) : (
+              `${filtered.length} subject${filtered.length === 1 ? "" : "s"}`
+            )}
           </p>
           <div className="relative w-full sm:w-72">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#737373]" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search subject name or code..."
-              className="block w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+              className="block w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] py-1.5 pl-8 pr-3 text-xs text-[#171717] placeholder-[#737373] focus:border-[#171717] focus:bg-[var(--surface)] focus:outline-none dark:text-[#F5F5F5]"
             />
           </div>
         </div>
+      </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-5 py-3">Subject</th>
-                <th className="px-4 py-3">Code</th>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3">Result Flags</th>
-                <th className="px-4 py-3">Status</th>
+      {/* Scrollable Table Card (zero dark-mode white leaks) */}
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+        <div className="sidebar-scroll h-full flex-1 overflow-auto">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+              <tr className="lg:divide-x lg:divide-[var(--border)]/60">
+                <th className="min-w-[180px] px-4 py-3">Subject</th>
+                <th className="w-[110px] whitespace-nowrap px-4 py-3">Code</th>
+                <th className="w-[180px] whitespace-nowrap px-4 py-3">Type</th>
+                <th className="w-[190px] whitespace-nowrap px-4 py-3">Result Flags</th>
+                <th className="w-[100px] whitespace-nowrap px-4 py-3">Status</th>
                 {isSchoolAdmin && (
-                  <th className="px-5 py-3 text-right">Actions</th>
+                  <th className="w-[175px] whitespace-nowrap px-4 py-3 text-right">Actions</th>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
-              {isLoading ? (
+            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
+              {!hasLoaded && isLoading ? (
+                <TableSkeletonRows rows={7} cols={isSchoolAdmin ? 6 : 5} />
+              ) : !hasLoaded && error ? (
                 <tr>
                   <td
                     colSpan={isSchoolAdmin ? 6 : 5}
-                    className="px-6 py-12 text-center text-sm text-slate-500"
+                    className="px-6 py-12 text-center text-sm text-[#737373] dark:text-[#A1A1AA]"
                   >
-                    <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-slate-400" />
-                    Loading subjects...
+                    Unable to load subjects. Use Retry above to try again.
                   </td>
                 </tr>
-              ) : filtered.length === 0 ? (
+              ) : hasLoaded && filtered.length === 0 ? (
                 <tr>
                   <td
                     colSpan={isSchoolAdmin ? 6 : 5}
-                    className="px-6 py-12 text-center text-sm text-slate-500"
+                    className="px-6 py-12 text-center text-sm text-[#737373] dark:text-[#A1A1AA]"
                   >
                     {subjects.length === 0
                       ? "No subjects added yet. Click Add Subject to build your catalog."
@@ -299,95 +309,103 @@ export function SubjectsView() {
                 </tr>
               ) : (
                 filtered.map((item) => (
-                  <tr key={item.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-3.5 font-semibold text-slate-900">
+                  <tr
+                    key={item.id}
+                    className="hover:bg-[var(--surface-muted)] lg:divide-x lg:divide-[var(--border)]/60"
+                  >
+                    <td className="px-4 py-3 font-semibold text-[#171717] dark:text-[#F5F5F5]">
                       {item.name}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="whitespace-nowrap px-4 py-3">
                       {item.code ? (
-                        <span className="inline-flex rounded bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-semibold text-white">
+                        <span className="inline-flex rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#171717] dark:bg-[#1F1F1F] dark:text-[#F5F5F5]">
                           {item.code}
                         </span>
                       ) : (
-                        <span className="text-xs text-slate-400">—</span>
+                        <span className="text-xs text-[#737373] dark:text-[#71717A]">—</span>
                       )}
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="whitespace-nowrap px-4 py-3">
                       {item.has_practical ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-0.5 text-[11px] font-semibold text-indigo-700">
-                          <FlaskConical className="h-3 w-3" />
+                        <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-0.5 text-[11px] font-medium text-[#171717] dark:bg-[#1A1A1A] dark:text-[#E5E5E5]">
+                          <FlaskConical className="h-3 w-3 stroke-[1.75] text-[#52525B] dark:text-[#A1A1AA]" />
                           <span>Theory + Practical</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
-                          <BookOpen className="h-3 w-3" />
+                        <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-0.5 text-[11px] font-medium text-[#52525B] dark:bg-[#1A1A1A] dark:text-[#A1A1AA]">
+                          <BookOpen className="h-3 w-3 stroke-[1.75]" />
                           <span>Theory Only</span>
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3.5">
-                      <div className="flex flex-wrap gap-1 text-[10px] font-bold">
+                    <td className="whitespace-nowrap px-4 py-3">
+                      <div className="flex flex-wrap gap-1 text-[10px] font-semibold">
                         <span
-                          className={`rounded px-1.5 py-0.5 ${
+                          className={`rounded-md border px-1.5 py-0.5 ${
                             item.include_in_total !== false
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-slate-100 text-slate-400 line-through"
+                              ? "border-emerald-200 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-400"
+                              : "border-[var(--border)] bg-[var(--surface-muted)] text-[#737373] line-through dark:text-[#71717A]"
                           }`}
                         >
                           Total
                         </span>
                         <span
-                          className={`rounded px-1.5 py-0.5 ${
+                          className={`rounded-md border px-1.5 py-0.5 ${
                             item.include_in_percentage !== false
-                              ? "bg-sky-50 text-sky-700"
-                              : "bg-slate-100 text-slate-400 line-through"
+                              ? "border-[var(--border)] bg-[var(--surface-muted)] text-[#171717] dark:text-[#E5E5E5]"
+                              : "border-[var(--border)] bg-[var(--surface-muted)] text-[#737373] line-through dark:text-[#71717A]"
                           }`}
                         >
                           %
                         </span>
                         <span
-                          className={`rounded px-1.5 py-0.5 ${
+                          className={`rounded-md border px-1.5 py-0.5 ${
                             item.include_in_result !== false
-                              ? "bg-indigo-50 text-indigo-700"
-                              : "bg-slate-100 text-slate-400 line-through"
+                              ? "border-[var(--border)] bg-[var(--surface-muted)] text-[#171717] dark:text-[#E5E5E5]"
+                              : "border-[var(--border)] bg-[var(--surface-muted)] text-[#737373] line-through dark:text-[#71717A]"
                           }`}
                         >
                           Result
                         </span>
                       </div>
                     </td>
-                    <td className="px-4 py-3.5">
+                    <td className="whitespace-nowrap px-4 py-3">
                       <span
-                        className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${
                           item.is_active
-                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                            : "border-slate-200 bg-slate-100 text-slate-500"
+                            ? "border-emerald-200 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-400"
+                            : "border-[var(--border)] bg-[var(--surface-muted)] text-[#737373] dark:text-[#A1A1AA]"
                         }`}
                       >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${
+                            item.is_active ? "bg-emerald-500" : "bg-zinc-400 dark:bg-zinc-600"
+                          }`}
+                        />
                         {item.is_active ? "Active" : "Inactive"}
                       </span>
                     </td>
                     {isSchoolAdmin && (
-                      <td className="px-5 py-3.5 text-right">
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() => openEdit(item)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs font-medium text-[#171717] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
                           >
-                            <Pencil className="h-3.5 w-3.5" />
+                            <Pencil className="h-3 w-3 stroke-[1.75]" />
                             <span>Edit</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDelete(item)}
                             disabled={deletingId === item.id}
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-500/10 px-2.5 py-1 text-xs font-medium text-rose-700 hover:bg-rose-500/20 disabled:opacity-60 dark:border-rose-500/25 dark:text-rose-400"
                           >
                             {deletingId === item.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <Loader2 className="h-3 w-3 animate-spin" />
                             ) : (
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="h-3 w-3 stroke-[1.75]" />
                             )}
                             <span>Delete</span>
                           </button>

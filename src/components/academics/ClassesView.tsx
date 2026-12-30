@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { TableSkeletonRows } from "@/components/ui/AsyncStates";
 import type { ClassDirectoryItem } from "@/types/academics";
 
 export function ClassesView() {
@@ -429,11 +430,11 @@ export function ClassesView() {
           </div>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-5 py-3">Order</th>
+        <div className="sidebar-scroll overflow-auto">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+              <tr className="lg:divide-x lg:divide-[var(--border)]/60">
+                <th className="px-4 py-3">Order</th>
                 <th className="px-4 py-3">Class &amp; Section</th>
                 <th className="px-4 py-3">Wing</th>
                 <th className="px-4 py-3">Room</th>
@@ -441,21 +442,13 @@ export function ClassesView() {
                 <th className="px-4 py-3">Class Teacher</th>
                 <th className="px-4 py-3">Status</th>
                 {isSchoolAdmin && (
-                  <th className="px-5 py-3 text-right">Actions</th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
               {isLoading ? (
-                <tr>
-                  <td
-                    colSpan={isSchoolAdmin ? 8 : 7}
-                    className="px-6 py-12 text-center text-sm text-slate-500"
-                  >
-                    <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-slate-400" />
-                    Loading classes...
-                  </td>
-                </tr>
+                <TableSkeletonRows rows={7} cols={isSchoolAdmin ? 8 : 7} />
               ) : filteredClasses.length === 0 ? (
                 <tr>
                   <td

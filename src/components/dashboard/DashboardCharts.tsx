@@ -87,25 +87,25 @@ export function DashboardCharts({
   return (
     <section className="grid gap-4 lg:grid-cols-12">
       {/* Left: Fee Collection Trend */}
-      <div className="erp-card flex flex-col rounded-3xl p-5 lg:col-span-7">
+      <div className="flex flex-col rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-card)] lg:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-xl bg-indigo-50 text-[#3B5BFD] dark:bg-indigo-500/15 dark:text-indigo-400">
-                <TrendingUp className="h-4 w-4" />
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+                <TrendingUp className="h-4 w-4 stroke-[1.75]" />
               </span>
-              <h2 className="text-sm font-bold text-slate-900">
+              <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
                 Fee Collection Trend
               </h2>
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
+              <span className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium text-[#737373] dark:text-[#A1A1AA]">
                 7 Days
               </span>
             </div>
-            <p className="mt-0.5 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-[#737373] dark:text-[#A1A1AA]">
               Daily completed payments — Cash vs Digital
             </p>
           </div>
-          <div className="flex items-center gap-3 text-[11px] font-semibold text-slate-600">
+          <div className="flex items-center gap-3 text-[11px] font-medium text-[#52525B] dark:text-[#A1A1AA]">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-full bg-[#3B5BFD]" />
               Digital
@@ -148,8 +148,8 @@ export function DashboardCharts({
             </div>
           ) : !hasFeeActivity ? (
             <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-4 text-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white text-[#3B5BFD] shadow-sm">
-                <IndianRupee className="h-5 w-5" />
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[#171717] shadow-[var(--shadow-card)] dark:text-[#F5F5F5]">
+                <IndianRupee className="h-5 w-5 stroke-[1.75]" />
               </span>
               <p className="mt-3 text-sm font-bold text-slate-800">
                 No fee collections in the last 7 days
@@ -240,7 +240,7 @@ export function DashboardCharts({
       {/* Right: Circular Progress Donut Rings (Fee Recovery + Today's Attendance) */}
       <div className="grid gap-4 sm:grid-cols-2 lg:col-span-5 lg:grid-cols-1">
         {/* Ring 1: Session Fee Recovery */}
-        <div className="erp-card flex items-center gap-4 rounded-3xl p-4 sm:p-5">
+        <div className="flex items-center gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] sm:p-5">
           {isLoading || (!hasAnalytics && !error) ? (
             <>
               <div className="h-24 w-24 shrink-0 animate-pulse rounded-full border-[10px] border-slate-200/80 dark:border-slate-800" />
@@ -314,7 +314,7 @@ export function DashboardCharts({
         </div>
 
         {/* Ring 2: Today's Attendance Overview */}
-        <div className="erp-card flex items-center gap-4 rounded-3xl p-4 sm:p-5">
+        <div className="flex items-center gap-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] sm:p-5">
           {isStatsLoading ? (
             <>
               <div className="h-24 w-24 shrink-0 animate-pulse rounded-full border-[10px] border-slate-200/80 dark:border-slate-800" />
@@ -365,7 +365,7 @@ export function DashboardCharts({
                 </p>
                 <Link
                   href="/dashboard/attendance"
-                  className="inline-flex items-center gap-1 text-xs font-bold text-[#3B5BFD] hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#171717] hover:underline dark:text-[#F5F5F5]"
                 >
                   Open Attendance <ArrowRight className="h-3 w-3" />
                 </Link>

@@ -228,17 +228,17 @@ export function DashboardHome() {
 
   return (
     <div className="mx-auto max-w-[1400px] space-y-5">
-      {/* Light Airy Greeting Header (Zero heavy dark banner!) */}
+      {/* Light Airy Greeting Header */}
       <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900 sm:text-[28px]">
+          <h1 className="text-2xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5] sm:text-[26px]">
             {clock ? clock.greeting : "Welcome"}, {firstName}
           </h1>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <span className="font-semibold text-slate-700">
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-[#666666] dark:text-[#A1A1AA]">
+            <span className="font-semibold text-[#171717] dark:text-[#E5E5E5]">
               {displaySchoolName}
             </span>
-            <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+            <span className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#171717] dark:text-[#D4D4D8]">
               {school.school_code}
             </span>
             {clock && (
@@ -246,7 +246,8 @@ export function DashboardHome() {
                 · {clock.dateLabel}
               </span>
             )}
-            <span className="hidden rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 sm:inline-flex">
+            <span className="hidden items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--surface)] px-2 py-0.5 text-[10px] font-medium text-[#52525B] dark:text-[#A1A1AA] sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
               {planMeta.label} · Valid {formatShortDate(subscription.validUntilDate)}
             </span>
           </div>
@@ -256,18 +257,18 @@ export function DashboardHome() {
           {canAttendance && (
             <Link
               href="/dashboard/attendance"
-              className="inline-flex items-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-2 text-xs font-bold text-slate-700 shadow-xs transition hover:bg-slate-50"
+              className="ui-press inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
             >
-              <ClipboardCheck className="h-3.5 w-3.5 text-[#3B5BFD]" />
+              <ClipboardCheck className="h-3.5 w-3.5 stroke-[1.75] text-[#52525B] dark:text-[#A1A1AA]" />
               Mark Attendance
             </Link>
           )}
           {canFees && (
             <Link
               href="/dashboard/fees"
-              className="nz-accent-btn inline-flex items-center gap-1.5 rounded-2xl px-4 py-2 text-xs font-bold shadow-md shadow-indigo-500/25 transition"
+              className="nz-accent-btn inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold shadow-[var(--shadow-card)]"
             >
-              <IndianRupee className="h-3.5 w-3.5" />
+              <IndianRupee className="h-3.5 w-3.5 stroke-[1.75]" />
               Collect Fee
             </Link>
           )}
@@ -288,37 +289,34 @@ export function DashboardHome() {
         />
       )}
 
-      {/* Hero Bento KPI Grid */}
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {/* #1 Electric Indigo/Blue Gradient Hero Card: Today's Collection */}
+      {/* Uniform Monochrome Bento KPI Grid */}
+      <section className="grid grid-cols-2 gap-3 sm:gap-3.5 lg:grid-cols-4">
+        {/* 1. Today's Collection */}
         <Link
           href="/dashboard/fees"
-          className="group relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#3B5BFD] to-[#5B4DF7] p-4 text-white shadow-lg shadow-indigo-500/25 transition hover:-translate-y-0.5 hover:shadow-xl sm:p-5"
+          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
         >
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/15 blur-xl"
-          />
-          <div className="relative flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-indigo-100 sm:text-[11px]">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
               Today&apos;s Fees
             </span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-[#3B5BFD] shadow-sm">
-              <IndianRupee className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+              <IndianRupee className="h-4 w-4 stroke-[1.75]" />
             </span>
           </div>
-          <p className="relative mt-2.5 text-xl font-extrabold tabular-nums sm:text-2xl">
+          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
             {statsInitialLoading ? (
-              <span className="inline-block h-7 w-28 animate-pulse rounded bg-white/25" />
+              <SkeletonBar className="h-7 w-28" />
             ) : statsFailedNoData ? (
               "—"
             ) : (
               formatINR(stats?.fees.todayCollection ?? 0)
             )}
           </p>
-          <span className="relative mt-2 inline-flex rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold tabular-nums text-white backdrop-blur">
+          <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             {statsInitialLoading ? (
-              <span className="inline-block h-3 w-20 animate-pulse rounded bg-white/30" />
+              <SkeletonBar className="h-3 w-20" />
             ) : statsFailedNoData ? (
               "Mo: —"
             ) : (
@@ -330,17 +328,17 @@ export function DashboardHome() {
         {/* 2. Active Students */}
         <Link
           href="/dashboard/students"
-          className="erp-card erp-card-interactive group rounded-2xl p-4 sm:p-5"
+          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
               Students
             </span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-              <GraduationCap className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+              <GraduationCap className="h-4 w-4 stroke-[1.75]" />
             </span>
           </div>
-          <p className="mt-2.5 text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">
+          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
             {statsInitialLoading ? (
               <SkeletonBar className="h-7 w-20" />
             ) : statsFailedNoData ? (
@@ -349,7 +347,7 @@ export function DashboardHome() {
               activeStudents.toLocaleString("en-IN")
             )}
           </p>
-          <span className="mt-2 inline-flex rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold tabular-nums text-indigo-700">
+          <span className="mt-2 inline-flex rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
             {statsInitialLoading ? (
               <SkeletonBar className="h-3 w-16" />
             ) : statsFailedNoData ? (
@@ -363,17 +361,17 @@ export function DashboardHome() {
         {/* 3. Pending Fees */}
         <Link
           href="/dashboard/fees?tab=defaulters"
-          className="erp-card erp-card-interactive group rounded-2xl p-4 sm:p-5"
+          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
               Pending Fees
             </span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-600">
-              <IndianRupee className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+              <IndianRupee className="h-4 w-4 stroke-[1.75]" />
             </span>
           </div>
-          <p className="mt-2.5 text-xl font-extrabold tabular-nums text-rose-600 sm:text-2xl">
+          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
             {statsInitialLoading ? (
               <SkeletonBar className="h-7 w-28" />
             ) : statsFailedNoData ? (
@@ -382,7 +380,8 @@ export function DashboardHome() {
               formatINR(stats?.fees.pendingFees ?? 0)
             )}
           </p>
-          <span className="mt-2 inline-flex items-center gap-0.5 rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+          <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium text-rose-700 dark:text-rose-400">
+            <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
             Defaulters <ArrowRight className="h-2.5 w-2.5" />
           </span>
         </Link>
@@ -390,17 +389,17 @@ export function DashboardHome() {
         {/* 4. Attendance */}
         <Link
           href="/dashboard/attendance"
-          className="erp-card erp-card-interactive group rounded-2xl p-4 sm:p-5"
+          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
               Attendance
             </span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600">
-              <ClipboardCheck className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+              <ClipboardCheck className="h-4 w-4 stroke-[1.75]" />
             </span>
           </div>
-          <p className="mt-2.5 text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">
+          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
             {statsInitialLoading ? (
               <SkeletonBar className="h-7 w-16" />
             ) : stats && stats.attendance.studentAttendancePct !== null ? (
@@ -409,7 +408,8 @@ export function DashboardHome() {
               "—"
             )}
           </p>
-          <span className="mt-2 inline-flex rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold tabular-nums text-emerald-700">
+          <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             {statsInitialLoading ? (
               <SkeletonBar className="h-3 w-20" />
             ) : !stats ? (
@@ -423,17 +423,17 @@ export function DashboardHome() {
         {/* 5. Teachers */}
         <Link
           href="/dashboard/teachers"
-          className="erp-card erp-card-interactive group rounded-2xl p-4 sm:p-5"
+          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
               Teachers
             </span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-              <Users className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+              <Users className="h-4 w-4 stroke-[1.75]" />
             </span>
           </div>
-          <p className="mt-2.5 text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">
+          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
             {statsInitialLoading ? (
               <SkeletonBar className="h-7 w-14" />
             ) : !stats ? (
@@ -442,25 +442,25 @@ export function DashboardHome() {
               stats.teachersCount.toLocaleString("en-IN")
             )}
           </p>
-          <span className="mt-2 inline-flex rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-bold text-sky-700">
-            Faculty →
+          <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium text-[#52525B] dark:text-[#A1A1AA]">
+            Faculty <ArrowRight className="h-2.5 w-2.5" />
           </span>
         </Link>
 
         {/* 6. Staff Present Today */}
         <Link
           href="/dashboard/attendance?tab=staff"
-          className="erp-card erp-card-interactive group rounded-2xl p-4 sm:p-5"
+          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
               Staff Today
             </span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
-              <UserCheck className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+              <UserCheck className="h-4 w-4 stroke-[1.75]" />
             </span>
           </div>
-          <p className="mt-2.5 text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">
+          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
             {statsInitialLoading ? (
               <SkeletonBar className="h-7 w-16" />
             ) : !stats ? (
@@ -471,7 +471,7 @@ export function DashboardHome() {
               `0/${stats.teachersCount}`
             )}
           </p>
-          <span className="mt-2 inline-flex rounded-full bg-violet-50 px-2 py-0.5 text-[10px] font-bold text-violet-700">
+          <span className="mt-2 inline-flex rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium tabular-nums text-[#52525B] dark:text-[#A1A1AA]">
             {statsInitialLoading ? (
               <SkeletonBar className="h-3 w-16" />
             ) : !stats ? (
@@ -490,17 +490,17 @@ export function DashboardHome() {
         {/* 7. Active Classes */}
         <Link
           href="/dashboard/classes"
-          className="erp-card erp-card-interactive group rounded-2xl p-4 sm:p-5"
+          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
               Classes
             </span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-              <Layers className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+              <Layers className="h-4 w-4 stroke-[1.75]" />
             </span>
           </div>
-          <p className="mt-2.5 text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">
+          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
             {statsInitialLoading ? (
               <SkeletonBar className="h-7 w-14" />
             ) : !stats ? (
@@ -509,25 +509,25 @@ export function DashboardHome() {
               stats.classesCount.toLocaleString("en-IN")
             )}
           </p>
-          <span className="mt-2 inline-flex rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
-            Sections →
+          <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium text-[#52525B] dark:text-[#A1A1AA]">
+            Sections <ArrowRight className="h-2.5 w-2.5" />
           </span>
         </Link>
 
         {/* 8. TC / Alumni */}
         <Link
           href="/dashboard/tc"
-          className="erp-card erp-card-interactive group rounded-2xl p-4 sm:p-5"
+          className="group rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)] transition-[border-color,box-shadow] duration-150 hover:border-[var(--border-hover)] hover:shadow-[var(--shadow-card-hover)] sm:p-5"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500 sm:text-[11px]">
+            <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
               TC / Alumni
             </span>
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-600">
-              <UserMinus className="h-4 w-4" />
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+              <UserMinus className="h-4 w-4 stroke-[1.75]" />
             </span>
           </div>
-          <p className="mt-2.5 text-xl font-extrabold tabular-nums text-slate-900 sm:text-2xl">
+          <p className="mt-3 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
             {statsInitialLoading ? (
               <SkeletonBar className="h-7 w-14" />
             ) : !stats ? (
@@ -536,8 +536,8 @@ export function DashboardHome() {
               stats.tcDiscontinuedCount.toLocaleString("en-IN")
             )}
           </p>
-          <span className="mt-2 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600">
-            Certificates →
+          <span className="mt-2 inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-medium text-[#52525B] dark:text-[#A1A1AA]">
+            Certificates <ArrowRight className="h-2.5 w-2.5" />
           </span>
         </Link>
       </section>
@@ -548,66 +548,50 @@ export function DashboardHome() {
         schoolName={school.name}
       />
 
-      {/* Smart Alert Pills */}
+      {/* Non-duplicate Operational Alert Row (Uncovered Absent Periods & Overdue Fee Defaulters only) */}
       {stats && (
-        <section className="grid gap-2.5 sm:grid-cols-3">
+        <section className="grid gap-2.5 sm:grid-cols-2">
           <Link
             href="/dashboard/substitutes"
-            className={`flex items-center justify-between rounded-2xl border px-4 py-2.5 text-xs font-bold transition ${
-              stats.redFlags.uncoveredAbsentPeriods > 0
-                ? "border-rose-300 bg-rose-50 text-rose-800"
-                : "border-slate-200/80 bg-white text-slate-600"
-            }`}
+            className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs font-medium text-[#171717] shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
           >
             <span className="inline-flex items-center gap-2">
               {stats.redFlags.uncoveredAbsentPeriods > 0 ? (
-                <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
+                <AlertTriangle className="h-3.5 w-3.5 stroke-[1.75] text-rose-600 dark:text-rose-400" />
               ) : (
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                <CheckCircle2 className="h-3.5 w-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
               )}
-              Uncovered Absent Periods
+              <span>Uncovered Absent Periods</span>
             </span>
-            <span className="font-mono tabular-nums">
+            <span
+              className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                stats.redFlags.uncoveredAbsentPeriods > 0
+                  ? "border-rose-200 bg-rose-500/10 text-rose-700 dark:border-rose-500/25 dark:text-rose-400"
+                  : "border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]"
+              }`}
+            >
               {stats.redFlags.uncoveredAbsentPeriods}
             </span>
           </Link>
           <Link
-            href="/dashboard/attendance"
-            className={`flex items-center justify-between rounded-2xl border px-4 py-2.5 text-xs font-bold transition ${
-              stats.redFlags.unmarkedAttendanceClasses > 0
-                ? "border-amber-300 bg-amber-50 text-amber-800"
-                : "border-slate-200/80 bg-white text-slate-600"
-            }`}
-          >
-            <span className="inline-flex items-center gap-2">
-              {stats.redFlags.unmarkedAttendanceClasses > 0 ? (
-                <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-              ) : (
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-              )}
-              Unmarked Classes Today
-            </span>
-            <span className="font-mono tabular-nums">
-              {stats.redFlags.unmarkedAttendanceClasses}
-            </span>
-          </Link>
-          <Link
             href="/dashboard/fees?tab=defaulters"
-            className={`flex items-center justify-between rounded-2xl border px-4 py-2.5 text-xs font-bold transition ${
-              stats.redFlags.overdueDefaultersCount > 0
-                ? "border-rose-300 bg-rose-50 text-rose-800"
-                : "border-slate-200/80 bg-white text-slate-600"
-            }`}
+            className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-xs font-medium text-[#171717] shadow-[var(--shadow-card)] transition-colors duration-150 hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
           >
             <span className="inline-flex items-center gap-2">
               {stats.redFlags.overdueDefaultersCount > 0 ? (
-                <AlertTriangle className="h-3.5 w-3.5 text-rose-600" />
+                <AlertTriangle className="h-3.5 w-3.5 stroke-[1.75] text-amber-600 dark:text-amber-400" />
               ) : (
-                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                <CheckCircle2 className="h-3.5 w-3.5 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
               )}
-              Overdue Fee Defaulters
+              <span>Overdue Fee Defaulters</span>
             </span>
-            <span className="font-mono tabular-nums">
+            <span
+              className={`rounded-md border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                stats.redFlags.overdueDefaultersCount > 0
+                  ? "border-amber-200 bg-amber-500/10 text-amber-700 dark:border-amber-500/25 dark:text-amber-400"
+                  : "border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]"
+              }`}
+            >
               {stats.redFlags.overdueDefaultersCount}
             </span>
           </Link>
@@ -633,21 +617,21 @@ export function DashboardHome() {
       />
 
       {/* Exams Compact Bar */}
-      <section className="erp-card flex flex-col gap-3 rounded-2xl px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+      <section className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3.5 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-            <Award className="h-4 w-4" />
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+            <Award className="h-4 w-4 stroke-[1.75]" />
           </span>
           <div>
-            <p className="text-xs font-bold text-slate-900">
+            <p className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
               Exams &amp; Marks Progress{" "}
               {stats?.exams.examId && (
-                <span className="ml-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
+                <span className="ml-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-semibold text-[#52525B] dark:text-[#A1A1AA]">
                   {formatExamStatusLabel(stats.exams.examStatus ?? "")}
                 </span>
               )}
             </p>
-            <p className="text-[11px] tabular-nums text-slate-500">
+            <p className="text-[11px] tabular-nums text-[#737373] dark:text-[#A1A1AA]">
               {statsInitialLoading ? (
                 <SkeletonBar className="mt-0.5 h-3 w-44" />
               ) : !stats ? (
@@ -663,20 +647,20 @@ export function DashboardHome() {
         <div className="flex items-center gap-3">
           {stats?.exams.examId && stats.exams.totalScheduledPapers > 0 && (
             <div className="flex items-center gap-2">
-              <div className="h-1.5 w-24 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-1.5 w-24 overflow-hidden rounded-full bg-[var(--surface-subtle)] dark:bg-[#262626]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#3B5BFD] to-violet-500"
+                  className="h-full rounded-full bg-[#171717] transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] dark:bg-[#F5F5F5]"
                   style={{ width: `${examPct}%` }}
                 />
               </div>
-              <span className="font-mono text-xs font-bold tabular-nums">
+              <span className="font-mono text-xs font-semibold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
                 {examPct}%
               </span>
             </div>
           )}
           <Link
             href="/dashboard/exams"
-            className="nz-accent-btn inline-flex items-center gap-1 rounded-xl px-3 py-1.5 text-xs font-bold"
+            className="nz-accent-btn inline-flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold"
           >
             Open Exams <ArrowRight className="h-3 w-3" />
           </Link>
@@ -686,12 +670,20 @@ export function DashboardHome() {
       {/* Live Period Command Grid */}
       <LivePeriodGrid istTimeLabel={clock?.timeLabel ?? null} />
 
-      {/* Bottom Row: Readiness Checklist + Class-wise Strength */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <section className="erp-card rounded-3xl p-4 sm:p-5 lg:col-span-7">
+      {/* Bottom Row: Readiness Checklist (self-start) + Class-wise Strength */}
+      <div className="grid items-start gap-4 lg:grid-cols-12">
+        <section
+          className={`self-start rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)] lg:col-span-7 ${
+            !statsInitialLoading &&
+            completedCount === checklistItems.length &&
+            !checklistExpanded
+              ? "overflow-hidden p-0"
+              : "p-4 sm:p-5"
+          }`}
+        >
           {statsInitialLoading ? (
             <div className="space-y-3" aria-busy="true">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-3.5">
+              <div className="flex items-center justify-between border-b border-[var(--border)] pb-3.5">
                 <div className="space-y-1.5">
                   <SkeletonBar className="h-4 w-44" />
                   <SkeletonBar className="h-3 w-28" />
@@ -704,7 +696,7 @@ export function DashboardHome() {
                     <SkeletonBar className="h-3.5 w-40" />
                     <SkeletonBar className="h-2.5 w-52" />
                   </div>
-                  <SkeletonBar className="h-7 w-16 rounded-xl" />
+                  <SkeletonBar className="h-7 w-16 rounded-lg" />
                 </div>
               ))}
             </div>
@@ -712,34 +704,41 @@ export function DashboardHome() {
             <button
               type="button"
               onClick={() => setChecklistExpanded(true)}
-              className="flex w-full items-center justify-between gap-3 rounded-2xl bg-emerald-50/90 px-4 py-2.5 text-left transition hover:bg-emerald-100/80"
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors duration-150 hover:bg-[var(--surface-muted)] dark:bg-[#121212] dark:hover:bg-[#1A1A1A]"
             >
-              <span className="inline-flex items-center gap-2 text-xs font-bold text-emerald-800">
-                <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                School Setup Complete · {completedCount}/{checklistItems.length}
+              <span className="inline-flex items-center gap-2 text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-emerald-200 bg-emerald-500/10 text-emerald-600 dark:border-emerald-500/25 dark:text-emerald-400">
+                  <CheckCircle2 className="h-3.5 w-3.5 stroke-[1.75]" />
+                </span>
+                <span>
+                  School Setup Complete ·{" "}
+                  <span className="tabular-nums">
+                    {completedCount}/{checklistItems.length}
+                  </span>
+                </span>
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
-                Expand <ChevronDown className="h-3.5 w-3.5" />
+              <span className="inline-flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[11px] font-medium text-[#52525B] dark:text-[#A1A1AA]">
+                Expand <ChevronDown className="h-3 w-3" />
               </span>
             </button>
           ) : (
             <>
-              <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+              <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] pb-3.5">
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">
+                  <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
                     School Readiness Checklist
                   </h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-[#737373] dark:text-[#A1A1AA]">
                     Live setup status
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold tabular-nums text-slate-700">
+                  <span className="text-xs font-semibold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
                     {completedCount}/{checklistItems.length}
                   </span>
-                  <div className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
+                  <div className="h-1.5 w-20 overflow-hidden rounded-full bg-[var(--surface-subtle)] dark:bg-[#262626]">
                     <div
-                      className="h-full rounded-full bg-emerald-500"
+                      className="h-full rounded-full bg-emerald-500 transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
                       style={{ width: `${progressPercent}%` }}
                     />
                   </div>
@@ -747,14 +746,14 @@ export function DashboardHome() {
                     <button
                       type="button"
                       onClick={() => setChecklistExpanded(false)}
-                      className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                      className="rounded-lg p-1 text-[#737373] hover:bg-[var(--surface-muted)] dark:text-[#A1A1AA]"
                     >
                       <ChevronUp className="h-4 w-4" />
                     </button>
                   )}
                 </div>
               </div>
-              <ul className="mt-3 divide-y divide-slate-100">
+              <ul className="mt-2 divide-y divide-[var(--border)]">
                 {checklistItems.map((item) => (
                   <li
                     key={item.id}
@@ -762,24 +761,24 @@ export function DashboardHome() {
                   >
                     <div className="flex min-w-0 items-start gap-2.5">
                       {item.done ? (
-                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 stroke-[1.75] text-emerald-600 dark:text-emerald-400" />
                       ) : (
-                        <Circle className="mt-0.5 h-4 w-4 shrink-0 text-slate-300" />
+                        <Circle className="mt-0.5 h-4 w-4 shrink-0 stroke-[1.75] text-[#D4D4D8] dark:text-[#52525B]" />
                       )}
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-bold text-slate-900">
+                        <p className="truncate text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
                           {item.title}
                         </p>
-                        <p className="truncate text-[11px] text-slate-500">
+                        <p className="truncate text-[11px] text-[#737373] dark:text-[#A1A1AA]">
                           {item.description}
                         </p>
                       </div>
                     </div>
                     <Link
                       href={item.href}
-                      className={`shrink-0 rounded-xl px-2.5 py-1 text-[11px] font-bold ${
+                      className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
                         item.done
-                          ? "border border-slate-200 bg-white text-slate-600"
+                          ? "border border-[var(--border)] bg-[var(--surface)] text-[#52525B] hover:bg-[var(--surface-muted)] dark:text-[#A1A1AA]"
                           : "nz-accent-btn"
                       }`}
                     >
@@ -788,18 +787,18 @@ export function DashboardHome() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-3 flex gap-2 border-t border-slate-100 pt-3">
+              <div className="mt-3 flex gap-2 border-t border-[var(--border)] pt-3">
                 <Link
                   href="/dashboard/settings"
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
                 >
-                  <Settings className="h-3.5 w-3.5" /> Settings
+                  <Settings className="h-3.5 w-3.5 stroke-[1.75]" /> Settings
                 </Link>
                 <Link
                   href="/dashboard/import"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-[var(--surface-subtle)] dark:text-[#F5F5F5]"
                 >
-                  <FileSpreadsheet className="h-3.5 w-3.5" /> Bulk Import
+                  <FileSpreadsheet className="h-3.5 w-3.5 stroke-[1.75]" /> Bulk Import
                 </Link>
               </div>
             </>

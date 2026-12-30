@@ -6,7 +6,7 @@ export function SkeletonBar({ className = "h-4 w-20" }: { className?: string }) 
   return (
     <span
       aria-hidden="true"
-      className={`inline-block animate-pulse rounded bg-slate-200/80 dark:bg-slate-800 ${className}`}
+      className={`skeleton-shimmer inline-block rounded ${className}`}
     />
   );
 }
@@ -26,13 +26,13 @@ export function TableSkeletonRows({
             <td key={cIdx} className="px-4 py-3.5">
               {cIdx === 0 ? (
                 <div className="space-y-1.5">
-                  <div className="h-3.5 w-28 animate-pulse rounded bg-slate-200/80 dark:bg-slate-800" />
-                  <div className="h-2.5 w-16 animate-pulse rounded bg-slate-100 dark:bg-slate-800/70" />
+                  <div className="skeleton-shimmer h-3.5 w-28 rounded" />
+                  <div className="skeleton-shimmer h-2.5 w-16 rounded" />
                 </div>
               ) : cIdx === cols - 1 ? (
-                <div className="ml-auto h-7 w-16 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800/70" />
+                <div className="skeleton-shimmer ml-auto h-7 w-16 rounded-lg" />
               ) : (
-                <div className="h-3.5 w-24 animate-pulse rounded bg-slate-100 dark:bg-slate-800/70" />
+                <div className="skeleton-shimmer h-3.5 w-24 rounded" />
               )}
             </td>
           ))}

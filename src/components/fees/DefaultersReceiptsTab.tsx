@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { TableSkeletonRows } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { formatINR } from "@/lib/fees/calc";
 import {
@@ -375,28 +376,23 @@ export function DefaultersReceiptsTab({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead className="bg-slate-50 font-semibold uppercase text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3">Receipt No</th>
+            <div className="sidebar-scroll max-h-[65vh] overflow-auto">
+              <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+                <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+                  <tr className="lg:divide-x lg:divide-[var(--border)]/60">
+                    <th className="px-4 py-3">Receipt No</th>
                     <th className="px-3 py-3">Date</th>
                     <th className="px-3 py-3">Student</th>
                     <th className="px-3 py-3">Class</th>
                     <th className="px-3 py-3">Mode / Ref</th>
                     <th className="px-3 py-3 text-right">Amount</th>
                     <th className="px-3 py-3">Status</th>
-                    <th className="px-5 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
                   {isLoadingRec ? (
-                    <tr>
-                      <td colSpan={8} className="py-10 text-center text-slate-500">
-                        <Loader2 className="mx-auto mb-1 h-5 w-5 animate-spin" />
-                        Loading receipts...
-                      </td>
-                    </tr>
+                    <TableSkeletonRows rows={7} cols={8} />
                   ) : receipts.length === 0 ? (
                     <tr>
                       <td colSpan={8} className="py-10 text-center text-slate-500">
@@ -559,26 +555,21 @@ export function DefaultersReceiptsTab({
               </div>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                <thead className="bg-slate-50 font-semibold uppercase text-slate-500">
-                  <tr>
-                    <th className="px-5 py-3">Student</th>
+            <div className="sidebar-scroll max-h-[65vh] overflow-auto">
+              <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+                <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+                  <tr className="lg:divide-x lg:divide-[var(--border)]/60">
+                    <th className="px-4 py-3">Student</th>
                     <th className="px-3 py-3">Class</th>
                     <th className="px-3 py-3">Father &amp; Phone</th>
                     <th className="px-3 py-3">Pending Periods</th>
                     <th className="px-3 py-3 text-right">Overdue Amount</th>
-                    <th className="px-5 py-3 text-right">Actions</th>
+                    <th className="px-4 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
                   {isLoadingDef ? (
-                    <tr>
-                      <td colSpan={6} className="py-10 text-center text-slate-500">
-                        <Loader2 className="mx-auto mb-1 h-5 w-5 animate-spin" />
-                        Loading defaulters...
-                      </td>
-                    </tr>
+                    <TableSkeletonRows rows={7} cols={6} />
                   ) : defaulters.length === 0 ? (
                     <tr>
                       <td colSpan={6} className="py-10 text-center text-emerald-700">

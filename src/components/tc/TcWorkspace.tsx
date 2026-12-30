@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { TableSkeletonRows } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { getTodayIstString } from "@/lib/attendance/format";
 import { formatINR } from "@/lib/fees/calc";
@@ -451,13 +452,14 @@ export function TcWorkspace({ initialIssueStudentId = null }: TcWorkspaceProps) 
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-5">
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3.5 lg:h-full lg:min-h-0 lg:overflow-hidden">
+      <div className="shrink-0 space-y-3 border-b border-[var(--border)] pb-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
             Official TC, Bonafide &amp; Character Certificates
           </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
+          <p className="mt-0.5 text-xs text-[#737373] dark:text-[#A1A1AA] sm:text-sm">
             MP-compliant A4 Transfer Certificates with Govt IDs, DOB in words,
             QR verification, and student reinstatement workflow.
           </p>
@@ -470,52 +472,52 @@ export function TcWorkspace({ initialIssueStudentId = null }: TcWorkspaceProps) 
               setPendingFee(null);
               setModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:from-indigo-500 hover:to-violet-500 sm:text-sm"
+            className="nz-accent-btn inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold shadow-[var(--shadow-card)]"
           >
-            <Plus className="h-4 w-4" />
+            <Plus className="h-3.5 w-3.5 stroke-[1.75]" />
             <span>Issue Certificate</span>
           </button>
         )}
       </div>
 
       {/* KPI Strip */}
-      <div className="grid gap-3 sm:grid-cols-4">
-        <div className="erp-card rounded-2xl p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+          <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
             Active TCs Issued
           </p>
-          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-slate-900">
+          <p className="mt-1 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5]">
             {counts.tc}
           </p>
         </div>
-        <div className="erp-card rounded-2xl p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+          <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
             Bonafide Issued
           </p>
-          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-indigo-700">
+          <p className="mt-1 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5]">
             {counts.bonafide}
           </p>
         </div>
-        <div className="erp-card rounded-2xl p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+          <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
             Character Issued
           </p>
-          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-emerald-700">
+          <p className="mt-1 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5]">
             {counts.character}
           </p>
         </div>
-        <div className="erp-card rounded-2xl p-4">
-          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+          <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
             Reinstated Students
           </p>
-          <p className="mt-1.5 font-display text-2xl font-bold tabular-nums text-violet-700">
+          <p className="mt-1 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5]">
             {counts.reinstated}
           </p>
         </div>
       </div>
 
       {/* Filters */}
-      <div className="erp-card flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-card)]">
         <div className="flex flex-wrap gap-1.5">
           {[
             { key: "all", label: "All" },
@@ -527,10 +529,10 @@ export function TcWorkspace({ initialIssueStudentId = null }: TcWorkspaceProps) 
               key={f.key}
               type="button"
               onClick={() => setDocFilter(f.key)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+              className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
                 docFilter === f.key
-                  ? "bg-[#0B1120] text-white"
-                  : "bg-slate-50 text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-100"
+                  ? "border-[#171717] bg-[#171717] text-white dark:border-[#F5F5F5] dark:bg-[#F5F5F5] dark:text-[#0A0A0A]"
+                  : "border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] hover:border-[var(--border-hover)] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
               }`}
             >
               {f.label}
@@ -539,59 +541,60 @@ export function TcWorkspace({ initialIssueStudentId = null }: TcWorkspaceProps) 
         </div>
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#737373]" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search TC No, Book/Sr, Scholar, student..."
-            className="w-64 rounded-xl border border-slate-200 bg-slate-50 py-2 pl-8 pr-3 text-xs focus:border-indigo-500 focus:bg-white focus:outline-none"
+            className="w-64 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] py-1.5 pl-8 pr-3 text-xs text-[#171717] placeholder-[#737373] focus:border-[#171717] focus:bg-[var(--surface)] focus:outline-none dark:text-[#F5F5F5]"
           />
         </div>
       </div>
 
       {error && (
-        <div className="flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600" />
+        <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-500/10 px-4 py-2.5 text-xs font-medium text-rose-800 dark:border-rose-500/25 dark:text-rose-300">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
           <span>{error}</span>
         </div>
       )}
       {notice && (
-        <div className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />
+        <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-500/10 px-4 py-2.5 text-xs font-medium text-emerald-800 dark:border-emerald-500/25 dark:text-emerald-300">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <span>{notice}</span>
         </div>
       )}
+      </div>
 
-      {/* Table */}
-      <div className="erp-card overflow-hidden rounded-2xl">
-        {isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-xs text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading certificates...
-          </div>
-        ) : records.length === 0 ? (
-          <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
-            <FileCheck2 className="h-8 w-8 text-slate-300" />
-            <p className="text-sm font-semibold text-slate-700">
-              No certificates issued yet
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-500">
+      {/* Scrollable Table */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+        <div className="sidebar-scroll h-full flex-1 overflow-auto">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+              <tr className="lg:divide-x lg:divide-[var(--border)]/60">
+                <th className="px-4 py-3">TC / Book / Sr</th>
+                <th className="px-3 py-3">Type</th>
+                <th className="px-3 py-3">Student &amp; Scholar</th>
+                <th className="px-3 py-3">Category / Date</th>
+                <th className="px-3 py-3">Fee</th>
+                <th className="px-3 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
+              {isLoading ? (
+                <TableSkeletonRows rows={8} cols={7} />
+              ) : records.length === 0 ? (
                 <tr>
-                  <th className="px-4 py-3">TC / Book / Sr</th>
-                  <th className="px-3 py-3">Type</th>
-                  <th className="px-3 py-3">Student &amp; Scholar</th>
-                  <th className="px-3 py-3">Category / Date</th>
-                  <th className="px-3 py-3">Fee</th>
-                  <th className="px-3 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Actions</th>
+                  <td colSpan={7} className="py-16 text-center">
+                    <FileCheck2 className="mx-auto h-8 w-8 stroke-[1.5] text-[#D4D4D8] dark:text-[#3F3F46]" />
+                    <p className="mt-2 text-sm font-semibold text-[#52525B] dark:text-[#A1A1AA]">
+                      No certificates issued yet
+                    </p>
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
-                {records.map((rec) => {
+              ) : (
+                records.map((rec) => {
                   const isReinstated = Boolean(rec.reinstated_at);
                   const canDelete =
                     rec.status === "cancelled" || rec.status === "draft";
@@ -729,11 +732,11 @@ export function TcWorkspace({ initialIssueStudentId = null }: TcWorkspaceProps) 
                       </td>
                     </tr>
                   );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* ISSUE CERTIFICATE MODAL */}

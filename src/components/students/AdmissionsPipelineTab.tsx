@@ -17,6 +17,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { SkeletonBar } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { formatTenDigitIndianPhone } from "@/lib/attendance/format";
 import { formatINR } from "@/lib/fees/calc";
@@ -395,9 +396,18 @@ export function AdmissionsPipelineTab() {
       {/* Pipeline List */}
       <div className="erp-card overflow-hidden rounded-3xl">
         {isLoading && !data ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500">
-            <Loader2 className="h-5 w-5 animate-spin" />
-            Loading admissions pipeline...
+          <div className="divide-y divide-[var(--border)] p-4" aria-busy="true">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <div key={i} className="flex items-center justify-between gap-4 py-3">
+                <div className="space-y-1.5">
+                  <SkeletonBar className="h-3.5 w-32" />
+                  <SkeletonBar className="h-2.5 w-20" />
+                </div>
+                <SkeletonBar className="h-3.5 w-40" />
+                <SkeletonBar className="h-3.5 w-28" />
+                <SkeletonBar className="h-7 w-24 rounded-lg" />
+              </div>
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="py-16 text-center text-sm text-slate-500">

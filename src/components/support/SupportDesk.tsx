@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { SkeletonBar } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import {
   COMPLAINANT_TYPES,
@@ -380,9 +381,16 @@ export function SupportDesk() {
 
           <div className="space-y-3">
             {cmpLoading ? (
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-14 text-sm text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                Loading complaints...
+              <div className="space-y-3" aria-busy="true">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)]"
+                  >
+                    <SkeletonBar className="h-4 w-48" />
+                    <SkeletonBar className="mt-2 h-3 w-full" />
+                  </div>
+                ))}
               </div>
             ) : complaints.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center text-sm text-slate-500">
@@ -535,9 +543,16 @@ export function SupportDesk() {
 
           <div className="space-y-3">
             {tktLoading ? (
-              <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white py-14 text-sm text-slate-500">
-                <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-                Loading tickets...
+              <div className="space-y-3" aria-busy="true">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 shadow-[var(--shadow-card)]"
+                  >
+                    <SkeletonBar className="h-4 w-48" />
+                    <SkeletonBar className="mt-2 h-3 w-full" />
+                  </div>
+                ))}
               </div>
             ) : tickets.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-14 text-center text-sm text-slate-500">

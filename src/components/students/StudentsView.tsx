@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import {
+  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -11,6 +12,7 @@ import {
   Eye,
   Loader2,
   MessageCircle,
+  Minus,
   Pencil,
   Phone,
   Plus,
@@ -67,22 +69,22 @@ function getStatusBadge(status: string) {
     case "active":
       return {
         label: "Active",
-        cls: "border-emerald-200 bg-emerald-50 text-emerald-700",
+        cls: "border-emerald-200 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-400",
       };
     case "tc_issued":
       return {
         label: "TC Issued",
-        cls: "border-amber-200 bg-amber-50 text-amber-800",
+        cls: "border-amber-200 bg-amber-500/10 text-amber-800 dark:border-amber-500/25 dark:text-amber-400",
       };
     case "discontinued":
       return {
         label: "Discontinued",
-        cls: "border-rose-200 bg-rose-50 text-rose-700",
+        cls: "border-rose-200 bg-rose-500/10 text-rose-700 dark:border-rose-500/25 dark:text-rose-400",
       };
     default:
       return {
         label: status,
-        cls: "border-slate-200 bg-slate-100 text-slate-600",
+        cls: "border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]",
       };
   }
 }
@@ -296,211 +298,219 @@ export function StudentsView() {
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Students Directory &amp; MP ID Tracker
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Enrolled students for session{" "}
-            <span className="font-semibold text-slate-700">
-              {sessionLabel ?? "Not set"}
-            </span>
-            . Click any student row for 360° profile overview.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleExportExcel}
-            disabled={isExporting || total === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60 sm:text-sm"
-          >
-            {isExporting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Download className="h-4 w-4" />
-            )}
-            <span>Export Filtered List (.xlsx)</span>
-          </button>
-
-          {isSchoolAdmin && (
-            <Link
-              href="/dashboard/admissions"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0F172A] px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 sm:text-sm"
-            >
-              <Plus className="h-4 w-4" />
-              <span>New Admission</span>
-            </Link>
-          )}
-        </div>
-      </div>
-
-      {notice && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            <span>{notice}</span>
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3.5 lg:h-full lg:min-h-0 lg:overflow-hidden">
+      {/* Top Pinned Zone */}
+      <div className="shrink-0 space-y-3 border-b border-[var(--border)] pb-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
+              Students Directory &amp; MP ID Tracker
+            </h1>
+            <p className="mt-0.5 text-xs text-[#737373] dark:text-[#A1A1AA] sm:text-sm">
+              Enrolled students for session{" "}
+              <span className="font-semibold text-[#171717] dark:text-[#E5E5E5]">
+                {sessionLabel ?? "Not set"}
+              </span>
+              . Click any row for 360° profile overview.
+            </p>
           </div>
-          <button type="button" onClick={() => setNotice(null)}>
-            <X className="h-4 w-4" />
-          </button>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={isExporting || total === 0}
+              className="ui-press inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] disabled:opacity-60 dark:text-[#F5F5F5]"
+            >
+              {isExporting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5 stroke-[1.75]" />
+              )}
+              <span>Export Filtered List (.xlsx)</span>
+            </button>
+
+            {isSchoolAdmin && (
+              <Link
+                href="/dashboard/admissions"
+                className="nz-accent-btn inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold shadow-[var(--shadow-card)]"
+              >
+                <Plus className="h-3.5 w-3.5 stroke-[1.75]" />
+                <span>New Admission</span>
+              </Link>
+            )}
+          </div>
         </div>
-      )}
 
-      {error && (
-        <InlineErrorState
-          message={error}
-          onRetry={() => void fetchStudents()}
-          retrying={swrValidating}
-        />
-      )}
+        {notice && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-500/25 dark:text-emerald-300">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>{notice}</span>
+            </div>
+            <button type="button" onClick={() => setNotice(null)}>
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
 
-      <section className="erp-card overflow-hidden rounded-2xl">
-        {/* Status & Search Bar */}
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {STATUS_TABS.map((tab) => {
-              const selected = statusTab === tab.key;
+        {error && (
+          <InlineErrorState
+            message={error}
+            onRetry={() => void fetchStudents()}
+            retrying={swrValidating}
+            compact
+          />
+        )}
+
+        {/* Filter / Search / ID Completeness Toolbar */}
+        <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+          <div className="flex flex-col gap-2.5 border-b border-[var(--border)] p-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {STATUS_TABS.map((tab) => {
+                const selected = statusTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => {
+                      setStatusTab(tab.key);
+                      setPage(1);
+                    }}
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+                      selected
+                        ? "border-[#171717] bg-[#171717] text-white dark:border-[#F5F5F5] dark:bg-[#F5F5F5] dark:text-[#0A0A0A]"
+                        : "border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] hover:border-[var(--border-hover)] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold tabular-nums ${
+                        selected
+                          ? "bg-white/20 text-white dark:bg-black/15 dark:text-[#0A0A0A]"
+                          : "bg-[var(--surface)] text-[#52525B] dark:text-[#D4D4D8]"
+                      }`}
+                    >
+                      {!hasLoaded && isLoading ? (
+                        <SkeletonBar className="h-2.5 w-6 align-middle" />
+                      ) : !hasLoaded && swrError ? (
+                        "—"
+                      ) : (
+                        statusCounts[tab.key].toLocaleString("en-IN")
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <select
+                value={classFilter}
+                onChange={(e) => {
+                  setClassFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[#171717] focus:border-[#171717] focus:outline-none dark:text-[#F5F5F5]"
+              >
+                <option value="all">All Classes</option>
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} - {c.section}
+                  </option>
+                ))}
+              </select>
+
+              <div className="relative w-full sm:w-72">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#737373]" />
+                <input
+                  type="search"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search name, adm, scholar, PEN, phone..."
+                  className="block w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] py-1.5 pl-8 pr-3 text-xs text-[#171717] placeholder-[#737373] focus:border-[#171717] focus:bg-[var(--surface)] focus:outline-none dark:text-[#F5F5F5]"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Sleek Monochrome ID-Completeness Chips */}
+          <div className="flex flex-wrap items-center gap-1.5 bg-[var(--surface-muted)] px-3 py-2">
+            <span className="mr-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
+              ID Completeness:
+            </span>
+            {ID_FILTER_CHIPS.map((chip) => {
+              const selected = idFilter === chip.key;
+              const count = idFilterCounts[chip.key];
+              const isMissingChip = chip.key !== "all";
               return (
                 <button
-                  key={tab.key}
+                  key={chip.key}
                   type="button"
                   onClick={() => {
-                    setStatusTab(tab.key);
+                    setIdFilter(selected && isMissingChip ? "all" : chip.key);
                     setPage(1);
                   }}
-                  className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-2.5 py-1 text-[11px] font-medium shadow-[0_1px_1px_rgba(0,0,0,0.03)] transition-colors ${
                     selected
-                      ? "bg-[#0F172A] text-white"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      ? "border-[#171717] bg-[#171717] text-white dark:border-[#F5F5F5] dark:bg-[#F5F5F5] dark:text-[#0A0A0A]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[#52525B] hover:border-[var(--border-hover)] hover:text-[#171717] dark:text-[#D4D4D8] dark:hover:text-white"
                   }`}
                 >
-                  <span>{tab.label}</span>
+                  {isMissingChip && count > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                        selected ? "bg-amber-400 dark:bg-amber-500" : "bg-amber-500"
+                      }`}
+                    />
+                  )}
+                  <span>{chip.label}</span>
                   <span
-                    className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
+                    className={`rounded px-1 font-mono text-[10px] font-semibold tabular-nums ${
                       selected
-                        ? "bg-white/20 text-white"
-                        : "bg-white text-slate-600"
+                        ? "bg-white/20 text-white dark:bg-black/15 dark:text-[#0A0A0A]"
+                        : "bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]"
                     }`}
                   >
                     {!hasLoaded && isLoading ? (
-                      <SkeletonBar className="h-2.5 w-6 align-middle" />
+                      <SkeletonBar className="h-2.5 w-5 align-middle" />
                     ) : !hasLoaded && swrError ? (
                       "—"
                     ) : (
-                      statusCounts[tab.key].toLocaleString("en-IN")
+                      count.toLocaleString("en-IN")
                     )}
                   </span>
                 </button>
               );
             })}
           </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <select
-              value={classFilter}
-              onChange={(e) => {
-                setClassFilter(e.target.value);
-                setPage(1);
-              }}
-              className="rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-700"
-            >
-              <option value="all">All Classes</option>
-              {classes.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name} - {c.section}
-                </option>
-              ))}
-            </select>
-
-            <div className="relative w-full sm:w-72">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search name, adm, scholar, PEN, phone..."
-                className="block w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-xs text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15 sm:text-sm"
-              />
-            </div>
-          </div>
         </div>
+      </div>
 
-        {/* ID-Completeness Quick Filter Bar */}
-        <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-200 bg-slate-50/70 px-4 py-2.5">
-          <span className="mr-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">
-            ID Completeness:
-          </span>
-          {ID_FILTER_CHIPS.map((chip) => {
-            const selected = idFilter === chip.key;
-            const count = idFilterCounts[chip.key];
-            const isMissingChip = chip.key !== "all";
-            return (
-              <button
-                key={chip.key}
-                type="button"
-                onClick={() => {
-                  setIdFilter(selected && isMissingChip ? "all" : chip.key);
-                  setPage(1);
-                }}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition ${
-                  selected
-                    ? isMissingChip
-                      ? "border-amber-500 bg-amber-500 text-white shadow-xs"
-                      : "border-indigo-600 bg-indigo-600 text-white shadow-xs"
-                    : isMissingChip && count > 0
-                      ? "border-amber-200 bg-amber-50/80 text-amber-800 hover:bg-amber-100"
-                      : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
-                }`}
-              >
-                <span>{chip.label}</span>
-                <span
-                  className={`rounded-full px-1.5 py-0.2 font-mono text-[10px] font-bold tabular-nums ${
-                    selected
-                      ? "bg-white/25 text-white"
-                      : isMissingChip && count > 0
-                        ? "bg-amber-200/70 text-amber-900"
-                        : "bg-slate-100 text-slate-600"
-                  }`}
-                >
-                  {!hasLoaded && isLoading ? (
-                    <SkeletonBar className="h-2.5 w-5 align-middle" />
-                  ) : !hasLoaded && swrError ? (
-                    "—"
-                  ) : (
-                    count.toLocaleString("en-IN")
-                  )}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Table */}
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Adm / Scholar</th>
-                <th className="px-4 py-3">Student Name</th>
-                <th className="px-4 py-3">Class &amp; Roll</th>
-                <th className="px-4 py-3">Govt IDs</th>
-                <th className="px-4 py-3">Father &amp; Phone</th>
-                <th className="px-3 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Action</th>
+      {/* Scrollable Table Card (ONLY table body scrolls on desktop) */}
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+        <div className="sidebar-scroll h-full flex-1 overflow-auto">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+              <tr className="lg:divide-x lg:divide-[var(--border)]/60">
+                <th className="w-[120px] whitespace-nowrap px-4 py-3">Adm / Scholar</th>
+                <th className="min-w-[210px] px-4 py-3">Student Name</th>
+                <th className="w-[130px] whitespace-nowrap px-4 py-3">Class &amp; Roll</th>
+                <th className="w-[178px] whitespace-nowrap px-4 py-3">Govt IDs</th>
+                <th className="min-w-[200px] px-4 py-3">Father &amp; Phone</th>
+                <th className="w-[100px] whitespace-nowrap px-3 py-3">Status</th>
+                <th className="w-[124px] whitespace-nowrap px-4 py-3 text-right">Action</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
               {!hasLoaded && isLoading ? (
-                <TableSkeletonRows rows={8} cols={7} />
+                <TableSkeletonRows rows={10} cols={7} />
               ) : !hasLoaded && swrError ? (
                 <tr>
                   <td
                     colSpan={7}
-                    className="px-6 py-12 text-center text-sm text-slate-500"
+                    className="px-6 py-12 text-center text-sm text-[#737373] dark:text-[#A1A1AA]"
                   >
                     Unable to load students. Use Retry above to try again.
                   </td>
@@ -509,7 +519,7 @@ export function StudentsView() {
                 <tr>
                   <td
                     colSpan={7}
-                    className="px-6 py-12 text-center text-sm text-slate-500"
+                    className="px-6 py-12 text-center text-sm text-[#737373] dark:text-[#A1A1AA]"
                   >
                     No students found for the selected filters.
                   </td>
@@ -528,19 +538,19 @@ export function StudentsView() {
                     <tr
                       key={s.id}
                       onClick={() => openDrawer(s.id, "overview")}
-                      className="cursor-pointer hover:bg-slate-50/80"
+                      className="cursor-pointer hover:bg-[var(--surface-muted)] lg:divide-x lg:divide-[var(--border)]/60"
                     >
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
-                        <p className="font-bold text-slate-800">
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums">
+                        <p className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
                           {s.admission_no}
                         </p>
-                        <p className="mt-0.5 text-[10px] text-slate-500">
+                        <p className="mt-0.5 text-[10px] text-[#737373] dark:text-[#A1A1AA]">
                           {s.scholar_no ? `Sch: ${s.scholar_no}` : "No Scholar"}
                         </p>
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-indigo-50 text-[10px] font-bold text-indigo-700 ring-1 ring-slate-200">
+                      <td className="max-w-[260px] px-4 py-3">
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[var(--border)] bg-[var(--surface-muted)] text-[10px] font-bold text-[#52525B] dark:text-[#D4D4D8]">
                             {s.photo_url ? (
                               /* eslint-disable-next-line @next/next/no-img-element */
                               <img
@@ -552,90 +562,113 @@ export function StudentsView() {
                               initials || "S"
                             )}
                           </div>
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span className="font-semibold text-slate-900">
+                          <div className="min-w-0 flex-1">
+                            <div className="flex min-w-0 items-center gap-1.5">
+                              <span
+                                title={s.full_name}
+                                className="truncate font-semibold text-[#171717] dark:text-[#F5F5F5]"
+                              >
                                 {s.full_name}
                               </span>
                               {hasSiblings && (
                                 <span
                                   title={`Family ${s.family_code ?? ""} (${s.sibling_count} students)`}
-                                  className="inline-flex items-center gap-0.5 rounded-full border border-indigo-200 bg-indigo-50 px-1.5 py-0.5 text-[9px] font-semibold text-indigo-700"
+                                  className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 text-[9px] font-semibold text-[#52525B] dark:text-[#D4D4D8]"
                                 >
-                                  <Users className="h-2.5 w-2.5" />
+                                  <Users className="h-2.5 w-2.5 stroke-[1.75]" />
                                   Sibling
                                 </span>
                               )}
                             </div>
                             {s.family_code && (
-                              <p className="font-mono text-[10px] text-slate-400">
+                              <p className="truncate font-mono text-[10px] text-[#737373] dark:text-[#A1A1AA]">
                                 {s.family_code}
                               </p>
                             )}
                           </div>
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-xs">
-                        <span className="font-semibold text-slate-800">
+                      <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums">
+                        <span className="font-semibold text-[#171717] dark:text-[#F5F5F5]">
                           {s.class_name
                             ? `${s.class_name} - ${s.class_section}`
                             : "—"}
                         </span>
                         {s.roll_no && (
-                          <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
+                          <span className="ml-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#52525B] dark:text-[#A1A1AA]">
                             Roll {s.roll_no}
                           </span>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-[10px]">
-                        <div className="flex flex-wrap gap-1">
+                      <td className="px-3.5 py-2.5">
+                        {/* Structured 2-column Govt ID micro-grid */}
+                        <div className="grid w-[160px] grid-cols-2 gap-1 font-mono text-[10px]">
                           <span
-                            className={`rounded px-1.5 py-0.5 font-semibold ${
+                            className={`inline-flex items-center justify-between rounded border px-1.5 py-0.5 font-semibold ${
                               s.apaar_id
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-amber-50 text-amber-700"
+                                ? "border-emerald-200 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-400"
+                                : "border-[var(--border)] bg-[var(--surface-muted)] text-amber-700 dark:text-amber-400"
                             }`}
                           >
-                            {s.apaar_id ? "APAAR ✓" : "APAAR –"}
+                            <span>APAAR</span>
+                            {s.apaar_id ? (
+                              <Check className="h-2.5 w-2.5 stroke-[2.25]" />
+                            ) : (
+                              <Minus className="h-2.5 w-2.5 stroke-[2]" />
+                            )}
                           </span>
                           <span
-                            className={`rounded px-1.5 py-0.5 font-semibold ${
+                            className={`inline-flex items-center justify-between rounded border px-1.5 py-0.5 font-semibold ${
                               s.samagra_id
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-amber-50 text-amber-700"
+                                ? "border-emerald-200 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-400"
+                                : "border-[var(--border)] bg-[var(--surface-muted)] text-amber-700 dark:text-amber-400"
                             }`}
                           >
-                            {s.samagra_id ? "SAM ✓" : "SAM –"}
+                            <span>SAM</span>
+                            {s.samagra_id ? (
+                              <Check className="h-2.5 w-2.5 stroke-[2.25]" />
+                            ) : (
+                              <Minus className="h-2.5 w-2.5 stroke-[2]" />
+                            )}
                           </span>
                           <span
-                            className={`rounded px-1.5 py-0.5 font-semibold ${
+                            className={`inline-flex items-center justify-between rounded border px-1.5 py-0.5 font-semibold ${
                               s.pen_no
-                                ? "bg-emerald-50 text-emerald-700"
-                                : "bg-amber-50 text-amber-700"
+                                ? "border-emerald-200 bg-emerald-500/10 text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-400"
+                                : "border-[var(--border)] bg-[var(--surface-muted)] text-amber-700 dark:text-amber-400"
                             }`}
                           >
-                            {s.pen_no ? "PEN ✓" : "PEN –"}
+                            <span>PEN</span>
+                            {s.pen_no ? (
+                              <Check className="h-2.5 w-2.5 stroke-[2.25]" />
+                            ) : (
+                              <Minus className="h-2.5 w-2.5 stroke-[2]" />
+                            )}
+                          </span>
+                          <span
+                            title={s.aadhaar_masked || "Aadhaar not saved"}
+                            className="inline-flex items-center justify-center truncate rounded border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 text-[9px] tabular-nums text-[#52525B] dark:text-[#A1A1AA]"
+                          >
+                            {s.aadhaar_masked ? s.aadhaar_masked.slice(-4).padStart(8, "·") : "UID —"}
                           </span>
                         </div>
-                        {s.aadhaar_masked && (
-                          <p className="mt-1 font-mono text-[10px] text-slate-500">
-                            {s.aadhaar_masked}
-                          </p>
-                        )}
                       </td>
                       <td
-                        className="px-4 py-3 text-xs"
+                        className="max-w-[230px] px-4 py-3 text-xs"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <p className="font-medium text-slate-800">
+                        <p
+                          title={s.father_name}
+                          className="truncate font-medium text-[#171717] dark:text-[#F5F5F5]"
+                        >
                           {s.father_name}
                         </p>
-                        <div className="mt-0.5 flex items-center gap-1.5">
+                        <div className="mt-0.5 flex items-center gap-1.5 whitespace-nowrap">
                           <a
                             href={`tel:${s.phone}`}
-                            className="inline-flex items-center gap-1 font-mono text-slate-600 hover:text-slate-900"
+                            className="inline-flex items-center gap-1 font-mono tabular-nums text-[#52525B] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
                           >
-                            <Phone className="h-3 w-3" />
+                            <Phone className="h-3 w-3 stroke-[1.75]" />
                             <span>{s.phone}</span>
                           </a>
                           <a
@@ -643,14 +676,14 @@ export function StudentsView() {
                             target="_blank"
                             rel="noreferrer"
                             title="Open WhatsApp chat"
-                            className="inline-flex items-center gap-0.5 rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                            className="inline-flex items-center gap-0.5 rounded-md border border-emerald-200 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-500/15 dark:border-emerald-500/25 dark:text-emerald-400"
                           >
-                            <MessageCircle className="h-2.5 w-2.5" />
+                            <MessageCircle className="h-2.5 w-2.5 stroke-[1.75]" />
                             <span>WA</span>
                           </a>
                         </div>
                       </td>
-                      <td className="px-3 py-3">
+                      <td className="whitespace-nowrap px-3 py-3">
                         <span
                           className={`inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold ${badge.cls}`}
                         >
@@ -665,9 +698,9 @@ export function StudentsView() {
                           <button
                             type="button"
                             onClick={() => openDrawer(s.id, "overview")}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[#171717] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
                           >
-                            <Eye className="h-3 w-3" />
+                            <Eye className="h-3 w-3 stroke-[1.75]" />
                             <span>360°</span>
                           </button>
                           {isSchoolAdmin && (
@@ -675,9 +708,9 @@ export function StudentsView() {
                               type="button"
                               onClick={() => openDrawer(s.id, "edit")}
                               title="Edit student profile"
-                              className="inline-flex items-center justify-center rounded-lg border border-slate-200 bg-white p-1.5 text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                              className="inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-[#52525B] hover:bg-[var(--surface-muted)] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
                             >
-                              <Pencil className="h-3 w-3" />
+                              <Pencil className="h-3 w-3 stroke-[1.75]" />
                             </button>
                           )}
                         </div>
@@ -690,34 +723,38 @@ export function StudentsView() {
           </table>
         </div>
 
-        {/* Pagination */}
+        {/* Pinned Pagination Footer */}
         {total > 0 && (
-          <div className="flex items-center justify-between border-t border-slate-200 px-5 py-3 text-xs text-slate-600">
-            <span>
+          <div className="flex shrink-0 items-center justify-between border-t border-[var(--border)] bg-[var(--surface-muted)] px-4 py-2.5 text-xs text-[#52525B] dark:text-[#A1A1AA]">
+            <span className="tabular-nums">
               Showing{" "}
-              <strong>
+              <strong className="text-[#171717] dark:text-[#F5F5F5]">
                 {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, total)}
               </strong>{" "}
-              of <strong>{total}</strong> students
+              of{" "}
+              <strong className="text-[#171717] dark:text-[#F5F5F5]">
+                {total}
+              </strong>{" "}
+              students
             </span>
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page <= 1}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-medium text-[#171717] hover:bg-[var(--surface-subtle)] disabled:opacity-50 dark:text-[#F5F5F5]"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 Prev
               </button>
-              <span className="px-2 font-semibold">
+              <span className="px-2 font-semibold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
                 {page} / {totalPages}
               </span>
               <button
                 type="button"
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page >= totalPages}
-                className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-medium text-[#171717] hover:bg-[var(--surface-subtle)] disabled:opacity-50 dark:text-[#F5F5F5]"
               >
                 Next
                 <ChevronRight className="h-3.5 w-3.5" />

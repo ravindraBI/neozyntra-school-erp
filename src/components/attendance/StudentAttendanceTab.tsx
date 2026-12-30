@@ -625,7 +625,7 @@ export function StudentAttendanceTab({
                 classes.map((c) => (
                   <option key={c.class_id} value={c.class_id}>
                     {c.name} - {c.section} ({c.total_students})
-                    {c.is_marked ? " ✓" : " · Pending"}
+                    {c.is_marked ? " · Marked" : " · Pending"}
                   </option>
                 ))
               )}

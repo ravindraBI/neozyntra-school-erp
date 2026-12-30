@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { SkeletonBar } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import {
   getCurrentIstMonth,
@@ -383,9 +384,23 @@ export function CalendarWorkspace() {
 
       {/* Body */}
       {isLoading ? (
-        <div className="flex items-center justify-center gap-2 rounded-2xl border border-slate-200/80 bg-white py-16 text-sm text-slate-500">
-          <Loader2 className="h-4 w-4 animate-spin text-indigo-600" />
-          Loading calendar...
+        <div
+          aria-busy="true"
+          className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]"
+        >
+          <div className="grid grid-cols-7 gap-px border-b border-[var(--border)] bg-[var(--surface-muted)] p-2.5">
+            {Array.from({ length: 7 }).map((_, i) => (
+              <SkeletonBar key={i} className="mx-auto h-3.5 w-10" />
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-px bg-[var(--border)]">
+            {Array.from({ length: 28 }).map((_, i) => (
+              <div key={i} className="h-20 bg-[var(--surface)] p-2">
+                <SkeletonBar className="h-3 w-5" />
+                {i % 5 === 0 && <SkeletonBar className="mt-2 h-4 w-full rounded" />}
+              </div>
+            ))}
+          </div>
         </div>
       ) : view === "grid" ? (
         <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">

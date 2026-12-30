@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   CheckCircle2,
   Edit3,
   Home,
@@ -10,6 +11,7 @@ import {
   Loader2,
   MessageCircle,
   Phone,
+  Plus,
   Search,
   Users,
   X,
@@ -37,6 +39,7 @@ export function ParentsDirectory() {
     familiesWithDues: number | null;
   }>({ totalFamilies: 0, siblingHouseholds: 0, familiesWithDues: null });
   const [canViewDues, setCanViewDues] = useState(profile.role !== "teacher");
+  const [duesResolved, setDuesResolved] = useState(false);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<FilterMode>("all");
   const [isLoading, setIsLoading] = useState(true);
@@ -90,6 +93,7 @@ export function ParentsDirectory() {
       setFamilies(json.families);
       if (json.kpis) setKpis(json.kpis);
       if (typeof json.canViewDues === "boolean") setCanViewDues(json.canViewDues);
+      setDuesResolved(true);
       setHasLoaded(true);
     } catch (err) {
       setError(
@@ -152,166 +156,176 @@ export function ParentsDirectory() {
   }
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-            Parents &amp; Guardians Directory
-          </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            Unified household directory synced directly with Family Fee Ledger &amp; siblings.
-          </p>
-        </div>
-        <Link
-          href="/dashboard/admissions"
-          className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-indigo-700"
-        >
-          + Admit Student
-        </Link>
-      </div>
-
-      {/* KPI Strip */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">
-              Total Families
-            </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-              <Home className="h-4 w-4" />
-            </span>
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3.5 lg:h-full lg:min-h-0 lg:overflow-hidden">
+      {/* Top Pinned Zone: Header + KPIs + Search/Filter Toolbar */}
+      <div className="shrink-0 space-y-3 border-b border-[var(--border)] pb-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        {/* Header */}
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+          <div className="min-w-0">
+            <h1 className="text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
+              Parents &amp; Guardians Directory
+            </h1>
+            <p className="mt-0.5 text-xs text-[#737373] dark:text-[#A1A1AA] sm:text-sm">
+              Unified household directory synced directly with Family Fee Ledger &amp; siblings.
+            </p>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
-            {!hasLoaded && isLoading ? (
-              <SkeletonBar className="h-7 w-16" />
-            ) : !hasLoaded && error ? (
-              "—"
-            ) : (
-              kpis.totalFamilies.toLocaleString("en-IN")
-            )}
-          </p>
+          <Link
+            href="/dashboard/admissions"
+            className="nz-accent-btn inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold shadow-[var(--shadow-card)]"
+          >
+            <Plus className="h-3.5 w-3.5 stroke-[1.75]" />
+            <span>Admit Student</span>
+          </Link>
         </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">
-              Sibling Households
-            </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-50 text-sky-600">
-              <Users className="h-4 w-4" />
-            </span>
+        {/* KPI Strip (Shimmer while loading — never flashes "Restricted") */}
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
+                Total Families
+              </span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+                <Home className="h-3.5 w-3.5 stroke-[1.75]" />
+              </span>
+            </div>
+            <p className="mt-1.5 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5]">
+              {!hasLoaded && (isLoading || !error) ? (
+                <SkeletonBar className="h-6 w-16" />
+              ) : !hasLoaded && error ? (
+                "—"
+              ) : (
+                kpis.totalFamilies.toLocaleString("en-IN")
+              )}
+            </p>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
-            {!hasLoaded && isLoading ? (
-              <SkeletonBar className="h-7 w-16" />
-            ) : !hasLoaded && error ? (
-              "—"
-            ) : (
-              kpis.siblingHouseholds.toLocaleString("en-IN")
-            )}
-          </p>
-        </div>
 
-        <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-slate-500">
-              Families With Dues
-            </span>
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
-              <IndianRupee className="h-4 w-4" />
-            </span>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
+                Sibling Households
+              </span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+                <Users className="h-3.5 w-3.5 stroke-[1.75]" />
+              </span>
+            </div>
+            <p className="mt-1.5 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5]">
+              {!hasLoaded && (isLoading || !error) ? (
+                <SkeletonBar className="h-6 w-16" />
+              ) : !hasLoaded && error ? (
+                "—"
+              ) : (
+                kpis.siblingHouseholds.toLocaleString("en-IN")
+              )}
+            </p>
           </div>
-          <p className="mt-2 text-2xl font-bold tabular-nums text-slate-900">
-            {!hasLoaded && isLoading ? (
-              <SkeletonBar className="h-7 w-16" />
-            ) : !hasLoaded && error ? (
-              "—"
-            ) : canViewDues && kpis.familiesWithDues !== null ? (
-              kpis.familiesWithDues.toLocaleString("en-IN")
-            ) : (
-              "Restricted"
-            )}
-          </p>
-        </div>
-      </div>
 
-      {/* Feedback */}
-      {error && (
-        <InlineErrorState
-          message={error}
-          onRetry={() => void loadFamilies()}
-          retrying={isLoading}
-        />
-      )}
-      {notice && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-700">
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{notice}</span>
+          <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)]">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#737373] dark:text-[#A1A1AA]">
+                Families With Dues
+              </span>
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
+                <IndianRupee className="h-3.5 w-3.5 stroke-[1.75]" />
+              </span>
+            </div>
+            <p className="mt-1.5 text-xl font-bold tracking-tight tabular-nums text-[#171717] dark:text-[#F5F5F5]">
+              {(!hasLoaded && (isLoading || !error)) ||
+              (isLoading && !duesResolved) ||
+              (canViewDues && kpis.familiesWithDues === null && !error) ? (
+                <SkeletonBar className="h-6 w-16" />
+              ) : !hasLoaded && error ? (
+                "—"
+              ) : duesResolved && !canViewDues ? (
+                <span className="text-sm font-medium text-[#737373] dark:text-[#A1A1AA]">
+                  Restricted
+                </span>
+              ) : (
+                (kpis.familiesWithDues ?? 0).toLocaleString("en-IN")
+              )}
+            </p>
+          </div>
         </div>
-      )}
 
-      {/* Search & Filter Toolbar */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative flex-1 max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search father, mother, guardian, phone, family code, or child..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-400 focus:bg-white focus:outline-none"
+        {/* Feedback */}
+        {error && (
+          <InlineErrorState
+            message={error}
+            onRetry={() => void loadFamilies()}
+            retrying={isLoading}
+            compact
           />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              { id: "all", label: "All Families" },
-              { id: "siblings", label: "Siblings Only" },
-              ...(canViewDues
-                ? [{ id: "dues", label: "With Pending Dues" }]
-                : []),
-            ] as { id: FilterMode; label: string }[]
-          ).map((pill) => (
-            <button
-              key={pill.id}
-              type="button"
-              onClick={() => setFilter(pill.id)}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
-                filter === pill.id
-                  ? "bg-indigo-600 text-white shadow-sm"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-              }`}
-            >
-              {pill.label}
-            </button>
-          ))}
+        )}
+        {notice && (
+          <div className="flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-400">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{notice}</span>
+          </div>
+        )}
+
+        {/* Search & Filter Toolbar */}
+        <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative max-w-md flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#737373]" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search father, mother, guardian, phone, family code, or child..."
+              className="w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] py-1.5 pl-8 pr-3 text-xs text-[#171717] placeholder:text-[#737373] focus:border-[#171717] focus:bg-[var(--surface)] focus:outline-none dark:text-[#F5F5F5]"
+            />
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: "all", label: "All Families" },
+                { id: "siblings", label: "Siblings Only" },
+                ...(canViewDues
+                  ? [{ id: "dues", label: "With Pending Dues" }]
+                  : []),
+              ] as { id: FilterMode; label: string }[]
+            ).map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setFilter(pill.id)}
+                className={`whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                  filter === pill.id
+                    ? "border-[#171717] bg-[#171717] text-white dark:border-[#F5F5F5] dark:bg-[#F5F5F5] dark:text-[#0A0A0A]"
+                    : "border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] hover:border-[var(--border-hover)] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
+                }`}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
-      {/* Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-slate-100 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <tr>
-                <th className="px-4 py-3">Family / Parents</th>
-                <th className="px-4 py-3">Contact &amp; Guardian</th>
-                <th className="px-4 py-3">Linked Children</th>
+      {/* Scrollable Data Table Card */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+        <div className="sidebar-scroll h-full flex-1 overflow-auto">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+              <tr className="lg:divide-x lg:divide-[var(--border)]/60">
+                <th className="min-w-[200px] px-4 py-3">Father / Mother</th>
+                <th className="min-w-[160px] max-w-[210px] px-4 py-3">Village / Address</th>
+                <th className="min-w-[175px] whitespace-nowrap px-4 py-3">Phone &amp; WhatsApp</th>
+                <th className="min-w-[210px] px-4 py-3">Linked Children</th>
                 {canViewDues && (
-                  <th className="px-4 py-3 text-right">Pending Dues</th>
+                  <th className="w-[165px] whitespace-nowrap px-4 py-3 text-right">Fee Status</th>
                 )}
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="w-[120px] whitespace-nowrap px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
               {!hasLoaded && isLoading ? (
-                <TableSkeletonRows rows={7} cols={canViewDues ? 5 : 4} />
+                <TableSkeletonRows rows={8} cols={canViewDues ? 6 : 5} />
               ) : !hasLoaded && error ? (
                 <tr>
                   <td
-                    colSpan={canViewDues ? 5 : 4}
-                    className="py-14 text-center text-sm text-slate-500"
+                    colSpan={canViewDues ? 6 : 5}
+                    className="py-14 text-center text-sm text-[#737373] dark:text-[#A1A1AA]"
                   >
                     Unable to load household records. Use Retry above to try again.
                   </td>
@@ -319,8 +333,8 @@ export function ParentsDirectory() {
               ) : hasLoaded && !isLoading && !error && families.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={canViewDues ? 5 : 4}
-                    className="py-16 text-center text-sm text-slate-500"
+                    colSpan={canViewDues ? 6 : 5}
+                    className="py-16 text-center text-sm text-[#737373] dark:text-[#A1A1AA]"
                   >
                     No matching families found. Families are created automatically when students are admitted.
                   </td>
@@ -334,67 +348,90 @@ export function ParentsDirectory() {
                       : ""
                   }\nThank you.`;
                   return (
-                    <tr key={fam.id} className="hover:bg-slate-50/70">
-                      <td className="px-4 py-3 align-top">
-                        <div className="flex items-center gap-2">
-                          <span className="rounded-md bg-indigo-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700">
+                    <tr
+                      key={fam.id}
+                      className="hover:bg-[var(--surface-muted)] lg:divide-x lg:divide-[var(--border)]/60"
+                    >
+                      <td className="max-w-[230px] px-4 py-3 align-top">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-[#171717] dark:text-[#D4D4D8]">
                             {fam.family_code}
                           </span>
                           {fam.child_count > 1 && (
-                            <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">
+                            <span className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 text-[10px] font-medium text-[#52525B] dark:text-[#A1A1AA]">
                               {fam.child_count} Siblings
                             </span>
                           )}
                         </div>
-                        <p className="mt-1 font-semibold text-slate-900">
+                        <p
+                          title={toTitleCase(fam.father_name)}
+                          className="mt-1.5 truncate font-semibold text-[#171717] dark:text-[#F5F5F5]"
+                        >
                           {toTitleCase(fam.father_name)}
                         </p>
                         {fam.mother_name && (
-                          <p className="text-xs text-slate-500">
+                          <p
+                            title={`Mother: ${toTitleCase(fam.mother_name)}${fam.mother_occupation ? ` (${fam.mother_occupation})` : ""}`}
+                            className="truncate text-[11px] text-[#737373] dark:text-[#A1A1AA]"
+                          >
                             Mother: {toTitleCase(fam.mother_name)}
-                            {fam.mother_occupation
-                              ? ` (${fam.mother_occupation})`
-                              : ""}
                           </p>
                         )}
                         {fam.father_occupation && (
-                          <p className="text-[11px] text-slate-400">
-                            Occupation: {fam.father_occupation}
+                          <p
+                            title={fam.father_occupation}
+                            className="truncate text-[10px] text-[#737373] dark:text-[#71717A]"
+                          >
+                            {fam.father_occupation}
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3 align-top text-xs">
-                        <p className="font-semibold tabular-nums text-slate-800">
+
+                      <td className="max-w-[210px] px-4 py-3 align-top">
+                        {fam.address ? (
+                          <p
+                            title={fam.address}
+                            className="line-clamp-2 text-[11px] leading-relaxed text-[#52525B] dark:text-[#D4D4D8]"
+                          >
+                            {fam.address}
+                          </p>
+                        ) : (
+                          <span className="text-[11px] italic text-[#737373] dark:text-[#71717A]">
+                            —
+                          </span>
+                        )}
+                        {fam.guardian_name && (
+                          <p
+                            title={`Guardian: ${toTitleCase(fam.guardian_name)}${fam.guardian_relation ? ` (${fam.guardian_relation})` : ""}${fam.guardian_phone ? ` · ${fam.guardian_phone}` : ""}`}
+                            className="mt-1 truncate text-[10px] text-[#737373] dark:text-[#A1A1AA]"
+                          >
+                            Gdn: {toTitleCase(fam.guardian_name)}
+                          </p>
+                        )}
+                      </td>
+
+                      <td className="whitespace-nowrap px-4 py-3 align-top">
+                        <p className="font-mono font-semibold tabular-nums text-[#171717] dark:text-[#F5F5F5]">
                           {fam.primary_phone}
                         </p>
                         {fam.alt_phone && (
-                          <p className="tabular-nums text-slate-500">
+                          <p className="mt-0.5 font-mono text-[10px] tabular-nums text-[#737373] dark:text-[#A1A1AA]">
                             Alt: {fam.alt_phone}
                           </p>
                         )}
                         {fam.email && (
-                          <p className="truncate max-w-[200px] text-slate-500">
+                          <p
+                            title={fam.email}
+                            className="mt-0.5 max-w-[180px] truncate text-[10px] text-[#737373] dark:text-[#A1A1AA]"
+                          >
                             {fam.email}
                           </p>
                         )}
-                        {fam.guardian_name && (
-                          <p className="mt-1 text-[11px] text-slate-600">
-                            Guardian: {toTitleCase(fam.guardian_name)}
-                            {fam.guardian_relation
-                              ? ` (${fam.guardian_relation})`
-                              : ""}
-                            {fam.guardian_phone ? ` · ${fam.guardian_phone}` : ""}
-                          </p>
-                        )}
-                        {fam.address && (
-                          <p className="mt-0.5 max-w-[220px] truncate text-[11px] text-slate-400">
-                            {fam.address}
-                          </p>
-                        )}
                       </td>
+
                       <td className="px-4 py-3 align-top">
                         {fam.children.length === 0 ? (
-                          <span className="text-xs text-slate-400">
+                          <span className="text-[11px] italic text-[#737373] dark:text-[#71717A]">
                             No active children
                           </span>
                         ) : (
@@ -405,10 +442,13 @@ export function ParentsDirectory() {
                                 href={`/dashboard/students?search=${encodeURIComponent(
                                   child.admission_no
                                 )}`}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-800"
+                                title={`${toTitleCase(child.full_name)} · ${child.class_label}`}
+                                className="inline-flex max-w-[200px] items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-1 text-[11px] font-medium text-[#171717] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--surface-subtle)] dark:text-[#F5F5F5]"
                               >
-                                <span>{toTitleCase(child.full_name)}</span>
-                                <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">
+                                <span className="truncate">
+                                  {toTitleCase(child.full_name)}
+                                </span>
+                                <span className="shrink-0 rounded border border-[var(--border)] bg-[var(--surface)] px-1 py-0.5 font-mono text-[9px] font-semibold text-[#52525B] dark:text-[#A1A1AA]">
                                   {child.class_label}
                                 </span>
                               </Link>
@@ -416,11 +456,13 @@ export function ParentsDirectory() {
                           </div>
                         )}
                       </td>
+
                       {canViewDues && (
-                        <td className="px-4 py-3 align-top text-right tabular-nums">
+                        <td className="whitespace-nowrap px-4 py-3 text-right align-top tabular-nums">
                           {(fam.pending_dues ?? 0) > 0 ? (
-                            <div className="space-y-1">
-                              <span className="inline-flex rounded-full bg-amber-50 px-2.5 py-0.5 text-xs font-bold text-amber-700">
+                            <div className="flex flex-col items-end gap-1.5">
+                              <span className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-500/10 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-800 dark:border-amber-500/25 dark:text-amber-400">
+                                <span className="h-1.5 w-1.5 rounded-full bg-amber-500" />
                                 {formatINR(fam.pending_dues ?? 0)}
                               </span>
                               {firstChild && (
@@ -428,45 +470,48 @@ export function ParentsDirectory() {
                                   href={`/dashboard/fees?tab=collect&studentId=${encodeURIComponent(
                                     firstChild.id
                                   )}`}
-                                  className="block text-[11px] font-semibold text-indigo-600 hover:underline"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-md border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[10px] font-semibold text-[#171717] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
                                 >
-                                  Open Fee Ledger →
+                                  <span>Open Fee Ledger</span>
+                                  <ArrowRight className="h-2.5 w-2.5" />
                                 </Link>
                               )}
                             </div>
                           ) : (
-                            <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-400">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                               Cleared
                             </span>
                           )}
                         </td>
                       )}
-                      <td className="px-4 py-3 align-top">
-                        <div className="flex items-center justify-end gap-1.5">
+
+                      <td className="whitespace-nowrap px-4 py-3 align-top">
+                        <div className="flex items-center justify-end gap-1">
                           <a
                             href={`tel:+91${fam.primary_phone.replace(/[^\d]/g, "").slice(-10)}`}
                             title="Call Parent"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-sky-300 hover:bg-sky-50 hover:text-sky-700"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[#52525B] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
                           >
-                            <Phone className="h-3.5 w-3.5" />
+                            <Phone className="h-3.5 w-3.5 stroke-[1.75]" />
                           </a>
                           <a
                             href={buildWhatsAppUrl(fam.primary_phone, waMessage)}
                             target="_blank"
                             rel="noreferrer"
                             title="Message on WhatsApp"
-                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 transition hover:bg-emerald-100"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-500/10 text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:border-emerald-500/25 dark:text-emerald-400"
                           >
-                            <MessageCircle className="h-3.5 w-3.5" />
+                            <MessageCircle className="h-3.5 w-3.5 stroke-[1.75]" />
                           </a>
                           {isAdmin && (
                             <button
                               type="button"
                               onClick={() => openEdit(fam)}
                               title="Edit Guardian Details"
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                              className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[#52525B] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
                             >
-                              <Edit3 className="h-3.5 w-3.5" />
+                              <Edit3 className="h-3.5 w-3.5 stroke-[1.75]" />
                             </button>
                           )}
                         </div>
@@ -647,7 +692,7 @@ export function ParentsDirectory() {
               <button
                 type="submit"
                 disabled={isSaving}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-60"
+                className="nz-accent-btn inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60"
               >
                 {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                 Save Guardian Info

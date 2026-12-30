@@ -26,6 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { TableSkeletonRows } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { getTodayIstString } from "@/lib/attendance/format";
 import { formatINR } from "@/lib/fees/calc";
@@ -424,30 +425,30 @@ export function AccountsWorkspace() {
       )}
 
       {/* Unified Cashbook Table */}
-      <div className="erp-card overflow-hidden rounded-2xl">
-        {isLoading ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-xs text-slate-500">
-            <Loader2 className="h-4 w-4 animate-spin" /> Loading ledger...
-          </div>
-        ) : !data || data.entries.length === 0 ? (
-          <div className="py-16 text-center text-xs text-slate-500">
-            No transactions found in this date range.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-              <thead className="bg-slate-50 font-semibold uppercase tracking-wide text-slate-500">
+      <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+        <div className="sidebar-scroll max-h-[65vh] overflow-auto">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+              <tr className="lg:divide-x lg:divide-[var(--border)]/60">
+                <th className="px-4 py-3">Date</th>
+                <th className="px-3 py-3">Source</th>
+                <th className="px-3 py-3">Category &amp; Particulars</th>
+                <th className="px-3 py-3">Mode</th>
+                <th className="px-3 py-3 text-right">Amount</th>
+                <th className="px-4 py-3 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
+              {isLoading ? (
+                <TableSkeletonRows rows={8} cols={6} />
+              ) : !data || data.entries.length === 0 ? (
                 <tr>
-                  <th className="px-4 py-3">Date</th>
-                  <th className="px-4 py-3">Source</th>
-                  <th className="px-4 py-3">Category &amp; Particulars</th>
-                  <th className="px-4 py-3">Mode</th>
-                  <th className="px-4 py-3 text-right">Amount</th>
-                  <th className="px-4 py-3 text-right">Action</th>
+                  <td colSpan={6} className="py-16 text-center text-xs text-[#737373] dark:text-[#A1A1AA]">
+                    No transactions found in this date range.
+                  </td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 bg-white">
-                {data.entries.map((row) => (
+              ) : (
+                data.entries.map((row) => (
                   <tr
                     key={row.id}
                     className={
@@ -512,11 +513,11 @@ export function AccountsWorkspace() {
                       )}
                     </td>
                   </tr>
-                ))}
+                ))
+              )}
               </tbody>
             </table>
-          </div>
-        )}
+        </div>
       </div>
 
       {/* Add Income / Expense Modal */}

@@ -367,75 +367,77 @@ export function TeachersView() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Teachers &amp; Staff
-          </h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Faculty directory, app login provisioning, and class/subject
-            mappings for session{" "}
-            <span className="font-semibold text-slate-700">
-              {sessionLabel ?? "Not set"}
-            </span>
-            .
-          </p>
-        </div>
+    <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-3.5 lg:h-full lg:min-h-0 lg:overflow-hidden">
+      {/* Top Pinned Zone: Header + Search Toolbar */}
+      <div className="shrink-0 space-y-3 border-b border-[var(--border)] pb-3 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-[#171717] dark:text-[#F5F5F5] sm:text-2xl">
+              Teachers &amp; Staff
+            </h1>
+            <p className="mt-0.5 text-xs text-[#737373] dark:text-[#A1A1AA] sm:text-sm">
+              Faculty directory, app login provisioning, and class/subject
+              mappings for session{" "}
+              <span className="font-semibold text-[#171717] dark:text-[#E5E5E5]">
+                {sessionLabel ?? "Not set"}
+              </span>
+              .
+            </p>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={fetchTeachers}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-          >
-            <RefreshCw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
-            <span>Refresh</span>
-          </button>
-          {isSchoolAdmin && (
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={openCreate}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F172A] px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800"
+              onClick={fetchTeachers}
+              disabled={isLoading}
+              className="ui-press inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] disabled:opacity-60 dark:text-[#F5F5F5]"
             >
-              <Plus className="h-4 w-4" />
-              <span>Add Teacher</span>
+              <RefreshCw className={`h-3.5 w-3.5 stroke-[1.75] ${isLoading ? "animate-spin" : ""}`} />
+              <span>Refresh</span>
             </button>
-          )}
-        </div>
-      </div>
-
-      {!isSchoolAdmin && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
-          <Lock className="h-4 w-4 shrink-0 text-amber-600" />
-          <span>Read-only view. Only School Admin can manage teachers and logins.</span>
-        </div>
-      )}
-
-      {notice && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <div className="flex items-center gap-2">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
-            <span>{notice}</span>
+            {isSchoolAdmin && (
+              <button
+                type="button"
+                onClick={openCreate}
+                className="nz-accent-btn inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold shadow-[var(--shadow-card)]"
+              >
+                <Plus className="h-3.5 w-3.5 stroke-[1.75]" />
+                <span>Add Teacher</span>
+              </button>
+            )}
           </div>
-          <button type="button" onClick={() => setNotice(null)}>
-            <X className="h-4 w-4" />
-          </button>
         </div>
-      )}
 
-      {error && (
-        <InlineErrorState
-          message={error}
-          onRetry={() => void fetchTeachers()}
-          retrying={isLoading}
-        />
-      )}
+        {!isSchoolAdmin && (
+          <div className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-800 dark:border-amber-500/25 dark:text-amber-300">
+            <Lock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+            <span>Read-only view. Only School Admin can manage teachers and logins.</span>
+          </div>
+        )}
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-        <div className="flex flex-col gap-3 border-b border-slate-200 p-4 sm:flex-row sm:items-center sm:justify-between">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-500 tabular-nums">
+        {notice && (
+          <div className="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-500/10 px-3.5 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-500/25 dark:text-emerald-300">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+              <span>{notice}</span>
+            </div>
+            <button type="button" onClick={() => setNotice(null)}>
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        )}
+
+        {error && (
+          <InlineErrorState
+            message={error}
+            onRetry={() => void fetchTeachers()}
+            retrying={isLoading}
+            compact
+          />
+        )}
+
+        <div className="flex flex-col gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.06em] tabular-nums text-[#737373] dark:text-[#A1A1AA]">
             {!hasLoaded && isLoading ? (
               <SkeletonBar className="h-3.5 w-28 align-middle" />
             ) : !hasLoaded && error ? (
@@ -445,38 +447,41 @@ export function TeachersView() {
             )}
           </p>
           <div className="relative w-full sm:w-80">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#737373]" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search name, emp code, phone, email..."
-              className="block w-full rounded-lg border border-slate-300 py-2 pl-9 pr-3 text-sm text-slate-900 placeholder-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/15"
+              className="block w-full rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] py-1.5 pl-8 pr-3 text-xs text-[#171717] placeholder-[#737373] focus:border-[#171717] focus:bg-[var(--surface)] focus:outline-none dark:text-[#F5F5F5]"
             />
           </div>
         </div>
+      </div>
 
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              <tr>
-                <th className="px-5 py-3">Teacher</th>
-                <th className="px-4 py-3">Contact</th>
-                <th className="px-4 py-3">Assigned Classes / Subjects</th>
-                <th className="px-4 py-3">App Login</th>
+      {/* Scrollable Data Table Card */}
+      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+        <div className="sidebar-scroll h-full flex-1 overflow-auto">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+              <tr className="lg:divide-x lg:divide-[var(--border)]/60">
+                <th className="min-w-[210px] px-4 py-3">Teacher</th>
+                <th className="min-w-[165px] whitespace-nowrap px-4 py-3">Contact</th>
+                <th className="min-w-[220px] px-4 py-3">Assigned Classes / Subjects</th>
+                <th className="w-[140px] whitespace-nowrap px-4 py-3">App Login</th>
                 {isSchoolAdmin && (
-                  <th className="px-5 py-3 text-right">Actions</th>
+                  <th className="w-[260px] whitespace-nowrap px-4 py-3 text-right">Actions</th>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
               {!hasLoaded && isLoading ? (
-                <TableSkeletonRows rows={7} cols={isSchoolAdmin ? 5 : 4} />
+                <TableSkeletonRows rows={8} cols={isSchoolAdmin ? 5 : 4} />
               ) : !hasLoaded && error ? (
                 <tr>
                   <td
                     colSpan={isSchoolAdmin ? 5 : 4}
-                    className="px-6 py-12 text-center text-sm text-slate-500"
+                    className="px-6 py-12 text-center text-sm text-[#737373] dark:text-[#A1A1AA]"
                   >
                     Unable to load teachers. Use Retry above to try again.
                   </td>
@@ -485,7 +490,7 @@ export function TeachersView() {
                 <tr>
                   <td
                     colSpan={isSchoolAdmin ? 5 : 4}
-                    className="px-6 py-12 text-center text-sm text-slate-500"
+                    className="px-6 py-12 text-center text-sm text-[#737373] dark:text-[#A1A1AA]"
                   >
                     {teachers.length === 0
                       ? "No teachers added yet. Click Add Teacher or import them in Bulk Data Import."
@@ -494,43 +499,54 @@ export function TeachersView() {
                 </tr>
               ) : (
                 filtered.map((teacher) => (
-                  <tr key={teacher.id} className="hover:bg-slate-50/70">
-                    <td className="px-5 py-4 align-top">
-                      <p className="font-semibold text-slate-900">
+                  <tr
+                    key={teacher.id}
+                    className="hover:bg-[var(--surface-muted)] lg:divide-x lg:divide-[var(--border)]/60"
+                  >
+                    <td className="max-w-[240px] px-4 py-3 align-top">
+                      <p
+                        title={teacher.full_name}
+                        className="truncate font-semibold text-[#171717] dark:text-[#F5F5F5]"
+                      >
                         {teacher.full_name}
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <span className="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                        <span className="rounded-md border border-[var(--border)] bg-[#171717] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white dark:bg-[#262626] dark:text-[#F5F5F5]">
                           {teacher.emp_code}
                         </span>
-                        <span className="text-xs text-slate-500">
+                        <span className="truncate text-[11px] text-[#737373] dark:text-[#A1A1AA]">
                           {teacher.designation}
                         </span>
                         {!teacher.is_active && (
-                          <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600">
+                          <span className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 text-[10px] font-semibold text-[#737373] dark:text-[#A1A1AA]">
                             Inactive
                           </span>
                         )}
                       </div>
                       {teacher.specialization && (
-                        <p className="mt-0.5 text-[11px] text-slate-400">
+                        <p className="mt-0.5 truncate text-[10px] text-[#737373] dark:text-[#71717A]">
                           {teacher.specialization}
                         </p>
                       )}
                     </td>
 
-                    <td className="px-4 py-4 align-top text-xs">
-                      <p className="font-mono font-medium text-slate-800">
+                    <td className="whitespace-nowrap px-4 py-3 align-top">
+                      <p className="font-mono font-medium tabular-nums text-[#171717] dark:text-[#F5F5F5]">
                         {teacher.phone}
                       </p>
                       {teacher.email && (
-                        <p className="mt-0.5 text-slate-500">{teacher.email}</p>
+                        <p
+                          title={teacher.email}
+                          className="mt-0.5 max-w-[200px] truncate text-[11px] text-[#737373] dark:text-[#A1A1AA]"
+                        >
+                          {teacher.email}
+                        </p>
                       )}
                     </td>
 
-                    <td className="max-w-xs px-4 py-4 align-top">
+                    <td className="max-w-xs px-4 py-3 align-top">
                       {teacher.assignments.length === 0 ? (
-                        <span className="text-xs italic text-slate-400">
+                        <span className="text-[11px] italic text-[#737373] dark:text-[#71717A]">
                           Not assigned
                         </span>
                       ) : (
@@ -538,10 +554,10 @@ export function TeachersView() {
                           {teacher.assignments.map((a) => (
                             <span
                               key={a.id}
-                              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${
+                              className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium ${
                                 a.is_class_teacher
-                                  ? "border-amber-200 bg-amber-50 text-amber-800"
-                                  : "border-slate-200 bg-slate-50 text-slate-700"
+                                  ? "border-amber-200 bg-amber-500/10 text-amber-800 dark:border-amber-500/25 dark:text-amber-400"
+                                  : "border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#D4D4D8]"
                               }`}
                             >
                               {a.is_class_teacher && (
@@ -561,60 +577,62 @@ export function TeachersView() {
                       )}
                     </td>
 
-                    <td className="px-4 py-4 align-top">
+                    <td className="whitespace-nowrap px-4 py-3 align-top">
                       {teacher.has_login ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:border-emerald-500/25 dark:text-emerald-400">
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                          <span>App Login Active</span>
+                          <span>Active</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-muted)] px-2.5 py-0.5 text-[10px] font-semibold text-[#737373] dark:text-[#A1A1AA]">
                           No Login
                         </span>
                       )}
                     </td>
 
                     {isSchoolAdmin && (
-                      <td className="px-5 py-4 text-right align-top">
-                        <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                      <td className="whitespace-nowrap px-4 py-3 text-right align-top">
+                        <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                           <button
                             type="button"
                             onClick={() => setAssignTarget(teacher)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-700 hover:bg-indigo-100"
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-[11px] font-semibold text-[#171717] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
                           >
-                            <Layers className="h-3.5 w-3.5" />
-                            <span>Assign Classes</span>
+                            <Layers className="h-3 w-3 stroke-[1.75]" />
+                            <span>Assign</span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => openLoginModal(teacher)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                            className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-500/10 px-2 py-1 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:border-emerald-500/25 dark:text-emerald-400"
                           >
-                            <KeyRound className="h-3.5 w-3.5" />
+                            <KeyRound className="h-3 w-3 stroke-[1.75]" />
                             <span>
-                              {teacher.has_login ? "Reset Login" : "Create Login"}
+                              {teacher.has_login ? "Reset" : "Login"}
                             </span>
                           </button>
 
                           <button
                             type="button"
                             onClick={() => openEdit(teacher)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            title="Edit teacher"
+                            className="inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-[#52525B] hover:bg-[var(--surface-muted)] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
                           >
-                            <Pencil className="h-3.5 w-3.5" />
+                            <Pencil className="h-3 w-3 stroke-[1.75]" />
                           </button>
 
                           <button
                             type="button"
                             onClick={() => handleDelete(teacher)}
                             disabled={deletingId === teacher.id}
-                            className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-100 disabled:opacity-60"
+                            title="Delete teacher"
+                            className="inline-flex items-center justify-center rounded-lg border border-rose-200 bg-rose-500/10 p-1.5 text-rose-700 hover:bg-rose-500/20 disabled:opacity-60 dark:border-rose-500/25 dark:text-rose-400"
                           >
                             {deletingId === teacher.id ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              <Loader2 className="h-3 w-3 animate-spin" />
                             ) : (
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <Trash2 className="h-3 w-3 stroke-[1.75]" />
                             )}
                           </button>
                         </div>

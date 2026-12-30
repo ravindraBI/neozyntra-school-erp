@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { SkeletonBar } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { formatINR, roundCurrency } from "@/lib/fees/calc";
 import {
@@ -470,9 +471,25 @@ export function FeeCollectionTab({
           </p>
         </section>
       ) : isLoadingLedger ? (
-        <div className="flex items-center justify-center rounded-2xl border border-slate-200 bg-white py-16 text-sm text-slate-500">
-          <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-          Loading student ledger...
+        <div
+          aria-busy="true"
+          className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-[var(--shadow-card)]"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[var(--border)] pb-4">
+            <div className="space-y-2">
+              <SkeletonBar className="h-6 w-52" />
+              <SkeletonBar className="h-3.5 w-72" />
+            </div>
+            <div className="flex gap-2">
+              <SkeletonBar className="h-12 w-28 rounded-lg" />
+              <SkeletonBar className="h-12 w-28 rounded-lg" />
+            </div>
+          </div>
+          <div className="space-y-2.5">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <SkeletonBar key={i} className="h-10 w-full rounded-lg" />
+            ))}
+          </div>
         </div>
       ) : ledger ? (
         <div className="space-y-6">

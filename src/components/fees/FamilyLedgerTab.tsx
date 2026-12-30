@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { formatShortDate } from "@/components/super-admin/helpers";
+import { TableSkeletonRows } from "@/components/ui/AsyncStates";
 import { formatINR, roundCurrency } from "@/lib/fees/calc";
 import { fetchFamilyLedgerWithOfflineFallback } from "@/lib/offline/fetchers";
 import { submitWithOfflineQueue } from "@/lib/syncEngine";
@@ -658,10 +659,10 @@ export function FamilyLedgerTab({
         </div>
 
         {/* Ledger Table */}
-        <div className="overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-100 text-left text-xs">
-            <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
-              <tr>
+        <div className="sidebar-scroll max-h-[65vh] overflow-auto">
+          <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
+              <tr className="lg:divide-x lg:divide-[var(--border)]/60">
                 <th className="px-4 py-3">Family &amp; Contact</th>
                 <th className="px-3 py-3">Village</th>
                 <th className="px-3 py-3">Linked Siblings</th>
@@ -673,14 +674,9 @@ export function FamilyLedgerTab({
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
               {isLoading && !data ? (
-                <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-500">
-                    <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin text-indigo-600" />
-                    Loading family fee ledger...
-                  </td>
-                </tr>
+                <TableSkeletonRows rows={8} cols={9} />
               ) : families.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-12 text-center text-slate-500">

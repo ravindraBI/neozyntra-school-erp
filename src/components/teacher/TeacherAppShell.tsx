@@ -197,7 +197,7 @@ export function TeacherAppShell({
           <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-[#F5F7FF]/90 px-4 pb-2.5 pt-3.5 backdrop-blur-lg dark:bg-[#0B1120]/90 print:hidden">
             <div className="min-w-0">
               <p className="truncate text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
-                {getIstGreeting()}, {firstName} 👋
+                {getIstGreeting()}, {firstName}
               </p>
               <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
                 {teacher.specialization || teacher.designation} · {displaySchool}
