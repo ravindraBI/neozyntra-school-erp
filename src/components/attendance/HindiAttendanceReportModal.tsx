@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Copy, MessageCircle, X } from "lucide-react";
+import { Check, Copy, X } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 
 interface HindiAttendanceReportModalProps {
   open: boolean;
@@ -174,9 +175,9 @@ export function HindiAttendanceReportModal({
             <button
               type="button"
               onClick={handleShareWhatsApp}
-              className="inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#25D366] px-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#1ebe5a] active:scale-[0.98]"
+              className="inline-flex h-11 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl bg-[#16A34A] px-3 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#15803D] active:scale-[0.98]"
             >
-              <MessageCircle className="h-4 w-4 shrink-0" />
+              <WhatsAppIcon className="h-4 w-4" />
               <span>Share on WhatsApp</span>
             </button>
             <button

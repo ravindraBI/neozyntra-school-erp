@@ -10,11 +10,11 @@ import {
   CheckCircle2,
   Loader2,
   Lock,
-  MessageCircle,
   Save,
   Search,
   Share2,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { HindiAttendanceReportModal } from "@/components/attendance/HindiAttendanceReportModal";
 import { useTeacherContext } from "@/components/teacher/TeacherAppShell";
 import { submitWithOfflineQueue } from "@/lib/syncEngine";
@@ -652,38 +652,65 @@ export default function TeacherAttendancePage() {
                         ? "border-l-4 border-l-amber-500"
                         : "border-l-4 border-l-slate-200 dark:border-l-slate-700";
 
+            const rollVal = s.roll_no?.trim() || "";
+            const isShortRoll = rollVal.length > 0 && rollVal.length <= 4;
+            const studentInitial = (s.full_name || "S").trim().slice(0, 1).toUpperCase();
+
             return (
               <div
                 key={s.student_id}
                 onClick={() => quickToggleCard(s.student_id)}
-                className={`erp-card flex cursor-pointer flex-col gap-2 rounded-2xl p-3 transition select-none active:scale-[0.99] ${cardTone} ${
+                className={`erp-card flex cursor-pointer flex-col gap-2 overflow-hidden rounded-2xl p-3 transition select-none active:scale-[0.99] ${cardTone} ${
                   isLocked ? "cursor-default" : ""
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
                     <span
-                      className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg font-mono text-[11px] font-extrabold ${
+                      className={`inline-flex h-8 shrink-0 items-center justify-center whitespace-nowrap rounded-lg px-2 font-mono text-[11px] font-extrabold tabular-nums ${
+                        isShortRoll ? "min-w-8" : "w-8"
+                      } ${
                         st === "absent"
                           ? "bg-rose-600 text-white"
                           : st === "present"
                             ? "bg-emerald-600 text-white"
-                            : "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                            : "bg-slate-200/80 text-slate-800 dark:bg-zinc-800 dark:text-zinc-200"
                       }`}
                     >
-                      {s.roll_no || "—"}
+                      {isShortRoll ? rollVal : studentInitial}
                     </span>
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-bold text-slate-900 dark:text-white">
                         {toTitleCase(s.full_name)}
                       </p>
-                      <p className="truncate text-[10px] text-slate-500">
-                        {toTitleCase(s.father_name)}
-                        {s.scholar_no ? ` · Sch: ${s.scholar_no}` : ""}
-                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-slate-500 dark:text-zinc-400">
+                        <span className="max-w-full truncate">
+                          {toTitleCase(s.father_name)}
+                        </span>
+                        {!isShortRoll && rollVal && (
+                          <span className="inline-flex shrink-0 items-center rounded border border-slate-200 bg-slate-100 px-1.5 py-px font-mono text-[9.5px] font-bold tabular-nums text-slate-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+                            Roll {rollVal}
+                          </span>
+                        )}
+                        {s.scholar_no && (
+                          <span className="shrink-0 font-mono text-[9.5px] text-slate-500 dark:text-zinc-400">
+                            · Sch: {s.scholar_no}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
-                  <span className="shrink-0 text-[10px] font-bold uppercase text-slate-400">
+                  <span
+                    className={`shrink-0 rounded-md px-1.5 py-0.5 text-[9.5px] font-bold uppercase ${
+                      st === "present"
+                        ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300"
+                        : st === "absent"
+                          ? "bg-rose-100 text-rose-700 dark:bg-rose-500/20 dark:text-rose-300"
+                          : st
+                            ? "bg-slate-100 text-slate-700 dark:bg-zinc-800 dark:text-zinc-200"
+                            : "text-slate-400"
+                    }`}
+                  >
                     {st ? st.replace("_", " ") : "Tap"}
                   </span>
                 </div>
@@ -724,9 +751,9 @@ export default function TeacherAttendancePage() {
         <button
           type="button"
           onClick={handleOpenCurrentReport}
-          className="erp-card flex w-full items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-bold text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300"
+          className="erp-card flex w-full items-center justify-center gap-2 rounded-2xl bg-[#16A34A] py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#15803D]"
         >
-          <MessageCircle className="h-4 w-4" />
+          <WhatsAppIcon className="h-4 w-4" />
           Preview &amp; Share Hindi Daily Report
         </button>
       )}
@@ -742,16 +769,22 @@ export default function TeacherAttendancePage() {
               key={`ab-${s.student_id}`}
               className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 text-xs dark:bg-slate-900"
             >
-              <span className="truncate font-semibold text-slate-800 dark:text-slate-100">
-                {s.roll_no ? `#${s.roll_no} ` : ""}
-                {toTitleCase(s.full_name)}
-              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-semibold text-slate-800 dark:text-slate-100">
+                  {toTitleCase(s.full_name)}
+                </p>
+                {s.roll_no && (
+                  <p className="truncate font-mono text-[10px] text-slate-500 dark:text-zinc-400">
+                    Roll: {s.roll_no}
+                  </p>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => void handleWhatsApp(s)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white"
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#16A34A] px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-[#15803D]"
               >
-                <MessageCircle className="h-3 w-3" />
+                <WhatsAppIcon className="h-3.5 w-3.5" />
                 Alert
               </button>
             </div>

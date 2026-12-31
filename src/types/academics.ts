@@ -39,6 +39,7 @@ export interface TeacherRecord {
   phone: string;
   designation: string;
   specialization: string | null;
+  photo_url?: string | null;
   joining_date: string | null;
   is_active: boolean;
   created_at: string;

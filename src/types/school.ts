@@ -38,6 +38,9 @@ export interface SchoolSettingsRecord {
   udise_code?: string | null;
   short_name?: string | null;
   working_days?: string[] | null;
+  campus_lat?: number | null;
+  campus_lng?: number | null;
+  attendance_radius_meters?: number | null;
   whatsapp_config: Record<string, unknown>;
   updated_at: string;
 }

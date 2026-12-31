@@ -55,6 +55,9 @@ export interface SchoolSettingsUpdateInput {
     udise_code?: string | null;
     short_name?: string | null;
     working_days?: WeekdayShort[];
+    campus_lat?: number | null;
+    campus_lng?: number | null;
+    attendance_radius_meters?: number;
   };
 }
 
@@ -199,6 +202,47 @@ export function validateSchoolSettingsPatch(
   if ("short_name" in body) {
     const rawShort = String(body.short_name ?? "").trim().slice(0, 30);
     settingsUpdates.short_name = rawShort || null;
+  }
+
+  if ("campus_lat" in body) {
+    if (body.campus_lat === null || body.campus_lat === "") {
+      settingsUpdates.campus_lat = null;
+    } else {
+      const lat = Number(body.campus_lat);
+      if (!Number.isFinite(lat) || lat < -90 || lat > 90) {
+        return {
+          ok: false,
+          error: "Campus latitude must be a valid number between -90 and 90.",
+        };
+      }
+      settingsUpdates.campus_lat = Math.round(lat * 1e7) / 1e7;
+    }
+  }
+
+  if ("campus_lng" in body) {
+    if (body.campus_lng === null || body.campus_lng === "") {
+      settingsUpdates.campus_lng = null;
+    } else {
+      const lng = Number(body.campus_lng);
+      if (!Number.isFinite(lng) || lng < -180 || lng > 180) {
+        return {
+          ok: false,
+          error: "Campus longitude must be a valid number between -180 and 180.",
+        };
+      }
+      settingsUpdates.campus_lng = Math.round(lng * 1e7) / 1e7;
+    }
+  }
+
+  if ("attendance_radius_meters" in body && body.attendance_radius_meters !== undefined) {
+    const radius = Math.round(Number(body.attendance_radius_meters));
+    if (!Number.isFinite(radius) || radius < 50 || radius > 1000) {
+      return {
+        ok: false,
+        error: "Attendance geofence radius must be between 50 and 1000 meters.",
+      };
+    }
+    settingsUpdates.attendance_radius_meters = radius;
   }
 
   if ("working_days" in body && body.working_days !== undefined) {

@@ -5,7 +5,7 @@ import {
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
-import { LoginForm } from "@/components/auth/LoginForm";
+import { LoginForm, LoginThemeToggle } from "@/components/auth/LoginForm";
 import { getAuthErrorMessage } from "@/lib/auth/routing";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getPublicPlatformSettings } from "@/lib/super-admin/platform-settings";
@@ -19,20 +19,20 @@ interface LoginPageProps {
 const HIGHLIGHTS = [
   {
     icon: Building2,
-    title: "Multi-Tenant Architecture",
-    description: "Strict school-level isolation powered by Row Level Security.",
+    title: "Multi-Tenant Isolation",
+    description: "Strict school-level data separation enforced with PostgreSQL RLS.",
   },
   {
     icon: ShieldCheck,
-    title: "Role-Based Access Control",
+    title: "Unified School Suite",
     description:
-      "Dedicated routing for Super Admins, School Admins, Teachers, Accountants, and Staff.",
+      "Fees, Attendance, GPS Teacher Check-In, Exams, AI Paper Scanner & Parent Portal.",
   },
   {
     icon: Sparkles,
-    title: "Live Subscription Guard",
+    title: "14-Day Free School Trial",
     description:
-      "Automatic server-side verification of school plan status and validity.",
+      "Self-onboard your school in 30 seconds — zero setup hassle or credit card needed.",
   },
 ] as const;
 
@@ -44,50 +44,59 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const platform = await getPublicPlatformSettings();
 
   return (
-    <main className="grid min-h-screen bg-slate-50 lg:grid-cols-12">
-      {/* Left Brand Panel */}
-      <section className="relative flex flex-col justify-between overflow-hidden bg-[#0F172A] px-6 py-10 text-white sm:px-10 lg:col-span-5 lg:px-12 lg:py-14">
+    <main className="relative grid min-h-screen bg-slate-50 transition-colors dark:bg-[#0B1120] lg:grid-cols-12">
+      {/* Top-right Theme Toggle */}
+      <div className="fixed right-4 top-4 z-30">
+        <LoginThemeToggle />
+      </div>
+
+      {/* Left Brand Panel — Cohesive in BOTH Light & Dark Modes */}
+      <section className="relative flex flex-col justify-between overflow-hidden bg-gradient-to-br from-[#0F172A] via-[#172554] to-[#1E1B4B] px-6 py-8 text-white sm:px-10 lg:col-span-5 lg:px-12 lg:py-12">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-indigo-500/15 blur-3xl"
+          className="pointer-events-none absolute -right-24 -top-24 h-80 w-80 rounded-full bg-indigo-500/25 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-24 h-72 w-72 rounded-full bg-sky-500/10 blur-3xl"
+          className="pointer-events-none absolute -bottom-24 -left-24 h-80 w-80 rounded-full bg-sky-500/15 blur-3xl"
         />
 
         <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300 ring-1 ring-inset ring-indigo-400/30">
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-indigo-200 ring-1 ring-inset ring-white/20 backdrop-blur">
             <GraduationCap className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-base font-semibold tracking-tight text-white">
+            <p className="text-base font-bold tracking-tight text-white">
               {platform.brand_name}
             </p>
-            <p className="text-xs text-slate-400">{platform.company_name}</p>
+            <p className="text-xs text-indigo-200/80">{platform.company_name}</p>
           </div>
         </div>
 
-        <div className="relative z-10 my-10 space-y-6 lg:my-0">
+        <div className="relative z-10 my-8 space-y-6 lg:my-0">
           <div className="space-y-3">
-            <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              Unified school operations, built for reliability.
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-semibold text-indigo-100 ring-1 ring-inset ring-white/15">
+              <Sparkles className="h-3 w-3 text-amber-300" />
+              Next-Gen Indian School ERP
+            </span>
+            <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+              Unified school operations, built for speed &amp; trust.
             </h1>
             <p className="max-w-md text-sm leading-relaxed text-slate-300">
-              {platform.tagline}. Sign in with your school or platform
-              credentials to access your dedicated workspace.
+              {platform.tagline}. Sign in with Email or Mobile Number, or launch
+              a brand-new school workspace in seconds.
             </p>
           </div>
 
           <ul className="hidden space-y-4 sm:block">
             {HIGHLIGHTS.map(({ icon: Icon, title, description }) => (
               <li key={title} className="flex items-start gap-3">
-                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-800/90 text-indigo-300 ring-1 ring-inset ring-slate-700">
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 text-indigo-200 ring-1 ring-inset ring-white/15">
                   <Icon className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-slate-100">{title}</p>
-                  <p className="text-xs leading-relaxed text-slate-400">
+                  <p className="text-sm font-semibold text-white">{title}</p>
+                  <p className="text-xs leading-relaxed text-slate-300/90">
                     {description}
                   </p>
                 </div>
@@ -96,36 +105,26 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
           </ul>
         </div>
 
-        <p className="relative z-10 text-xs text-slate-500">
+        <p className="relative z-10 text-xs text-slate-400">
           &copy; {new Date().getFullYear()} {platform.brand_name} ·{" "}
           {platform.company_name}
         </p>
       </section>
 
-      {/* Right Sign-In Panel */}
-      <section className="flex items-center justify-center px-4 py-12 sm:px-6 lg:col-span-7 lg:px-12">
-        <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-          <div className="mb-7 space-y-1.5">
-            <h2 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-              Sign in to your account
-            </h2>
-            <p className="text-sm text-slate-500">
-              Enter your registered email and password to continue.
-            </p>
-          </div>
-
+      {/* Right Auth Panel — Seamlessly Matched Light/Dark Surface */}
+      <section className="relative flex items-center justify-center bg-gradient-to-br from-slate-50 via-indigo-50/30 to-slate-100/70 px-4 py-10 dark:from-[#0B1120] dark:via-[#0F172A] dark:to-[#111827] sm:px-6 lg:col-span-7 lg:px-12">
+        <div className="w-full max-w-md rounded-3xl border border-slate-200/90 bg-white p-6 shadow-xl shadow-slate-900/5 dark:border-slate-800 dark:bg-[#111827] dark:shadow-black/30 sm:p-8">
           <LoginForm initialError={initialError} isConfigured={configured} />
 
-          <div className="mt-6 space-y-3 border-t border-slate-100 pt-5 text-center">
+          <div className="mt-6 space-y-3 border-t border-slate-100 pt-5 text-center dark:border-slate-800">
             <Link
               href="/portal/login"
-              className="inline-flex items-center justify-center gap-1 rounded-xl border border-indigo-200/80 bg-indigo-50/70 px-4 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100"
+              className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 px-4 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-800/70 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60"
             >
-              Parent Portal &rarr;
+              Parent Portal Login &rarr;
             </Link>
-            <p className="text-xs text-slate-500">
-              Accounts are provisioned by your school administrator or NeoZyntra
-              Super Admin.
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Staff &amp; teacher accounts are provisioned by your school admin.
             </p>
           </div>
         </div>

@@ -65,7 +65,7 @@ export async function GET(request: Request) {
     auth.supabase
       .from("teachers")
       .select(
-        "id, school_id, user_profile_id, emp_code, full_name, email, phone, designation, specialization, joining_date, is_active, created_at, updated_at"
+        "id, school_id, user_profile_id, emp_code, full_name, email, phone, designation, specialization, photo_url, joining_date, is_active, created_at, updated_at"
       )
       .eq("school_id", schoolId)
       .order("full_name", { ascending: true })
@@ -244,7 +244,7 @@ export async function POST(request: Request) {
         is_active: input.is_active,
       })
       .select(
-        "id, school_id, user_profile_id, emp_code, full_name, email, phone, designation, specialization, joining_date, is_active, created_at, updated_at"
+        "id, school_id, user_profile_id, emp_code, full_name, email, phone, designation, specialization, photo_url, joining_date, is_active, created_at, updated_at"
       )
       .single<TeacherRecord>();
 
@@ -353,7 +353,7 @@ export async function POST(request: Request) {
         is_active: input.is_active,
       })
       .select(
-        "id, school_id, user_profile_id, emp_code, full_name, email, phone, designation, specialization, joining_date, is_active, created_at, updated_at"
+        "id, school_id, user_profile_id, emp_code, full_name, email, phone, designation, specialization, photo_url, joining_date, is_active, created_at, updated_at"
       )
       .single<TeacherRecord>();
 

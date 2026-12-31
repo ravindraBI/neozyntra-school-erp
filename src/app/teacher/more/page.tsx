@@ -11,7 +11,6 @@ import {
   ChevronRight,
   KeyRound,
   Loader2,
-  MessageCircle,
   Moon,
   Pencil,
   Phone,
@@ -21,6 +20,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { useTeacherContext } from "@/components/teacher/TeacherAppShell";
 import { useTheme } from "@/components/theme/ThemeProvider";
@@ -64,8 +64,13 @@ const DAYS = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export default function TeacherMorePage() {
   const sp = useSearchParams();
-  const { school, teacher, profile, session } = useTeacherContext();
+  const { school, teacher, profile, session, setTeacherPhotoUrl, triggerRefresh } =
+    useTeacherContext();
   const { resolvedTheme, toggleLightDark } = useTheme();
+
+  const [avatarUploading, setAvatarUploading] = useState(false);
+  const [avatarMsg, setAvatarMsg] = useState<string | null>(null);
+  const [avatarErr, setAvatarErr] = useState<string | null>(null);
 
   const [section, setSection] = useState<
     "menu" | "students" | "timetable" | "ptm" | "password"
@@ -148,6 +153,42 @@ export default function TeacherMorePage() {
       bank_name: s.bank_name ?? "",
       address: s.address ?? "",
     });
+  }
+
+  async function handleSelfPhotoUpload(file: File) {
+    setAvatarErr(null);
+    setAvatarMsg(null);
+    if (!file.type.startsWith("image/")) {
+      setAvatarErr("Please select a valid image file.");
+      return;
+    }
+    setAvatarUploading(true);
+    try {
+      const compressed = await compressImageFile(file, "photo");
+      const fd = new FormData();
+      fd.append("file", compressed);
+      const res = await fetch("/api/teacher/profile/photo", {
+        method: "POST",
+        body: fd,
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        photoUrl?: string;
+        error?: string;
+      };
+      if (!res.ok || !json.photoUrl) {
+        setAvatarErr(json.error || "Failed to update profile photo.");
+        return;
+      }
+      setTeacherPhotoUrl(json.photoUrl);
+      triggerRefresh();
+      setAvatarMsg("Profile photo updated!");
+    } catch (err) {
+      setAvatarErr(
+        err instanceof Error ? err.message : "Failed to upload profile photo."
+      );
+    } finally {
+      setAvatarUploading(false);
+    }
   }
 
   async function handlePhotoUpload(studentId: string, file: File) {
@@ -270,19 +311,43 @@ export default function TeacherMorePage() {
           className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-indigo-500/25 blur-3xl"
         />
         <div className="relative flex items-center gap-3.5">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#3B5BFD] to-violet-500 text-xl font-black text-white ring-2 ring-white/25">
-            {teacher.photo_url ? (
-              /* eslint-disable-next-line @next/next/no-img-element */
-              <img
-                src={teacher.photo_url}
-                alt={teacher.full_name}
-                className="h-full w-full object-cover"
+          <div className="relative shrink-0">
+            <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 text-xl font-black text-white ring-2 ring-white/30">
+              {teacher.photo_url ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={teacher.photo_url}
+                  alt={teacher.full_name}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                initials
+              )}
+            </div>
+            <label
+              title="Update profile photo"
+              aria-label="Update profile photo"
+              className="absolute -bottom-0.5 -right-0.5 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-[#0F172A] bg-indigo-600 text-white shadow-md transition hover:bg-indigo-500 active:scale-95"
+            >
+              {avatarUploading ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Camera className="h-3.5 w-3.5" />
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                disabled={avatarUploading}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handleSelfPhotoUpload(f);
+                  e.target.value = "";
+                }}
               />
-            ) : (
-              initials
-            )}
+            </label>
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-extrabold tracking-tight">
               {toTitleCase(teacher.full_name)}
             </h1>
@@ -290,6 +355,18 @@ export default function TeacherMorePage() {
             <p className="mt-0.5 font-mono text-[10px] font-bold text-indigo-300">
               {teacher.emp_code} · {toTitleCase(school.name)} ({session.name})
             </p>
+            {avatarMsg && (
+              <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-200">
+                <CheckCircle2 className="h-3 w-3" />
+                {avatarMsg}
+              </p>
+            )}
+            {avatarErr && (
+              <p className="mt-1 inline-flex items-center gap-1 rounded-full bg-rose-500/20 px-2 py-0.5 text-[10px] font-semibold text-rose-200">
+                <AlertCircle className="h-3 w-3" />
+                {avatarErr}
+              </p>
+            )}
           </div>
         </div>
 
@@ -558,9 +635,9 @@ export default function TeacherMorePage() {
                         )}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-xl border border-emerald-300/80 bg-emerald-100 text-[#16A34A] transition hover:bg-emerald-200 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-[#25D366]"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" />
+                        <WhatsAppIcon className="h-3.5 w-3.5" />
                       </a>
                     </div>
                   </div>

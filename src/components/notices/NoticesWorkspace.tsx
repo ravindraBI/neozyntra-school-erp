@@ -9,7 +9,6 @@ import {
   Copy,
   Edit3,
   Loader2,
-  MessageCircle,
   Pin,
   PinOff,
   Plus,
@@ -18,6 +17,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { SkeletonBar } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
@@ -417,9 +417,9 @@ export function NoticesWorkspace() {
                     href={buildWhatsAppUrl(null, formatCircularText(item))}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#15803D]"
                   >
-                    <MessageCircle className="h-3.5 w-3.5" />
+                    <WhatsAppIcon className="h-3.5 w-3.5" />
                     WhatsApp
                   </a>
                   {isAdmin && (

@@ -1,4 +1,5 @@
-import { Building2, Mail, MessageCircle, Phone, ShieldAlert } from "lucide-react";
+import { Building2, Mail, Phone, ShieldAlert } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { requireSubscriptionLockedUser } from "@/lib/auth/guards";
@@ -124,9 +125,9 @@ export default async function SubscriptionLockedPage() {
                   )}`}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#15803D]"
                 >
-                  <MessageCircle className="h-4 w-4" />
+                  <WhatsAppIcon className="h-4 w-4" />
                   <span>Renew on WhatsApp</span>
                 </a>
               )}

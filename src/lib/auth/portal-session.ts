@@ -75,6 +75,19 @@ export function verifyPortalPin(pin: string, storedHash: string | null): boolean
   }
 }
 
+export function hashPortalPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = crypto.scryptSync(password, salt, 64).toString("hex");
+  return `${salt}:${hash}`;
+}
+
+export function verifyPortalPassword(
+  password: string,
+  storedHash: string | null
+): boolean {
+  return verifyPortalPin(password, storedHash);
+}
+
 export function safeCompareStrings(a: string, b: string): boolean {
   const bufA = Buffer.from(a, "utf8");
   const bufB = Buffer.from(b, "utf8");

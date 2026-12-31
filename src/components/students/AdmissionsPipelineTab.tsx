@@ -7,7 +7,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Loader2,
-  MessageCircle,
   Plus,
   Printer,
   Search,
@@ -16,6 +15,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { SkeletonBar } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
@@ -465,10 +465,10 @@ export function AdmissionsPipelineTab() {
                               href={`https://wa.me/91${ten}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="text-emerald-600 hover:text-emerald-700"
+                              className="inline-flex items-center text-[#16A34A] transition hover:text-[#15803D] dark:text-[#25D366]"
                               title="WhatsApp"
                             >
-                              <MessageCircle className="h-3.5 w-3.5" />
+                              <WhatsAppIcon className="h-3.5 w-3.5" />
                             </a>
                           )}
                         </div>

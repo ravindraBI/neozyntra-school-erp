@@ -10,13 +10,13 @@ import {
   ChevronUp,
   Loader2,
   Lock,
-  MessageCircle,
   Save,
   Search,
   Share2,
   Unlock,
   Users,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { HindiAttendanceReportModal } from "@/components/attendance/HindiAttendanceReportModal";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { submitWithOfflineQueue } from "@/lib/syncEngine";
@@ -895,7 +895,7 @@ export function StudentAttendanceTab({
         <section className="rounded-2xl border border-rose-200 bg-rose-50/70 p-4 sm:p-5">
           <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-2">
-              <MessageCircle className="h-4 w-4 text-rose-600" />
+              <WhatsAppIcon className="h-4 w-4 text-[#16A34A] dark:text-[#25D366]" />
               <h2 className="text-sm font-semibold text-rose-900">
                 Absentee WhatsApp Alerts ({savedAbsentees.length} saved)
               </h2>
@@ -947,12 +947,12 @@ export function StudentAttendanceTab({
                       type="button"
                       disabled={!canWrite || !validPhone || isNotifying}
                       onClick={() => void handleSendWhatsAppAlert(st)}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#16A34A] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#15803D] disabled:cursor-not-allowed disabled:opacity-50"
                     >
                       {isNotifying ? (
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       ) : (
-                        <MessageCircle className="h-3.5 w-3.5" />
+                        <WhatsAppIcon className="h-3.5 w-3.5" />
                       )}
                       <span>
                         {st.whatsapp_notified_at

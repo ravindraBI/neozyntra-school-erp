@@ -8,14 +8,15 @@ import {
   Edit3,
   Home,
   IndianRupee,
+  KeyRound,
   Loader2,
-  MessageCircle,
   Phone,
   Plus,
   Search,
   Users,
   X,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import {
   InlineErrorState,
@@ -64,6 +65,43 @@ export function ParentsDirectory() {
     notes: "",
   });
   const [isSaving, setIsSaving] = useState(false);
+  const [isResettingPwd, setIsResettingPwd] = useState(false);
+
+  async function handleResetParentPassword() {
+    if (!editing) return;
+    if (
+      !window.confirm(
+        `Reset Parent Portal password for ${editing.father_name} (${editing.family_code})?\n\nThey will be able to create a fresh password on /portal/login using their child's first name.`
+      )
+    ) {
+      return;
+    }
+    setIsResettingPwd(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch(
+        `/api/school/parents/${editing.id}/reset-password`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        }
+      );
+      const json = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(json.error || "Failed to reset parent password.");
+        return;
+      }
+      setNotice(json.message || "Parent portal password reset successfully.");
+      setEditing(null);
+    } finally {
+      setIsResettingPwd(false);
+    }
+  }
 
   const loadFamilies = useCallback(async () => {
     setIsLoading(true);
@@ -500,9 +538,9 @@ export function ParentsDirectory() {
                             target="_blank"
                             rel="noreferrer"
                             title="Message on WhatsApp"
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-500/10 text-emerald-700 transition-colors hover:bg-emerald-500/20 dark:border-emerald-500/25 dark:text-emerald-400"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-300/80 bg-emerald-100 text-[#16A34A] transition-colors hover:bg-emerald-200 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-[#25D366] dark:hover:bg-emerald-500/30"
                           >
-                            <MessageCircle className="h-3.5 w-3.5 stroke-[1.75]" />
+                            <WhatsAppIcon className="h-3.5 w-3.5" />
                           </a>
                           {isAdmin && (
                             <button
@@ -681,22 +719,38 @@ export function ParentsDirectory() {
               </label>
             </div>
 
-            <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
               <button
                 type="button"
-                onClick={() => setEditing(null)}
-                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                disabled={isResettingPwd || isSaving}
+                onClick={() => void handleResetParentPassword()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-800 hover:bg-amber-100 disabled:opacity-60"
               >
-                Cancel
+                {isResettingPwd ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <KeyRound className="h-3.5 w-3.5" />
+                )}
+                Reset Parent Password
               </button>
-              <button
-                type="submit"
-                disabled={isSaving}
-                className="nz-accent-btn inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60"
-              >
-                {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Save Guardian Info
-              </button>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="nz-accent-btn inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold disabled:opacity-60"
+                >
+                  {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Save Guardian Info
+                </button>
+              </div>
             </div>
           </form>
         </div>

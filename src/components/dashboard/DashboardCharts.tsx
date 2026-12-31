@@ -94,8 +94,8 @@ export function DashboardCharts({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <div className="flex items-center gap-2">
-              <span className="nz-icon-well flex h-7 w-7 items-center justify-center rounded-lg border border-indigo-200/70 bg-indigo-50 text-indigo-600 dark:border-indigo-500/25 dark:bg-indigo-500/15 dark:text-indigo-400">
-                <TrendingUp className="h-4 w-4 stroke-[1.9]" />
+              <span className="nz-icon-well flex h-7 w-7 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-100 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/20 dark:text-indigo-300">
+                <TrendingUp className="h-4 w-4 stroke-[2]" />
               </span>
               <h2 className="text-sm font-semibold text-[#171717] dark:text-[#F5F5F5]">
                 Fee Collection Trend
@@ -153,11 +153,11 @@ export function DashboardCharts({
               </div>
             </div>
           ) : !hasFeeActivity ? (
-            <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/70 px-4 text-center">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] text-[#171717] shadow-[var(--shadow-card)] dark:text-[#F5F5F5]">
-                <IndianRupee className="h-5 w-5 stroke-[1.75]" />
+            <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50/70 px-4 text-center dark:border-zinc-700 dark:bg-[#1A1A1A]">
+              <span className="nz-icon-well flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200/80 bg-emerald-100 text-emerald-700 shadow-xs dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300">
+                <IndianRupee className="h-5 w-5 stroke-[2]" />
               </span>
-              <p className="mt-3 text-sm font-bold text-slate-800">
+              <p className="mt-3 text-sm font-bold text-slate-800 dark:text-white">
                 No fee collections in the last 7 days
               </p>
               <Link

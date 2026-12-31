@@ -12,6 +12,7 @@ import {
   FileText,
   Loader2,
 } from "lucide-react";
+import { SelfAttendanceCard } from "@/components/teacher/SelfAttendanceCard";
 import { getTodayIstString } from "@/lib/attendance/format";
 import { formatTime12h } from "@/types/sprint4c";
 import type { TeacherHomeResponse } from "@/types/teacher-app";
@@ -126,6 +127,9 @@ export default function TeacherHomePage() {
           {error instanceof Error ? error.message : "Failed to load dashboard."}
         </div>
       )}
+
+      {/* Geofenced Teacher Self-Attendance Widget */}
+      <SelfAttendanceCard />
 
       {/* Daily Progress Ring Card */}
       <section className="erp-card flex items-center gap-4 rounded-3xl p-4 sm:p-5">

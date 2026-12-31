@@ -126,8 +126,8 @@ export function ExamsWorkspace({
               onClick={() => selectTab(tab.key)}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-sm ${
                 active
-                  ? "bg-[#0F172A] text-white shadow-xs"
-                  : "bg-white text-slate-600 ring-1 ring-inset ring-slate-200 hover:bg-slate-50 hover:text-slate-900"
+                  ? "nz-accent-btn shadow-xs"
+                  : "bg-white text-slate-700 ring-1 ring-inset ring-slate-300 hover:bg-slate-100 hover:text-slate-900 dark:bg-[#1A1A1A] dark:text-zinc-200 dark:ring-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white"
               }`}
             >
               <Icon className="h-4 w-4" />

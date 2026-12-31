@@ -12,8 +12,6 @@ import {
   Menu,
   Moon,
   Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Search,
   Settings,
@@ -41,12 +39,7 @@ function compactSessionLabel(name: string): string {
 export function Topbar({ onOpenMobileMenu, onOpenSearch }: TopbarProps) {
   const { school, sessions, activeSessionId, setActiveSessionId, profile } =
     useSchoolContext();
-  const {
-    resolvedTheme,
-    toggleLightDark,
-    sidebarCollapsed,
-    toggleSidebarCollapsed,
-  } = useTheme();
+  const { resolvedTheme, toggleLightDark } = useTheme();
 
   const [quickOpen, setQuickOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -86,7 +79,7 @@ export function Topbar({ onOpenMobileMenu, onOpenSearch }: TopbarProps) {
             label: "New Admission",
             href: "/dashboard/admissions",
             icon: UserPlus,
-            tint: "bg-emerald-50 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-400",
+            tint: "border border-emerald-200/80 bg-emerald-100 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300",
           },
         ]
       : []),
@@ -96,7 +89,7 @@ export function Topbar({ onOpenMobileMenu, onOpenSearch }: TopbarProps) {
             label: "Collect Fee",
             href: "/dashboard/fees",
             icon: IndianRupee,
-            tint: "bg-teal-50 text-teal-600 dark:bg-teal-500/15 dark:text-teal-400",
+            tint: "border border-teal-200/80 bg-teal-100 text-teal-700 dark:border-teal-500/30 dark:bg-teal-500/20 dark:text-teal-300",
           },
         ]
       : []),
@@ -106,7 +99,7 @@ export function Topbar({ onOpenMobileMenu, onOpenSearch }: TopbarProps) {
             label: "Mark Attendance",
             href: "/dashboard/attendance",
             icon: ClipboardCheck,
-            tint: "bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400",
+            tint: "border border-indigo-200/80 bg-indigo-100 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/20 dark:text-indigo-300",
           },
         ]
       : []),
@@ -116,13 +109,13 @@ export function Topbar({ onOpenMobileMenu, onOpenSearch }: TopbarProps) {
             label: "Create Exam",
             href: "/dashboard/exams",
             icon: Award,
-            tint: "bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-400",
+            tint: "border border-violet-200/80 bg-violet-100 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/20 dark:text-violet-300",
           },
           {
             label: "Add Teacher",
             href: "/dashboard/teachers",
             icon: Users,
-            tint: "bg-blue-50 text-blue-600 dark:bg-blue-500/15 dark:text-blue-400",
+            tint: "border border-blue-200/80 bg-blue-100 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/20 dark:text-blue-300",
           },
         ]
       : []),
@@ -133,39 +126,15 @@ export function Topbar({ onOpenMobileMenu, onOpenSearch }: TopbarProps) {
       data-app-topbar="true"
       className="sticky top-0 z-20 flex h-14 shrink-0 items-center justify-between gap-2 border-b border-[var(--border)] bg-white/95 px-3 shadow-[0_1px_3px_rgba(15,23,42,0.04)] backdrop-blur-md transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] dark:border-[#262626] dark:bg-[#121212]/95 dark:shadow-[0_1px_2px_rgba(0,0,0,0.45)] print:hidden sm:h-16 sm:gap-3 sm:px-6"
     >
-      {/* Left: Mobile Menu + Desktop Sidebar Collapse Toggle + Session Switcher */}
+      {/* Left: Mobile Menu + Session Switcher */}
       <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Open navigation menu"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-white text-[#0F172A] shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[background-color,border-color,transform] duration-150 hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] active:scale-[0.985] dark:border-[#262626] dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:shadow-none dark:hover:border-[#3F3F46] dark:hover:bg-[#222222] lg:hidden"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-slate-300 bg-white text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[background-color,border-color,color,transform] duration-150 hover:border-slate-400 hover:bg-slate-100 hover:text-slate-900 active:scale-[0.985] dark:border-[#2C2C30] dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:shadow-none dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-white lg:hidden"
         >
           <Menu className="h-4 w-4" />
-        </button>
-
-        {/* Desktop Sidebar Hide / Show Toggle */}
-        <button
-          type="button"
-          onClick={toggleSidebarCollapsed}
-          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          aria-pressed={sidebarCollapsed}
-          title={
-            sidebarCollapsed
-              ? "Show Sidebar"
-              : "Hide Sidebar (Full-Width Workspace)"
-          }
-          className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg border shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-[background-color,border-color,color,transform] duration-150 active:scale-[0.985] lg:inline-flex ${
-            sidebarCollapsed
-              ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent-text)]"
-              : "border-[var(--border)] bg-white text-[#475569] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] hover:text-[#0F172A] dark:border-[#262626] dark:bg-[#1A1A1A] dark:text-[#A1A1AA] dark:shadow-none dark:hover:border-[#3F3F46] dark:hover:bg-[#222222] dark:hover:text-[#F5F5F5]"
-          }`}
-        >
-          {sidebarCollapsed ? (
-            <PanelLeftOpen className="h-4 w-4" />
-          ) : (
-            <PanelLeftClose className="h-4 w-4" />
-          )}
         </button>
 
         <div className="flex min-w-0 items-center gap-1.5">
@@ -198,7 +167,7 @@ export function Topbar({ onOpenMobileMenu, onOpenSearch }: TopbarProps) {
       <button
         type="button"
         onClick={onOpenSearch}
-        className="hidden h-9 max-w-md flex-1 items-center justify-between gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 text-xs text-[#475569] shadow-[inset_0_1px_1px_rgba(15,23,42,0.025)] transition-colors duration-150 hover:border-[var(--border-hover)] hover:bg-white md:flex dark:border-[#262626] dark:bg-[#1A1A1A] dark:text-[#A1A1AA] dark:shadow-none dark:hover:border-[#3F3F46] dark:hover:bg-[#202020]"
+        className="hidden h-9 max-w-md flex-1 items-center justify-between gap-3 rounded-lg border border-slate-300/90 bg-slate-50 px-3 text-xs text-slate-600 shadow-[inset_0_1px_1px_rgba(15,23,42,0.025)] transition-colors duration-150 hover:border-slate-400 hover:bg-slate-100 hover:text-slate-900 md:flex dark:border-[#2C2C30] dark:bg-[#1A1A1A] dark:text-[#A1A1AA] dark:shadow-none dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-white"
       >
         <span className="flex items-center gap-2 truncate">
           <Search className="h-3.5 w-3.5 shrink-0 text-[#64748B] dark:text-[#71717A]" />
@@ -283,7 +252,7 @@ export function Topbar({ onOpenMobileMenu, onOpenSearch }: TopbarProps) {
           </div>
         )}
 
-        {/* User Avatar Dropdown (Logout, Fullscreen Focus Sidebar Toggle, Theme Studio, Settings, About ERP) */}
+        {/* User Avatar Dropdown (Logout, Theme Studio, Settings, About ERP) */}
         <div className="relative" ref={profileRef}>
           <button
             type="button"
@@ -338,29 +307,10 @@ export function Topbar({ onOpenMobileMenu, onOpenSearch }: TopbarProps) {
                 <button
                   type="button"
                   onClick={() => {
-                    toggleSidebarCollapsed();
-                    setProfileOpen(false);
-                  }}
-                  className="hidden w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#0F172A] transition-colors duration-150 hover:bg-[#F1F5F9] dark:text-[#F5F5F5] dark:hover:bg-[#262626] lg:flex"
-                >
-                  {sidebarCollapsed ? (
-                    <PanelLeftOpen className="h-4 w-4 text-[var(--accent-text)]" />
-                  ) : (
-                    <PanelLeftClose className="h-4 w-4 text-[#475569] dark:text-[#A1A1AA]" />
-                  )}
-                  <span>
-                    {sidebarCollapsed
-                      ? "Show Sidebar"
-                      : "Hide Sidebar / Fullscreen Focus"}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
                     toggleLightDark();
                     setProfileOpen(false);
                   }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-[#0F172A] transition-colors duration-150 hover:bg-[#F1F5F9] dark:text-[#F5F5F5] dark:hover:bg-[#262626]"
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-medium text-slate-800 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 dark:text-[#F5F5F5] dark:hover:bg-zinc-800 dark:hover:text-white"
                 >
                   {resolvedTheme === "dark" ? (
                     <Sun className="h-4 w-4 text-amber-400" />

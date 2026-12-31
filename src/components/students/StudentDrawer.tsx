@@ -18,7 +18,6 @@ import {
   HeartPulse,
   IndianRupee,
   Loader2,
-  MessageCircle,
   Pencil,
   Save,
   ShieldCheck,
@@ -26,6 +25,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { formatINR } from "@/lib/fees/calc";
 import { compressImageFile } from "@/lib/utils/compress-image";
@@ -530,9 +530,9 @@ export function StudentDrawer({
                     href={waHref}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/25 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 hover:bg-emerald-500/35"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#15803D]"
                   >
-                    <MessageCircle className="h-3 w-3" />
+                    <WhatsAppIcon className="h-3.5 w-3.5" />
                     <span>WhatsApp Parent</span>
                   </a>
                 )}

@@ -6,9 +6,9 @@ import {
   AlertCircle,
   ArrowLeft,
   Loader2,
-  MessageCircle,
   Printer,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { QrCodeBadge } from "@/components/id-cards/QrCodeBadge";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { toTitleCase } from "@/lib/format/text";
@@ -165,9 +165,9 @@ export function PrintableNoticeView({ id }: { id: string }) {
             href={buildWhatsAppUrl(null, whatsappText)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#15803D]"
           >
-            <MessageCircle className="h-3.5 w-3.5" /> Share on WhatsApp
+            <WhatsAppIcon className="h-3.5 w-3.5" /> Share on WhatsApp
           </a>
           <button
             type="button"

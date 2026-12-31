@@ -10,10 +10,10 @@ import {
   ChevronRight,
   IndianRupee,
   Loader2,
-  MessageCircle,
   Pin,
   UserCheck,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { usePortalContext } from "@/components/portal/PortalShell";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { formatINR } from "@/lib/fees/calc";
@@ -356,9 +356,9 @@ export default function PortalHomePage() {
           href={waHref}
           target="_blank"
           rel="noreferrer"
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-emerald-600 px-4 py-3 text-xs font-extrabold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-emerald-700 active:scale-[0.99]"
+          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#16A34A] px-4 py-3 text-xs font-extrabold text-white shadow-lg shadow-emerald-600/25 transition hover:bg-[#15803D] active:scale-[0.99]"
         >
-          <MessageCircle className="h-4 w-4" />
+          <WhatsAppIcon className="h-4 w-4" />
           WhatsApp School Office
         </a>
       )}

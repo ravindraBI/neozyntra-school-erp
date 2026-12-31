@@ -11,11 +11,11 @@ import {
   Download,
   ExternalLink,
   IndianRupee,
-  MessageCircle,
   ShieldCheck,
   Smartphone,
   Sparkles,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { getPublicPlatformSettings } from "@/lib/super-admin/platform-settings";
 import {
   DEFAULT_APK_DOWNLOAD_URL,
@@ -189,9 +189,9 @@ export default async function DownloadPage() {
                       )}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center justify-center gap-2 rounded-2xl border border-emerald-400/30 bg-emerald-500/15 px-5 py-3.5 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                      className="inline-flex items-center justify-center gap-2 rounded-2xl bg-[#16A34A] px-5 py-3.5 text-sm font-semibold text-white shadow-sm transition hover:bg-[#15803D]"
                     >
-                      <MessageCircle className="h-4 w-4" />
+                      <WhatsAppIcon className="h-4 w-4" />
                       <span>Install Help</span>
                     </a>
                   )}

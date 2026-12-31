@@ -10,7 +10,6 @@ import {
   FileText,
   IndianRupee,
   Loader2,
-  MessageCircle,
   Printer,
   Search,
   Sparkles,
@@ -18,6 +17,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { TableSkeletonRows } from "@/components/ui/AsyncStates";
@@ -858,9 +858,9 @@ export function FamilyLedgerTab({
                               target="_blank"
                               rel="noreferrer"
                               title="Send WhatsApp Fee Reminder"
-                              className="rounded-lg bg-emerald-600 p-1.5 text-white hover:bg-emerald-700"
+                              className="inline-flex items-center justify-center rounded-lg bg-[#16A34A] p-1.5 text-white transition hover:bg-[#15803D]"
                             >
-                              <MessageCircle className="h-3.5 w-3.5" />
+                              <WhatsAppIcon className="h-3.5 w-3.5" />
                             </a>
                           )}
                         </div>
@@ -970,9 +970,9 @@ export function FamilyLedgerTab({
                       })}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#16A34A] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#15803D]"
                     >
-                      <MessageCircle className="h-4 w-4" />
+                      <WhatsAppIcon className="h-4 w-4" />
                       Share on WhatsApp
                     </a>
                     <button

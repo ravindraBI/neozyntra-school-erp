@@ -268,9 +268,9 @@ export function DashboardHome() {
           {canAttendance && (
             <Link
               href="/dashboard/attendance"
-              className="ui-press inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
+              className="ui-press inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-[var(--shadow-card)] hover:border-slate-400 hover:bg-slate-100 hover:text-slate-900 dark:border-[#2C2C30] dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-white"
             >
-              <ClipboardCheck className="h-3.5 w-3.5 stroke-[1.75] text-[#52525B] dark:text-[#A1A1AA]" />
+              <ClipboardCheck className="h-3.5 w-3.5 stroke-[2] text-indigo-700 dark:text-indigo-300" />
               Mark Attendance
             </Link>
           )}
@@ -316,7 +316,7 @@ export function DashboardHome() {
               <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
                 Students
               </span>
-              <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-indigo-200/70 bg-indigo-50 text-indigo-600 dark:border-indigo-500/25 dark:bg-indigo-500/15 dark:text-indigo-400">
+              <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-100 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/20 dark:text-indigo-300">
                 <GraduationCap className="h-4 w-4 stroke-[2]" />
               </span>
             </div>
@@ -369,7 +369,7 @@ export function DashboardHome() {
               <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
                 Pending Fees
               </span>
-              <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-200/70 bg-rose-50 text-rose-600 dark:border-rose-500/25 dark:bg-rose-500/15 dark:text-rose-400">
+              <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-200/80 bg-rose-100 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/20 dark:text-rose-300">
                 <AlertTriangle className="h-4 w-4 stroke-[2]" />
               </span>
             </div>
@@ -433,7 +433,7 @@ export function DashboardHome() {
               <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
                 Today&apos;s Fees
               </span>
-              <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200/70 bg-emerald-50 text-emerald-600 dark:border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-400">
+              <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200/80 bg-emerald-100 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300">
                 <IndianRupee className="h-4 w-4 stroke-[2]" />
               </span>
             </div>
@@ -493,7 +493,7 @@ export function DashboardHome() {
               <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
                 Attendance
               </span>
-              <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-200/70 bg-sky-50 text-sky-600 dark:border-sky-500/25 dark:bg-sky-500/15 dark:text-sky-400">
+              <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-sky-200/80 bg-sky-100 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/20 dark:text-sky-300">
                 <ClipboardCheck className="h-4 w-4 stroke-[2]" />
               </span>
             </div>
@@ -561,8 +561,8 @@ export function DashboardHome() {
                 : "Active faculty"}
             </p>
           </div>
-          <span className="nz-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-200/70 bg-violet-50 text-violet-600 dark:border-violet-500/25 dark:bg-violet-500/15 dark:text-violet-400">
-            <Users className="h-5 w-5 stroke-[1.85]" />
+          <span className="nz-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-violet-200/80 bg-violet-100 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/20 dark:text-violet-300">
+            <Users className="h-5 w-5 stroke-[2]" />
           </span>
         </Link>
 
@@ -601,8 +601,8 @@ export function DashboardHome() {
               )}
             </p>
           </div>
-          <span className="nz-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-teal-200/70 bg-teal-50 text-teal-600 dark:border-teal-500/25 dark:bg-teal-500/15 dark:text-teal-400">
-            <UserCheck className="h-5 w-5 stroke-[1.85]" />
+          <span className="nz-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-teal-200/80 bg-teal-100 text-teal-700 dark:border-teal-500/30 dark:bg-teal-500/20 dark:text-teal-300">
+            <UserCheck className="h-5 w-5 stroke-[2]" />
           </span>
         </Link>
 
@@ -630,8 +630,8 @@ export function DashboardHome() {
                 : "Active sections"}
             </p>
           </div>
-          <span className="nz-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-200/70 bg-blue-50 text-blue-600 dark:border-blue-500/25 dark:bg-blue-500/15 dark:text-blue-400">
-            <Layers className="h-5 w-5 stroke-[1.85]" />
+          <span className="nz-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-blue-200/80 bg-blue-100 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/20 dark:text-blue-300">
+            <Layers className="h-5 w-5 stroke-[2]" />
           </span>
         </Link>
 
@@ -663,8 +663,8 @@ export function DashboardHome() {
               )}
             </p>
           </div>
-          <span className="nz-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-200/70 bg-amber-50 text-amber-600 dark:border-amber-500/25 dark:bg-amber-500/15 dark:text-amber-400">
-            <UserMinus className="h-5 w-5 stroke-[1.85]" />
+          <span className="nz-icon-well flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-amber-200/80 bg-amber-100 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/20 dark:text-amber-300">
+            <UserMinus className="h-5 w-5 stroke-[2]" />
           </span>
         </Link>
       </section>
@@ -746,8 +746,8 @@ export function DashboardHome() {
       {/* Exams Compact Bar */}
       <section className="flex flex-col gap-3 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-5 py-3.5 shadow-[var(--shadow-card)] sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3">
-          <span className="nz-icon-well flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet-200/70 bg-violet-50 text-violet-600 dark:border-violet-500/25 dark:bg-violet-500/15 dark:text-violet-400">
-            <Award className="h-4 w-4 stroke-[1.9]" />
+          <span className="nz-icon-well flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-violet-200/80 bg-violet-100 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/20 dark:text-violet-300">
+            <Award className="h-4 w-4 stroke-[2]" />
           </span>
           <div>
             <p className="text-xs font-semibold text-[#171717] dark:text-[#F5F5F5]">
@@ -917,13 +917,13 @@ export function DashboardHome() {
               <div className="mt-3 flex gap-2 border-t border-[var(--border)] pt-3">
                 <Link
                   href="/dashboard/settings"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 hover:text-slate-900 dark:border-[#2C2C30] dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:hover:bg-zinc-800 dark:hover:text-white"
                 >
                   <Settings className="h-3.5 w-3.5 stroke-[1.75]" /> Settings
                 </Link>
                 <Link
                   href="/dashboard/import"
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-1.5 text-xs font-semibold text-[#171717] hover:bg-[var(--surface-subtle)] dark:text-[#F5F5F5]"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 hover:text-slate-900 dark:border-[#2C2C30] dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:hover:bg-zinc-800 dark:hover:text-white"
                 >
                   <FileSpreadsheet className="h-3.5 w-3.5 stroke-[1.75]" /> Bulk Import
                 </Link>

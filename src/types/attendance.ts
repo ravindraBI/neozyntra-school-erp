@@ -163,6 +163,10 @@ export interface StaffAttendanceRow {
   status: StaffAttendanceStatus | null;
   check_in_time: string | null;
   remarks: string | null;
+  self_check_in_at?: string | null;
+  self_check_out_at?: string | null;
+  self_check_in_distance_m?: number | null;
+  self_check_out_distance_m?: number | null;
 }
 
 export interface StaffAttendanceSummary {

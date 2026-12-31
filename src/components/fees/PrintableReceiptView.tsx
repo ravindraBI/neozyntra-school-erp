@@ -6,9 +6,9 @@ import {
   AlertCircle,
   ArrowLeft,
   Loader2,
-  MessageCircle,
   Printer,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { QrCodeBadge } from "@/components/id-cards/QrCodeBadge";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { formatINR, roundCurrency } from "@/lib/fees/calc";
@@ -643,9 +643,9 @@ export function PrintableReceiptView({ receiptId }: { receiptId: string }) {
             })}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-emerald-700"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#15803D]"
           >
-            <MessageCircle className="h-4 w-4" />
+            <WhatsAppIcon className="h-4 w-4" />
             <span>Share on WhatsApp</span>
           </a>
 

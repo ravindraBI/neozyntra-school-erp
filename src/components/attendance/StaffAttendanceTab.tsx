@@ -6,6 +6,7 @@ import {
   CheckCheck,
   CheckCircle2,
   Loader2,
+  MapPin,
   Save,
   Users,
 } from "lucide-react";
@@ -53,6 +54,22 @@ interface StaffDraftState {
   status: StaffAttendanceStatus | null;
   check_in_time: string;
   remarks: string;
+}
+
+function formatIstTime(iso: string | null | undefined): string {
+  if (!iso) return "";
+  try {
+    return new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+      .format(new Date(iso))
+      .toUpperCase();
+  } catch {
+    return "";
+  }
 }
 
 export function StaffAttendanceTab() {
@@ -394,6 +411,20 @@ export function StaffAttendanceTab() {
                           ) : null}
                           {member.designation || "Faculty"}
                         </p>
+                        {member.self_check_in_at && (
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                              <MapPin className="h-2.5 w-2.5" />
+                              GPS Verified • {member.self_check_in_distance_m ?? 0}m
+                            </span>
+                            <span className="font-mono text-[10px] text-slate-500">
+                              IN {formatIstTime(member.self_check_in_at)}
+                              {member.self_check_out_at
+                                ? ` · OUT ${formatIstTime(member.self_check_out_at)}`
+                                : ""}
+                            </span>
+                          </div>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap gap-1.5">

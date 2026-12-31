@@ -47,7 +47,7 @@ export async function loadSchoolContextData(
   const settingsPromise = supabase
     .from("school_settings")
     .select(
-      "id, school_id, school_start_time, school_end_time, receipt_prefix, tc_prefix, tagline, principal_signature_url, school_stamp_url, ui_preferences, whatsapp_templates, fee_config, grading_scale, hall_ticket_config, udise_code, short_name, working_days, whatsapp_config, updated_at"
+      "id, school_id, school_start_time, school_end_time, receipt_prefix, tc_prefix, tagline, principal_signature_url, school_stamp_url, ui_preferences, whatsapp_templates, fee_config, grading_scale, hall_ticket_config, udise_code, short_name, working_days, campus_lat, campus_lng, attendance_radius_meters, whatsapp_config, updated_at"
     )
     .eq("school_id", school.id)
     .maybeSingle<SchoolSettingsRecord>();

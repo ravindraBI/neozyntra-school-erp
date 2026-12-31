@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import useSWR from "swr";
 import {
@@ -8,13 +8,17 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  Camera,
   CheckCircle2,
   Copy,
   FileText,
+  FileUp,
+  ImagePlus,
   Loader2,
   Plus,
   Printer,
   Save,
+  ScanText,
   Search,
   Sparkles,
   Trash2,
@@ -173,11 +177,18 @@ export function QuestionPaperStudio({
   const [draft, setDraft] = useState<BuilderDraft>(() => createDefaultDraft());
   const [examPreset, setExamPreset] = useState<string>("Unit Test");
   const [saving, setSaving] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanStatusText, setScanStatusText] = useState<string | null>(null);
+  const [scanMode, setScanMode] = useState<"replace" | "append">("replace");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
   const [loadedInitialEdit, setLoadedInitialEdit] = useState(false);
+
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
+  const photosInputRef = useRef<HTMLInputElement | null>(null);
+  const pdfInputRef = useRef<HTMLInputElement | null>(null);
 
   const listUrl = useMemo(() => {
     const sp = new URLSearchParams();
@@ -222,14 +233,153 @@ export function QuestionPaperStudio({
   const marksDiff = Math.round((assignedMarks - draft.max_marks) * 100) / 100;
   const marksMatched = Math.abs(marksDiff) < 0.001 && draft.max_marks > 0;
 
-  function openNewPaper() {
+  function openNewPaper(autoScrollScan = false) {
     setError(null);
     setToast(null);
     const next = createDefaultDraft(classes[0]?.id ?? "", subjects[0]?.id ?? "");
     setDraft(next);
     setExamPreset("Unit Test");
+    setScanMode("replace");
     setDirty(false);
     setView("builder");
+    if (autoScrollScan) {
+      window.setTimeout(() => {
+        document
+          .getElementById("ai-paper-scanner-card")
+          ?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 60);
+    }
+  }
+
+  async function handleAiExtractFiles(fileList: FileList | null, kind: "pdf" | "images") {
+    if (!fileList || fileList.length === 0) return;
+    setError(null);
+    setToast(null);
+
+    const files = Array.from(fileList);
+    if (kind === "pdf" && files.length > 1) {
+      setError("Please select only 1 PDF file at a time (up to 10MB).");
+      return;
+    }
+    if (kind === "images" && files.length > 4) {
+      setError("Please select up to 4 question paper photos at a time.");
+      return;
+    }
+    for (const f of files) {
+      if (f.size > 10 * 1024 * 1024) {
+        setError(`"${f.name}" exceeds the 10MB file size limit.`);
+        return;
+      }
+    }
+
+    setScanning(true);
+    setScanStatusText(
+      kind === "pdf"
+        ? `Reading PDF "${files[0].name}" with Gemini Vision AI...`
+        : `Scanning ${files.length} photo${files.length > 1 ? "s" : ""} (Hindi/English OCR)...`
+    );
+
+    try {
+      const fd = new FormData();
+      files.forEach((f, idx) => fd.append(`file_${idx}`, f));
+
+      const res = await fetch("/api/school/question-papers/extract", {
+        method: "POST",
+        body: fd,
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        extracted?: {
+          title?: string;
+          exam_name?: string;
+          duration_minutes?: number;
+          max_marks?: number;
+          instructions?: string;
+          sections?: QuestionPaperSection[];
+          question_count?: number;
+          extracted_total_marks?: number;
+        };
+        error?: string;
+      };
+
+      if (!res.ok || !json.extracted) {
+        setError(json.error || "Failed to extract questions from the uploaded file.");
+        return;
+      }
+
+      const ext = json.extracted;
+      const incomingSections: QuestionPaperSection[] = (ext.sections ?? []).map(
+        (s, si) => ({
+          id: s.id || generateLocalId(`ai_s${si}`),
+          title: s.title || `Section ${String.fromCharCode(65 + (si % 26))}`,
+          ...(s.instructions ? { instructions: s.instructions } : {}),
+          questions: (s.questions ?? []).map((q) => ({
+            ...q,
+            id: q.id || generateLocalId("ai_q"),
+            marks: Number(q.marks) || 0,
+            ...(q.type === "mcq"
+              ? {
+                  options: (Array.isArray(q.options) && q.options.length === 4
+                    ? [...q.options]
+                    : ["", "", "", ""]) as [string, string, string, string],
+                }
+              : {}),
+          })),
+        })
+      );
+
+      setDraft((prev) => {
+        const isDefaultEmpty =
+          prev.sections.length === 1 &&
+          prev.sections[0].questions.length === 1 &&
+          !prev.sections[0].questions[0].text.trim();
+        const shouldReplace = scanMode === "replace" || isDefaultEmpty;
+        const nextExamName =
+          shouldReplace && ext.exam_name ? ext.exam_name : prev.exam_name;
+
+        return {
+          ...prev,
+          title:
+            (shouldReplace || !prev.title.trim()) && ext.title
+              ? ext.title
+              : prev.title,
+          exam_name: nextExamName,
+          duration_minutes:
+            shouldReplace && ext.duration_minutes
+              ? ext.duration_minutes
+              : prev.duration_minutes,
+          max_marks:
+            shouldReplace && ext.max_marks ? ext.max_marks : prev.max_marks,
+          instructions:
+            (shouldReplace || !prev.instructions.trim()) && ext.instructions
+              ? ext.instructions
+              : prev.instructions,
+          sections: shouldReplace
+            ? incomingSections
+            : [...prev.sections, ...incomingSections],
+        };
+      });
+
+      if (ext.exam_name && scanMode === "replace") {
+        setExamPreset(
+          (EXAM_NAME_PRESETS as readonly string[]).includes(ext.exam_name)
+            ? ext.exam_name
+            : "Custom"
+        );
+      }
+
+      setDirty(true);
+      setToast(
+        `AI extracted ${ext.question_count ?? incomingSections.reduce((a, s) => a + s.questions.length, 0)} questions across ${incomingSections.length} section(s) (${formatMarksValue(ext.extracted_total_marks ?? 0)} marks). Review and save!`
+      );
+    } catch {
+      setError("Network error while scanning question paper. Please try again.");
+    } finally {
+      setScanning(false);
+      setScanStatusText(null);
+      if (cameraInputRef.current) cameraInputRef.current.value = "";
+      if (photosInputRef.current) photosInputRef.current.value = "";
+      if (pdfInputRef.current) pdfInputRef.current.value = "";
+    }
   }
 
   function openEditPaper(paper: QuestionPaperListItem) {
@@ -698,6 +848,127 @@ export function QuestionPaperStudio({
             )}
           </div>
         )}
+
+        {/* AI Question Paper Auto-Extractor Card */}
+        <section
+          id="ai-paper-scanner-card"
+          className="relative overflow-hidden rounded-2xl border border-indigo-200/90 bg-gradient-to-br from-indigo-50/90 via-violet-50/70 to-white p-4 shadow-xs dark:border-indigo-900/70 dark:from-indigo-950/40 dark:via-violet-950/30 dark:to-[#121212] sm:p-5"
+        >
+          {/* Hidden File Inputs */}
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={(e) => void handleAiExtractFiles(e.target.files, "images")}
+          />
+          <input
+            ref={photosInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            multiple
+            className="hidden"
+            onChange={(e) => void handleAiExtractFiles(e.target.files, "images")}
+          />
+          <input
+            ref={pdfInputRef}
+            type="file"
+            accept="application/pdf"
+            className="hidden"
+            onChange={(e) => void handleAiExtractFiles(e.target.files, "pdf")}
+          />
+
+          <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 text-white shadow-sm shadow-indigo-500/25">
+                {scanning ? (
+                  <Loader2 className="h-5 w-5 animate-spin" />
+                ) : (
+                  <ScanText className="h-5 w-5" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-sm font-extrabold text-slate-900 dark:text-white">
+                    Scan PDF / Photo (AI Auto-Fill)
+                  </h2>
+                  <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700 dark:bg-indigo-900/60 dark:text-indigo-300">
+                    Hindi &amp; English · Printed or Handwritten
+                  </span>
+                </div>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                  {scanning && scanStatusText
+                    ? scanStatusText
+                    : "Upload 1 PDF (up to 10MB) or 1–4 photos of an old/handwritten paper. Gemini Vision auto-fills sections, MCQs, OR choices & marks directly into the editor below."}
+                </p>
+                {draft.sections.some((s) => s.questions.some((q) => q.text.trim())) &&
+                  !scanning && (
+                    <div className="mt-2 inline-flex items-center gap-1 rounded-lg border border-indigo-200/80 bg-white/80 p-0.5 text-[10px] font-bold dark:border-indigo-800 dark:bg-slate-900/80">
+                      <button
+                        type="button"
+                        onClick={() => setScanMode("replace")}
+                        className={`rounded-md px-2 py-0.5 transition ${
+                          scanMode === "replace"
+                            ? "bg-indigo-600 text-white"
+                            : "text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        Replace Draft
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setScanMode("append")}
+                        className={`rounded-md px-2 py-0.5 transition ${
+                          scanMode === "append"
+                            ? "bg-indigo-600 text-white"
+                            : "text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        Append Sections
+                      </button>
+                    </div>
+                  )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={scanning}
+                onClick={() => cameraInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-indigo-700 disabled:opacity-60"
+              >
+                <Camera className="h-3.5 w-3.5" />
+                Take Photo
+              </button>
+              <button
+                type="button"
+                disabled={scanning}
+                onClick={() => photosInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-white px-3 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-50 disabled:opacity-60 dark:border-indigo-700 dark:bg-slate-900 dark:text-indigo-300"
+              >
+                <ImagePlus className="h-3.5 w-3.5" />
+                Upload Photos (1–4)
+              </button>
+              <button
+                type="button"
+                disabled={scanning}
+                onClick={() => pdfInputRef.current?.click()}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-violet-300 bg-white px-3 py-2 text-xs font-bold text-violet-700 transition hover:bg-violet-50 disabled:opacity-60 dark:border-violet-700 dark:bg-slate-900 dark:text-violet-300"
+              >
+                <FileUp className="h-3.5 w-3.5" />
+                Upload PDF
+              </button>
+            </div>
+          </div>
+
+          {scanning && (
+            <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-indigo-100 dark:bg-indigo-950">
+              <div className="h-full w-1/2 animate-pulse rounded-full bg-gradient-to-r from-indigo-500 via-violet-500 to-indigo-500" />
+            </div>
+          )}
+        </section>
 
         {/* Paper Header Setup */}
         <section className="erp-card space-y-4 rounded-2xl p-4 sm:p-5">
@@ -1273,14 +1544,24 @@ export function QuestionPaperStudio({
           </p>
         </div>
         {canCreate && (
-          <button
-            type="button"
-            onClick={openNewPaper}
-            className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold shadow-sm"
-          >
-            <Plus className="h-4 w-4" />
-            New Question Paper
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openNewPaper(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-300 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/50 dark:text-indigo-300"
+            >
+              <ScanText className="h-4 w-4" />
+              Scan PDF / Photo
+            </button>
+            <button
+              type="button"
+              onClick={() => openNewPaper(false)}
+              className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-bold shadow-sm"
+            >
+              <Plus className="h-4 w-4" />
+              New Question Paper
+            </button>
+          </div>
         )}
       </div>
 
@@ -1375,7 +1656,7 @@ export function QuestionPaperStudio({
           {canCreate && (
             <button
               type="button"
-              onClick={openNewPaper}
+              onClick={() => openNewPaper(false)}
               className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold"
             >
               <Plus className="h-4 w-4" />

@@ -503,31 +503,50 @@ export function TeachersView() {
                     key={teacher.id}
                     className="hover:bg-[var(--surface-muted)] lg:divide-x lg:divide-[var(--border)]/60"
                   >
-                    <td className="max-w-[240px] px-4 py-3 align-top">
-                      <p
-                        title={teacher.full_name}
-                        className="truncate font-semibold text-[#171717] dark:text-[#F5F5F5]"
-                      >
-                        {teacher.full_name}
-                      </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-md border border-[var(--border)] bg-[#171717] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white dark:bg-[#262626] dark:text-[#F5F5F5]">
-                          {teacher.emp_code}
-                        </span>
-                        <span className="truncate text-[11px] text-[#737373] dark:text-[#A1A1AA]">
-                          {teacher.designation}
-                        </span>
-                        {!teacher.is_active && (
-                          <span className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 text-[10px] font-semibold text-[#737373] dark:text-[#A1A1AA]">
-                            Inactive
-                          </span>
-                        )}
+                    <td className="max-w-[260px] px-4 py-3 align-top">
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-indigo-200/80 bg-indigo-100 text-xs font-bold text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/20 dark:text-indigo-300">
+                          {teacher.photo_url ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={teacher.photo_url}
+                              alt={teacher.full_name}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            (teacher.full_name || "T")
+                              .trim()
+                              .slice(0, 1)
+                              .toUpperCase()
+                          )}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p
+                            title={teacher.full_name}
+                            className="truncate font-semibold text-[#171717] dark:text-[#F5F5F5]"
+                          >
+                            {teacher.full_name}
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-md border border-[var(--border)] bg-[#171717] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white dark:bg-[#262626] dark:text-[#F5F5F5]">
+                              {teacher.emp_code}
+                            </span>
+                            <span className="truncate text-[11px] text-[#737373] dark:text-[#A1A1AA]">
+                              {teacher.designation}
+                            </span>
+                            {!teacher.is_active && (
+                              <span className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-1.5 py-0.5 text-[10px] font-semibold text-[#737373] dark:text-[#A1A1AA]">
+                                Inactive
+                              </span>
+                            )}
+                          </div>
+                          {teacher.specialization && (
+                            <p className="mt-0.5 truncate text-[10px] text-[#737373] dark:text-[#71717A]">
+                              {teacher.specialization}
+                            </p>
+                          )}
+                        </div>
                       </div>
-                      {teacher.specialization && (
-                        <p className="mt-0.5 truncate text-[10px] text-[#737373] dark:text-[#71717A]">
-                          {teacher.specialization}
-                        </p>
-                      )}
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-3 align-top">

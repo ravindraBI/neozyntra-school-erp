@@ -7,13 +7,13 @@ import {
   CalendarDays,
   CheckCircle2,
   Loader2,
-  MessageCircle,
   Plus,
   Trash2,
   UserRoundCheck,
   UserX,
   X,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { getTodayIstString } from "@/lib/attendance/format";
 import {
@@ -492,9 +492,9 @@ export function SubstitutesWorkspace({
                               onClick={() =>
                                 handleNotifyWhatsApp(slot.substitution!)
                               }
-                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#15803D]"
                             >
-                              <MessageCircle className="h-3.5 w-3.5" />
+                              <WhatsAppIcon className="h-3.5 w-3.5" />
                               <span>Notify Teacher on WhatsApp</span>
                             </button>
                             {isAdmin && (
@@ -596,9 +596,9 @@ export function SubstitutesWorkspace({
                       <button
                         type="button"
                         onClick={() => handleNotifyWhatsApp(sub)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#15803D]"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" />
+                        <WhatsAppIcon className="h-3.5 w-3.5" />
                         <span>WhatsApp</span>
                       </button>
                       {isAdmin && (

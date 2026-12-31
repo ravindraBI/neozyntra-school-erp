@@ -17,7 +17,6 @@ import {
   Lock,
   Mail,
   MapPin,
-  MessageCircle,
   Phone,
   ShieldAlert,
   ShieldCheck,
@@ -25,6 +24,7 @@ import {
   Sparkles,
   Wallet,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { formatShortDate, getPlanMeta } from "@/components/super-admin/helpers";
 import { toTitleCase } from "@/lib/format/text";
@@ -343,9 +343,9 @@ export function AboutErpView({
                 )}`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 font-semibold text-white shadow-sm hover:bg-emerald-700"
+                className="flex items-center justify-center gap-2 rounded-lg bg-[#16A34A] px-4 py-2.5 font-semibold text-white shadow-sm transition hover:bg-[#15803D]"
               >
-                <MessageCircle className="h-4 w-4 stroke-[1.75]" />
+                <WhatsAppIcon className="h-4 w-4" />
                 WhatsApp Support
               </a>
             )}

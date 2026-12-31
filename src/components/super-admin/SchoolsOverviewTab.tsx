@@ -8,7 +8,6 @@ import {
   GraduationCap,
   IndianRupee,
   KeyRound,
-  MessageCircle,
   Pencil,
   Plus,
   Power,
@@ -17,6 +16,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { toTitleCase } from "@/lib/format/text";
 import { normalizeWhatsAppDigits, type PlanCatalogItem } from "@/types/platform";
 import type {
@@ -586,9 +586,9 @@ export function SchoolsOverviewTab({
                                 target="_blank"
                                 rel="noreferrer"
                                 title="WhatsApp school admin"
-                                className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200 transition hover:bg-emerald-100 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-800"
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-xs font-bold text-white transition hover:bg-[#15803D]"
                               >
-                                <MessageCircle className="h-3.5 w-3.5" />
+                                <WhatsAppIcon className="h-3.5 w-3.5" />
                                 <span>WA</span>
                               </a>
                             )}
@@ -732,9 +732,9 @@ export function SchoolsOverviewTab({
                           href={waHref}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center justify-center gap-1 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"
+                          className="inline-flex items-center justify-center gap-1 rounded-xl bg-[#16A34A] px-3 py-2 text-xs font-bold text-white transition hover:bg-[#15803D]"
                         >
-                          <MessageCircle className="h-3.5 w-3.5" />
+                          <WhatsAppIcon className="h-3.5 w-3.5" />
                           WA
                         </a>
                       )}

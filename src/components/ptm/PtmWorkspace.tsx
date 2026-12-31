@@ -6,13 +6,13 @@ import {
   CalendarClock,
   CheckCircle2,
   Loader2,
-  MessageCircle,
   Plus,
   Search,
   Trash2,
   Users,
   X,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { SkeletonBar } from "@/components/ui/AsyncStates";
 import { formatShortDate } from "@/components/super-admin/helpers";
@@ -517,9 +517,9 @@ export function PtmWorkspace() {
                           target="_blank"
                           rel="noreferrer"
                           title="Message Parent on WhatsApp"
-                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-emerald-300/80 bg-emerald-100 text-[#16A34A] transition hover:bg-emerald-200 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-[#25D366]"
                         >
-                          <MessageCircle className="h-3.5 w-3.5" />
+                          <WhatsAppIcon className="h-3.5 w-3.5" />
                         </a>
                       )}
                     </div>
@@ -853,9 +853,9 @@ export function PtmWorkspace() {
                         target="_blank"
                         rel="noreferrer"
                         title="Send WhatsApp Slot Pass"
-                        className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 hover:bg-emerald-100"
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#15803D]"
                       >
-                        <MessageCircle className="h-3.5 w-3.5" />
+                        <WhatsAppIcon className="h-3.5 w-3.5" />
                         Slot Pass
                       </a>
                     </div>

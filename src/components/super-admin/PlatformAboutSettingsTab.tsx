@@ -6,7 +6,6 @@ import {
   Loader2,
   Mail,
   MapPin,
-  MessageCircle,
   Phone,
   Plus,
   Save,
@@ -14,6 +13,7 @@ import {
   Sparkles,
   Trash2,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import {
   DEFAULT_APK_DOWNLOAD_URL,
   DEFAULT_CHANGELOG,
@@ -495,11 +495,11 @@ export function PlatformAboutSettingsTab({
                 <div
                   className={`flex items-center justify-center gap-2 rounded-xl px-3 py-2 font-bold ${
                     previewWaDigits
-                      ? "bg-emerald-600 text-white"
+                      ? "bg-[#16A34A] text-white"
                       : "bg-slate-100 text-slate-400"
                   }`}
                 >
-                  <MessageCircle className="h-4 w-4" />
+                  <WhatsAppIcon className="h-4 w-4" />
                   {previewWaDigits
                     ? `WhatsApp: +${previewWaDigits}`
                     : "WhatsApp not set yet"}

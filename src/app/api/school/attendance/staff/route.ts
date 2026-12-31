@@ -81,7 +81,7 @@ export async function GET(request: Request) {
     );
   }
 
-  const [sessionRes, teachersRes, attRes] = await Promise.all([
+  const [sessionRes, teachersRes, attRes, selfAttRes] = await Promise.all([
     resolveSchoolSession(auth.supabase, schoolId, searchParams.get("sessionId")),
     auth.supabase
       .from("teachers")
@@ -112,6 +112,22 @@ export async function GET(request: Request) {
           remarks: string | null;
         }[]
       >(),
+    auth.supabase
+      .from("teacher_self_attendance")
+      .select(
+        "teacher_id, check_in_at, check_out_at, check_in_distance_m, check_out_distance_m"
+      )
+      .eq("school_id", schoolId)
+      .eq("attendance_date", attendanceDate)
+      .returns<
+        {
+          teacher_id: string;
+          check_in_at: string;
+          check_out_at: string | null;
+          check_in_distance_m: number;
+          check_out_distance_m: number | null;
+        }[]
+      >(),
   ]);
 
   if (sessionRes.error) {
@@ -133,9 +149,13 @@ export async function GET(request: Request) {
   const attByTeacher = new Map(
     (attRes.data ?? []).map((a) => [a.teacher_id, a])
   );
+  const selfByTeacher = new Map(
+    (selfAttRes.error ? [] : selfAttRes.data ?? []).map((s) => [s.teacher_id, s])
+  );
 
   const staff: StaffAttendanceRow[] = (teachersRes.data ?? []).map((t) => {
     const existing = attByTeacher.get(t.id);
+    const selfRow = selfByTeacher.get(t.id);
     return {
       attendance_id: existing?.id ?? null,
       teacher_id: t.id,
@@ -148,6 +168,10 @@ export async function GET(request: Request) {
         ? existing.check_in_time.slice(0, 5)
         : null,
       remarks: existing?.remarks ?? null,
+      self_check_in_at: selfRow?.check_in_at ?? null,
+      self_check_out_at: selfRow?.check_out_at ?? null,
+      self_check_in_distance_m: selfRow?.check_in_distance_m ?? null,
+      self_check_out_distance_m: selfRow?.check_out_distance_m ?? null,
     };
   });
 

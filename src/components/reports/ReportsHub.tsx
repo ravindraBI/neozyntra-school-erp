@@ -166,7 +166,8 @@ export function ReportsHub() {
       title: "Income & Expense Statement",
       desc: "Combines Fee Collections (Cash vs Online, minus Refunds) + account transactions with Net Surplus/Deficit.",
       icon: BarChart3,
-      color: "bg-teal-50 text-teal-600",
+      color:
+        "border-teal-200/80 bg-teal-100 text-teal-700 dark:border-teal-500/30 dark:bg-teal-500/20 dark:text-teal-300",
       disabled: isTeacher,
       isNew: true,
     },
@@ -175,7 +176,8 @@ export function ReportsHub() {
       title: "Complete Staff & Teachers Directory",
       desc: "Combined roster of Teachers and Office Staff (Admin, Accountant, Supervisor, Clerk) with roles & joining dates.",
       icon: Users,
-      color: "bg-blue-50 text-blue-600",
+      color:
+        "border-blue-200/80 bg-blue-100 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/20 dark:text-blue-300",
       disabled: false,
       isNew: true,
     },
@@ -184,7 +186,8 @@ export function ReportsHub() {
       title: "Admissions Pipeline & Enrollments",
       desc: "Filterable by stage & date range with Registration/Admission fees collected and conversion rate.",
       icon: UserPlus,
-      color: "bg-fuchsia-50 text-fuchsia-600",
+      color:
+        "border-fuchsia-200/80 bg-fuchsia-100 text-fuchsia-700 dark:border-fuchsia-500/30 dark:bg-fuchsia-500/20 dark:text-fuchsia-300",
       disabled: isTeacher,
       isNew: true,
     },
@@ -193,7 +196,8 @@ export function ReportsHub() {
       title: "Admin & Staff Audit Trail",
       desc: "Date-range and action filter over audit logs for Principal accountability (School Admin only).",
       icon: ScrollText,
-      color: "bg-orange-50 text-orange-600",
+      color:
+        "border-orange-200/80 bg-orange-100 text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/20 dark:text-orange-300",
       disabled: !isAdmin,
       isNew: true,
     },
@@ -202,7 +206,8 @@ export function ReportsHub() {
       title: "Students Master Register",
       desc: "Complete student list with class, roll no, parent phone, category & blood group.",
       icon: GraduationCap,
-      color: "bg-indigo-50 text-indigo-600",
+      color:
+        "border-indigo-200/80 bg-indigo-100 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/20 dark:text-indigo-300",
       disabled: false,
       isNew: false,
     },
@@ -211,7 +216,8 @@ export function ReportsHub() {
       title: "Fee Collection Register",
       desc: "All completed fee receipts in the selected date range with payment mode.",
       icon: IndianRupee,
-      color: "bg-emerald-50 text-emerald-600",
+      color:
+        "border-emerald-200/80 bg-emerald-100 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300",
       disabled: isTeacher,
       isNew: false,
     },
@@ -220,7 +226,8 @@ export function ReportsHub() {
       title: "Pending Fee Defaulters",
       desc: "Active students with unpaid/partial dues and pending billing periods.",
       icon: IndianRupee,
-      color: "bg-rose-50 text-rose-600",
+      color:
+        "border-rose-200/80 bg-rose-100 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/20 dark:text-rose-300",
       disabled: isTeacher,
       isNew: false,
     },
@@ -229,7 +236,8 @@ export function ReportsHub() {
       title: "Attendance Summary Report",
       desc: "Present, absent, late, half-day, leave counts & percentage per student.",
       icon: ClipboardCheck,
-      color: "bg-sky-50 text-sky-600",
+      color:
+        "border-sky-200/80 bg-sky-100 text-sky-700 dark:border-sky-500/30 dark:bg-sky-500/20 dark:text-sky-300",
       disabled: false,
       isNew: false,
     },
@@ -238,7 +246,8 @@ export function ReportsHub() {
       title: "Exam Marks Export",
       desc: "All entered theory, practical & total marks for the selected exam.",
       icon: Award,
-      color: "bg-amber-50 text-amber-600",
+      color:
+        "border-amber-200/80 bg-amber-100 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/20 dark:text-amber-300",
       disabled: !examId,
       isNew: false,
     },
@@ -247,7 +256,8 @@ export function ReportsHub() {
       title: "Daily Accounts Cashbook",
       desc: "Auto-synced fee receipts plus manual income/expense entries.",
       icon: Wallet,
-      color: "bg-violet-50 text-violet-600",
+      color:
+        "border-violet-200/80 bg-violet-100 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/20 dark:text-violet-300",
       disabled: isTeacher,
       isNew: false,
     },
@@ -256,7 +266,8 @@ export function ReportsHub() {
       title: "TC & Certificates Register",
       desc: "Issued Transfer, Bonafide & Character certificates with fee status.",
       icon: FileCheck2,
-      color: "bg-slate-100 text-slate-700",
+      color:
+        "border-slate-300 bg-slate-200/80 text-slate-800 dark:border-zinc-600 dark:bg-zinc-800 dark:text-zinc-200",
       disabled: false,
       isNew: false,
     },
@@ -387,9 +398,9 @@ export function ReportsHub() {
                 <div>
                   <div className="flex items-start justify-between gap-2">
                     <span
-                      className={`nz-icon-well flex h-9 w-9 items-center justify-center rounded-lg border border-[var(--border)] ${r.color}`}
+                      className={`nz-icon-well flex h-9 w-9 items-center justify-center rounded-lg border ${r.color}`}
                     >
-                      <Icon className="h-4 w-4 stroke-[1.9]" />
+                      <Icon className="h-4 w-4 stroke-[2]" />
                     </span>
                     {r.isNew && (
                       <span className="rounded-md border border-[var(--border)] bg-[var(--surface-muted)] px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.04em] text-[#52525B] dark:text-[#A1A1AA]">
@@ -409,7 +420,7 @@ export function ReportsHub() {
                     type="button"
                     disabled={r.disabled || pBusy}
                     onClick={() => void previewReport(r.key, r.title)}
-                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3 py-2 text-xs font-semibold text-[#171717] hover:bg-[var(--surface-muted)] disabled:cursor-not-allowed disabled:opacity-40 dark:text-[#F5F5F5]"
+                    className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:border-slate-400 hover:bg-slate-100 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-40 dark:border-[#2C2C30] dark:bg-[#1A1A1A] dark:text-[#F5F5F5] dark:hover:border-zinc-600 dark:hover:bg-zinc-800 dark:hover:text-white"
                   >
                     {pBusy ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -441,39 +452,39 @@ export function ReportsHub() {
         <div className="grid gap-3 sm:grid-cols-3">
           <Link
             href="/dashboard/exams?tab=reports"
-            className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
+            className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-xs font-semibold text-slate-900 shadow-[var(--shadow-card)] transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 dark:border-[#262626] dark:bg-[#121212] dark:text-[#F5F5F5] dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white"
           >
             <span className="inline-flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-                <Award className="h-4 w-4 stroke-[1.75]" />
+              <span className="nz-icon-well flex h-8 w-8 items-center justify-center rounded-lg border border-amber-200/80 bg-amber-100 text-amber-700 dark:border-amber-500/30 dark:bg-amber-500/20 dark:text-amber-300">
+                <Award className="h-4 w-4 stroke-[2]" />
               </span>
               Printable Hall Tickets &amp; Report Cards
             </span>
-            <ArrowRight className="h-4 w-4 text-[#737373]" />
+            <ArrowRight className="h-4 w-4 text-slate-500 dark:text-zinc-400" />
           </Link>
           <Link
             href="/dashboard/id-cards"
-            className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
+            className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-xs font-semibold text-slate-900 shadow-[var(--shadow-card)] transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 dark:border-[#262626] dark:bg-[#121212] dark:text-[#F5F5F5] dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white"
           >
             <span className="inline-flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-                <IdCard className="h-4 w-4 stroke-[1.75]" />
+              <span className="nz-icon-well flex h-8 w-8 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-100 text-indigo-700 dark:border-indigo-500/30 dark:bg-indigo-500/20 dark:text-indigo-300">
+                <IdCard className="h-4 w-4 stroke-[2]" />
               </span>
               WYSIWYG ID Card Studio
             </span>
-            <ArrowRight className="h-4 w-4 text-[#737373]" />
+            <ArrowRight className="h-4 w-4 text-slate-500 dark:text-zinc-400" />
           </Link>
           <Link
             href="/dashboard/tc"
-            className="flex items-center justify-between rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4 text-xs font-semibold text-[#171717] shadow-[var(--shadow-card)] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
+            className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-xs font-semibold text-slate-900 shadow-[var(--shadow-card)] transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 dark:border-[#262626] dark:bg-[#121212] dark:text-[#F5F5F5] dark:hover:border-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-white"
           >
             <span className="inline-flex items-center gap-2.5">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface-muted)] text-[#52525B] dark:text-[#A1A1AA]">
-                <FileCheck2 className="h-4 w-4 stroke-[1.75]" />
+              <span className="nz-icon-well flex h-8 w-8 items-center justify-center rounded-lg border border-emerald-200/80 bg-emerald-100 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300">
+                <FileCheck2 className="h-4 w-4 stroke-[2]" />
               </span>
               TC, Bonafide &amp; Character Print
             </span>
-            <ArrowRight className="h-4 w-4 text-[#737373]" />
+            <ArrowRight className="h-4 w-4 text-slate-500 dark:text-zinc-400" />
           </Link>
         </div>
       </div>

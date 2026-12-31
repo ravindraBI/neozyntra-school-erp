@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentType } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -12,9 +12,10 @@ import {
   KeyRound,
   Layers,
   Loader2,
-  MessageCircle,
+  MapPin,
   Monitor,
   Moon,
+  Navigation,
   Palette,
   PanelLeft,
   Plus,
@@ -29,7 +30,9 @@ import {
   Trash2,
   Type,
   Upload,
+  ExternalLink,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { useTheme } from "@/components/theme/ThemeProvider";
@@ -140,6 +143,20 @@ export function SchoolSettingsView({
   const [endTime, setEndTime] = useState(
     formatTimeInput(settings?.school_end_time ?? "14:00:00")
   );
+  const [campusLat, setCampusLat] = useState(
+    settings?.campus_lat !== null && settings?.campus_lat !== undefined
+      ? String(settings.campus_lat)
+      : ""
+  );
+  const [campusLng, setCampusLng] = useState(
+    settings?.campus_lng !== null && settings?.campus_lng !== undefined
+      ? String(settings.campus_lng)
+      : ""
+  );
+  const [attendanceRadius, setAttendanceRadius] = useState(
+    String(settings?.attendance_radius_meters ?? 150)
+  );
+  const [detectingGps, setDetectingGps] = useState(false);
   const [signatureUrl, setSignatureUrl] = useState(
     settings?.principal_signature_url ?? ""
   );
@@ -390,6 +407,71 @@ export function SchoolSettingsView({
     }
   }
 
+  function handleDetectCampusLocation() {
+    if (typeof navigator === "undefined" || !navigator.geolocation) {
+      setNotice({
+        tone: "error",
+        message: "Geolocation is not supported in this browser.",
+      });
+      return;
+    }
+    setDetectingGps(true);
+    setNotice(null);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setCampusLat(String(Math.round(pos.coords.latitude * 1e6) / 1e6));
+        setCampusLng(String(Math.round(pos.coords.longitude * 1e6) / 1e6));
+        setNotice({
+          tone: "success",
+          message: `GPS location captured (accuracy ±${Math.round(
+            pos.coords.accuracy
+          )}m). Verify on Google Maps and click Save Campus Location.`,
+        });
+        setDetectingGps(false);
+      },
+      (err) => {
+        setNotice({
+          tone: "error",
+          message:
+            err.code === 1
+              ? "Location permission denied. Allow location access or paste coordinates from Google Maps."
+              : "Could not detect GPS location. You can paste Latitude & Longitude manually from Google Maps.",
+        });
+        setDetectingGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+    );
+  }
+
+  function handleSaveCampusLocation(e: React.FormEvent) {
+    e.preventDefault();
+    const trimmedLat = campusLat.trim();
+    const trimmedLng = campusLng.trim();
+    if ((trimmedLat && !trimmedLng) || (!trimmedLat && trimmedLng)) {
+      setNotice({
+        tone: "error",
+        message: "Please enter both Latitude and Longitude, or leave both empty.",
+      });
+      return;
+    }
+    const radiusNum = Math.round(Number(attendanceRadius) || 150);
+    if (radiusNum < 50 || radiusNum > 1000) {
+      setNotice({
+        tone: "error",
+        message: "Allowed radius must be between 50m and 1000m.",
+      });
+      return;
+    }
+    void patchSettings(
+      {
+        campus_lat: trimmedLat ? Number(trimmedLat) : null,
+        campus_lng: trimmedLng ? Number(trimmedLng) : null,
+        attendance_radius_meters: radiusNum,
+      },
+      "Campus GPS location & attendance geofence saved."
+    );
+  }
+
   function insertChip(chip: string) {
     setTemplates((prev) => ({
       ...prev,
@@ -399,12 +481,16 @@ export function SchoolSettingsView({
     }));
   }
 
-  const tabs: { key: SettingsTabKey; label: string; icon: typeof Building2 }[] =
+  const tabs: {
+    key: SettingsTabKey;
+    label: string;
+    icon: ComponentType<{ className?: string }>;
+  }[] =
     [
       { key: "branding", label: "Profile & Branding", icon: Building2 },
       { key: "appearance", label: "Appearance & Theme", icon: Palette },
       { key: "rules", label: "Academic & Rules", icon: Sliders },
-      { key: "whatsapp", label: "WhatsApp Templates", icon: MessageCircle },
+      { key: "whatsapp", label: "WhatsApp Templates", icon: WhatsAppIcon },
       { key: "security", label: "Account & Security", icon: ShieldCheck },
     ];
 
@@ -743,6 +829,145 @@ export function SchoolSettingsView({
                 </button>
               </div>
             )}
+          </form>
+
+          {/* Campus Location & Geofenced Teacher Attendance Card */}
+          <form
+            onSubmit={handleSaveCampusLocation}
+            className="erp-card rounded-2xl p-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                  <MapPin className="h-4.5 w-4.5" />
+                </span>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    Campus Location &amp; Geofenced Teacher Attendance
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Lock teacher self check-in/out to your school campus using exact GPS coordinates.
+                  </p>
+                </div>
+              </div>
+              {isSchoolAdmin && (
+                <button
+                  type="button"
+                  disabled={detectingGps}
+                  onClick={handleDetectCampusLocation}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-2 text-xs font-bold text-emerald-800 transition hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300"
+                >
+                  {detectingGps ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Navigation className="h-3.5 w-3.5" />
+                  )}
+                  Detect Current School Location (GPS)
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Campus Latitude
+                <input
+                  disabled={!isSchoolAdmin}
+                  value={campusLat}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    // Support pasting "28.6139, 77.2090" straight from Google Maps
+                    if (val.includes(",")) {
+                      const [latP, lngP] = val.split(",").map((p) => p.trim());
+                      if (latP && lngP && !Number.isNaN(Number(latP)) && !Number.isNaN(Number(lngP))) {
+                        setCampusLat(latP);
+                        setCampusLng(lngP);
+                        return;
+                      }
+                    }
+                    setCampusLat(val);
+                  }}
+                  placeholder="e.g., 28.613939"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm font-normal"
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Campus Longitude
+                <input
+                  disabled={!isSchoolAdmin}
+                  value={campusLng}
+                  onChange={(e) => setCampusLng(e.target.value)}
+                  placeholder="e.g., 77.209021"
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm font-normal"
+                />
+              </label>
+
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
+                Allowed Radius (meters)
+                <input
+                  type="number"
+                  min={50}
+                  max={1000}
+                  disabled={!isSchoolAdmin}
+                  value={attendanceRadius}
+                  onChange={(e) => setAttendanceRadius(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 font-mono text-sm font-normal"
+                />
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {[100, 150, 250, 500].map((r) => (
+                    <button
+                      key={r}
+                      type="button"
+                      disabled={!isSchoolAdmin}
+                      onClick={() => setAttendanceRadius(String(r))}
+                      className={`rounded-md border px-2 py-0.5 text-[10px] font-bold transition ${
+                        Number(attendanceRadius) === r
+                          ? "border-emerald-600 bg-emerald-600 text-white"
+                          : "border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100"
+                      }`}
+                    >
+                      {r}m
+                    </button>
+                  ))}
+                </div>
+              </label>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              {campusLat.trim() && campusLng.trim() &&
+              !Number.isNaN(Number(campusLat)) && !Number.isNaN(Number(campusLng)) ? (
+                <a
+                  href={`https://www.google.com/maps?q=${encodeURIComponent(
+                    `${campusLat.trim()},${campusLng.trim()}`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-bold text-sky-700 hover:bg-sky-100 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300"
+                >
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Verify on Google Maps
+                </a>
+              ) : (
+                <p className="text-[11px] text-slate-500">
+                  Tip: You can also right-click your school on Google Maps and paste &quot;lat, lng&quot; into Latitude.
+                </p>
+              )}
+
+              {isSchoolAdmin && (
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold shadow-sm disabled:opacity-60"
+                >
+                  {isSaving ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Save className="h-3.5 w-3.5" />
+                  )}
+                  Save Campus Location
+                </button>
+              )}
+            </div>
           </form>
         </div>
       )}

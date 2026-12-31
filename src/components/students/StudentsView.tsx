@@ -11,7 +11,6 @@ import {
   Download,
   Eye,
   Loader2,
-  MessageCircle,
   Minus,
   Pencil,
   Phone,
@@ -20,6 +19,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import {
   InlineErrorState,
@@ -676,9 +676,9 @@ export function StudentsView() {
                             target="_blank"
                             rel="noreferrer"
                             title="Open WhatsApp chat"
-                            className="inline-flex items-center gap-0.5 rounded-md border border-emerald-200 bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 hover:bg-emerald-500/15 dark:border-emerald-500/25 dark:text-emerald-400"
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-300/80 bg-emerald-100/80 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 transition hover:bg-emerald-200/80 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-emerald-300 dark:hover:bg-emerald-500/30"
                           >
-                            <MessageCircle className="h-2.5 w-2.5 stroke-[1.75]" />
+                            <WhatsAppIcon className="h-3 w-3 text-[#16A34A] dark:text-[#25D366]" />
                             <span>WA</span>
                           </a>
                         </div>

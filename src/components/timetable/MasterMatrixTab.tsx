@@ -11,7 +11,6 @@ import {
   Copy,
   Download,
   Loader2,
-  MessageCircle,
   Plus,
   Printer,
   Sparkles,
@@ -19,6 +18,7 @@ import {
   UserCheck,
   X,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { toTitleCase } from "@/lib/format/text";
 import {
@@ -544,9 +544,9 @@ export function MasterMatrixTab({
             type="button"
             onClick={handleShareWhatsApp}
             disabled={!data || activePeriods.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#25D366] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1ebe5a] disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-3 py-1.5 text-xs font-bold text-white transition hover:bg-[#15803D] disabled:opacity-50"
           >
-            <MessageCircle className="h-3.5 w-3.5" />
+            <WhatsAppIcon className="h-3.5 w-3.5" />
             <span>WhatsApp Share</span>
           </button>
 

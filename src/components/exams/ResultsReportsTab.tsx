@@ -14,12 +14,12 @@ import {
   FileText,
   Loader2,
   Lock,
-  MessageCircle,
   Printer,
   Ticket,
   Trophy,
   Users,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import {
   buildResultWhatsAppUrl,
@@ -608,10 +608,10 @@ export function ResultsReportsTab({
                             <button
                               type="button"
                               onClick={() => handleWhatsAppResult(st)}
-                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-700"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#16A34A] px-2.5 py-1 text-[11px] font-semibold text-white transition hover:bg-[#15803D]"
                               title="Share result on WhatsApp"
                             >
-                              <MessageCircle className="h-3 w-3" />
+                              <WhatsAppIcon className="h-3.5 w-3.5" />
                               <span>WhatsApp</span>
                             </button>
                           </div>

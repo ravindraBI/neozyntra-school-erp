@@ -34,6 +34,7 @@ import { getFirstNameTitleCase, toTitleCase } from "@/lib/format/text";
 interface TeacherClientCtx extends TeacherContextPayload {
   refreshTick: number;
   triggerRefresh: () => void;
+  setTeacherPhotoUrl: (url: string) => void;
 }
 
 const TeacherCtx = createContext<TeacherClientCtx | null>(null);
@@ -111,9 +112,19 @@ export function TeacherAppShell({
   const [fabOpen, setFabOpen] = useState(false);
   const [effectiveUser, setEffectiveUser] = useState(initialContext.user);
   const [effectiveSchool, setEffectiveSchool] = useState(initialContext.school);
+  const [teacherPhotoUrl, setTeacherPhotoUrl] = useState<string | null>(
+    initialContext.teacher.photo_url
+  );
+
+  useEffect(() => {
+    setTeacherPhotoUrl(initialContext.teacher.photo_url);
+  }, [initialContext.teacher.photo_url]);
 
   const school = effectiveSchool;
-  const { teacher } = initialContext;
+  const teacher = {
+    ...initialContext.teacher,
+    photo_url: teacherPhotoUrl,
+  };
 
   // Keep minimal teacher identity cached & warm Teacher Attendance shell into nz-app-pages when online.
   // When SSR rendered an offline fallback, hydrate school_id/user_id from localStorage without overwriting it.
@@ -191,10 +202,12 @@ export function TeacherAppShell({
     <TeacherCtx.Provider
       value={{
         ...initialContext,
+        teacher,
         user: effectiveUser,
         school: effectiveSchool,
         refreshTick,
         triggerRefresh,
+        setTeacherPhotoUrl,
       }}
     >
       {isPrintIsolated ? (

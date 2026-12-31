@@ -6,7 +6,7 @@ import { validateSchoolSettingsPatch } from "@/lib/school/validation";
 import type { SchoolDetails, SchoolSettingsRecord } from "@/types/school";
 
 const SETTINGS_SELECT =
-  "id, school_id, school_start_time, school_end_time, receipt_prefix, tc_prefix, tagline, principal_signature_url, school_stamp_url, ui_preferences, whatsapp_templates, fee_config, grading_scale, hall_ticket_config, udise_code, short_name, working_days, whatsapp_config, updated_at";
+  "id, school_id, school_start_time, school_end_time, receipt_prefix, tc_prefix, tagline, principal_signature_url, school_stamp_url, ui_preferences, whatsapp_templates, fee_config, grading_scale, hall_ticket_config, udise_code, short_name, working_days, campus_lat, campus_lng, attendance_radius_meters, whatsapp_config, updated_at";
 
 export async function PATCH(request: Request) {
   const auth = await requireSchoolUser(["school_admin"]);
@@ -170,6 +170,10 @@ export async function PATCH(request: Request) {
             "Fri",
             "Sat",
           ],
+          campus_lat: settingsUpdates.campus_lat ?? null,
+          campus_lng: settingsUpdates.campus_lng ?? null,
+          attendance_radius_meters:
+            settingsUpdates.attendance_radius_meters ?? 150,
           whatsapp_config: {},
           updated_at: new Date().toISOString(),
         })

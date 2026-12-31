@@ -120,19 +120,14 @@ export function DashboardShell({
       data-app-shell="true"
       className="flex min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)] transition-colors duration-[180ms] ease-[cubic-bezier(0.22,1,0.36,1)] lg:h-screen lg:overflow-hidden print:block print:h-auto print:overflow-visible print:bg-white"
     >
-      {/* Desktop Collapsible Full-Hide Sidebar (Smooth 180ms transition) */}
+      {/* Desktop Collapsible Icon-Only Mini Rail Sidebar (Smooth 180ms transition) */}
       <aside
         data-app-sidebar="true"
-        aria-hidden={sidebarCollapsed}
-        className={`ui-sidebar-transition hidden overflow-hidden lg:flex lg:h-full lg:shrink-0 lg:flex-col print:hidden ${
-          sidebarCollapsed
-            ? "lg:w-0 lg:-translate-x-2 lg:opacity-0 lg:pointer-events-none"
-            : "lg:w-64 lg:translate-x-0 lg:opacity-100"
+        className={`ui-sidebar-transition hidden shrink-0 lg:flex lg:h-full lg:flex-col print:hidden ${
+          sidebarCollapsed ? "lg:w-[72px]" : "lg:w-64"
         }`}
       >
-        <div className="h-full w-64 shrink-0">
-          <Sidebar showDesktopCollapse />
-        </div>
+        <Sidebar showDesktopCollapse collapsed={sidebarCollapsed} />
       </aside>
 
       {/* Mobile Drawer Backdrop */}
