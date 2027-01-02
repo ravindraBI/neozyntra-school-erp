@@ -1,4 +1,3 @@
-import { GraduationCap } from "lucide-react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 
 interface AppHeaderProps {
@@ -27,12 +26,15 @@ export function AppHeader({
         className={`mx-auto flex ${maxWidthClass} items-center justify-between gap-4 px-4 py-3.5 sm:px-6`}
       >
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-500/20 text-indigo-300 ring-1 ring-inset ring-indigo-400/30">
-            <GraduationCap className="h-5 w-5" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/eduzyntra-icon.png"
+            alt="EduZyntra"
+            className="h-9 w-9 shrink-0 rounded-lg shadow-sm ring-1 ring-white/15"
+          />
           <div className="flex min-w-0 flex-wrap items-center gap-2.5">
             <span className="truncate text-sm font-semibold tracking-tight sm:text-base">
-              NeoZyntra School ERP
+              EduZyntra
             </span>
             <span
               className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-medium uppercase tracking-wide ${BADGE_STYLES[badgeTone]}`}

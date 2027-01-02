@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { resolveSchoolSession } from "@/lib/school/active-session";
+import { computeActiveClassEnrollmentCounts } from "@/lib/school/reconcile";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import {
   escapeLike,
   validateClassCreate,
@@ -48,15 +50,28 @@ export async function GET(request: Request) {
   if (classRows.length > 0 && activeSession) {
     const classIds = classRows.map((c) => c.id);
 
-    const [enrollmentsRes, assignmentsRes] = await Promise.all([
-      auth.supabase
-        .from("student_enrollments")
-        .select("class_id")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", activeSession.id)
-        .eq("enrollment_status", "active")
-        .in("class_id", classIds)
-        .returns<{ class_id: string }[]>(),
+    const [studentsRes, enrollmentsRes, assignmentsRes] = await Promise.all([
+      fetchAllPaged<{ id: string; status: string }>((from, to) =>
+        auth.supabase
+          .from("students")
+          .select("id, status")
+          .eq("school_id", schoolId)
+          .eq("status", "active")
+          .order("id", { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPaged<{ student_id: string; class_id: string; enrollment_status: string | null }>(
+        (from, to) =>
+          auth.supabase
+            .from("student_enrollments")
+            .select("student_id, class_id, enrollment_status")
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", activeSession.id)
+            .eq("enrollment_status", "active")
+            .in("class_id", classIds)
+            .order("id", { ascending: true })
+            .range(from, to)
+      ),
       auth.supabase
         .from("teacher_assignments")
         .select("class_id, teacher_id")
@@ -67,6 +82,12 @@ export async function GET(request: Request) {
         .returns<{ class_id: string; teacher_id: string }[]>(),
     ]);
 
+    if (studentsRes.error) {
+      return NextResponse.json(
+        { error: `Failed to count active students: ${studentsRes.error.message}` },
+        { status: 500 }
+      );
+    }
     if (enrollmentsRes.error) {
       return NextResponse.json(
         {
@@ -76,8 +97,12 @@ export async function GET(request: Request) {
       );
     }
 
-    for (const row of enrollmentsRes.data ?? []) {
-      enrolledMap.set(row.class_id, (enrolledMap.get(row.class_id) ?? 0) + 1);
+    const { countByClass } = computeActiveClassEnrollmentCounts(
+      studentsRes.data,
+      enrollmentsRes.data
+    );
+    for (const [cid, count] of countByClass.entries()) {
+      enrolledMap.set(cid, count);
     }
 
     if (!assignmentsRes.error && (assignmentsRes.data?.length ?? 0) > 0) {

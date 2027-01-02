@@ -20,7 +20,8 @@ import {
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { formatShortDate } from "@/components/super-admin/helpers";
-import { TableSkeletonRows } from "@/components/ui/AsyncStates";
+import { SkeletonBar, TableSkeletonRows } from "@/components/ui/AsyncStates";
+import { ModalPortal } from "@/components/ui/ModalPortal";
 import { formatINR, roundCurrency } from "@/lib/fees/calc";
 import { fetchFamilyLedgerWithOfflineFallback } from "@/lib/offline/fetchers";
 import { submitWithOfflineQueue } from "@/lib/syncEngine";
@@ -107,6 +108,7 @@ export function FamilyLedgerTab({
     data,
     error: swrError,
     isLoading,
+    isValidating,
     mutate,
   } = useSWR<FamilyLedgerResponse>(
     ledgerUrl,
@@ -469,56 +471,116 @@ export function FamilyLedgerTab({
             Total Expected
           </p>
           <p className="mt-1 font-mono text-xl font-bold tabular-nums text-slate-900 sm:text-2xl">
-            {formatINR(kpis?.totalExpected ?? 0)}
+            {isLoading && !data ? (
+              <SkeletonBar className="h-7 w-24" />
+            ) : swrError && !data ? (
+              "—"
+            ) : (
+              formatINR(kpis?.totalExpected ?? 0)
+            )}
           </p>
           <p className="mt-1 text-[11px] text-slate-500">
-            {kpis?.totalFamilies ?? 0} families
-            {(kpis?.totalConcessions ?? 0) > 0
-              ? ` · ${formatINR(kpis?.totalConcessions ?? 0)} conc.`
-              : ""}
+            {isLoading && !data ? (
+              <SkeletonBar className="h-3 w-28" />
+            ) : swrError && !data ? (
+              "Active families"
+            ) : (
+              <>
+                {kpis?.totalFamilies ?? 0} families
+                {(kpis?.totalConcessions ?? 0) > 0
+                  ? ` · ${formatINR(kpis?.totalConcessions ?? 0)} conc.`
+                  : ""}
+              </>
+            )}
           </p>
         </div>
 
-        <div className="erp-card rounded-2xl p-4 border-amber-200/70">
+        <div className="erp-card rounded-2xl border-amber-200/70 p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-700">
             Old Arrears Pending
           </p>
           <p className="mt-1 font-mono text-xl font-bold tabular-nums text-amber-900 sm:text-2xl">
-            {formatINR(kpis?.oldArrearsPending ?? 0)}
+            {isLoading && !data ? (
+              <SkeletonBar className="h-7 w-24" />
+            ) : swrError && !data ? (
+              "—"
+            ) : (
+              formatINR(kpis?.oldArrearsPending ?? 0)
+            )}
           </p>
           <p className="mt-1 text-[11px] text-slate-500">
-            Cleared: {formatINR(kpis?.oldArrearsPaidTotal ?? 0)} /{" "}
-            {formatINR(kpis?.oldArrearsTotal ?? 0)}
+            {isLoading && !data ? (
+              <SkeletonBar className="h-3 w-28" />
+            ) : swrError && !data ? (
+              "Prior-session carry-forward"
+            ) : (
+              <>
+                Cleared: {formatINR(kpis?.oldArrearsPaidTotal ?? 0)} /{" "}
+                {formatINR(kpis?.oldArrearsTotal ?? 0)}
+              </>
+            )}
           </p>
         </div>
 
-        <div className="erp-card rounded-2xl p-4 border-emerald-200/70">
+        <div className="erp-card rounded-2xl border-emerald-200/70 p-4">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
             Current Collected
           </p>
           <p className="mt-1 font-mono text-xl font-bold tabular-nums text-emerald-800 sm:text-2xl">
-            {formatINR(kpis?.currentCollected ?? 0)}
+            {isLoading && !data ? (
+              <SkeletonBar className="h-7 w-24" />
+            ) : swrError && !data ? (
+              "—"
+            ) : (
+              formatINR(kpis?.currentCollected ?? 0)
+            )}
           </p>
           <p className="mt-1 text-[11px] text-slate-500">
-            Total incl. arrears: {formatINR(kpis?.totalCollected ?? 0)}
+            {isLoading && !data ? (
+              <SkeletonBar className="h-3 w-28" />
+            ) : swrError && !data ? (
+              "Active-student session payments"
+            ) : (
+              <>Total incl. arrears: {formatINR(kpis?.totalCollected ?? 0)}</>
+            )}
           </p>
         </div>
 
-        <div className="erp-card rounded-2xl p-4 border-rose-200/70">
+        <div
+          className="erp-card rounded-2xl border-rose-200/70 p-4"
+          title="Active families only: Old Arrears + Current Session Dues − Family Concessions − 3rd-Child Auto-Waivers − Payments"
+        >
           <p className="text-[11px] font-semibold uppercase tracking-wide text-rose-700">
-            Net Pending
+            Net Pending (Families)
           </p>
           <p className="mt-1 font-mono text-xl font-bold tabular-nums text-rose-800 sm:text-2xl">
-            {formatINR(kpis?.netPending ?? 0)}
+            {isLoading && !data ? (
+              <SkeletonBar className="h-7 w-24" />
+            ) : swrError && !data ? (
+              "—"
+            ) : (
+              formatINR(kpis?.netPending ?? 0)
+            )}
           </p>
           <p className="mt-1 text-[11px] text-slate-500">
-            <span className="text-emerald-700 font-semibold">
-              {kpis?.clearedCount ?? 0} cleared
-            </span>{" "}
-            · {kpis?.partialCount ?? 0} partial ·{" "}
-            <span className="text-rose-700 font-semibold">
-              {kpis?.pendingCount ?? 0} pending
-            </span>
+            {isLoading && !data ? (
+              <SkeletonBar className="h-3 w-32" />
+            ) : swrError && !data ? (
+              "After concessions & waivers"
+            ) : (
+              <>
+                <span className="font-semibold text-emerald-700">
+                  {kpis?.clearedCount ?? 0} cleared
+                </span>{" "}
+                · {kpis?.partialCount ?? 0} partial ·{" "}
+                <span className="font-semibold text-rose-700">
+                  {kpis?.pendingCount ?? 0} pending
+                </span>
+              </>
+            )}
+          </p>
+          <p className="mt-0.5 text-[10px] text-slate-400">
+            Active families · net of waivers &amp; arrears
           </p>
         </div>
       </div>
@@ -659,7 +721,20 @@ export function FamilyLedgerTab({
         </div>
 
         {/* Ledger Table */}
-        <div className="sidebar-scroll max-h-[65vh] overflow-auto">
+        {Boolean(data) && isValidating && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2 border-b border-indigo-200/70 bg-indigo-50/80 px-4 py-1.5 text-[11px] font-semibold text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-300"
+          >
+            <Loader2 className="h-3 w-3 animate-spin" />
+            <span>Updating family ledger...</span>
+          </div>
+        )}
+        <div
+          className="sidebar-scroll max-h-[65vh] overflow-auto"
+          aria-busy={isValidating}
+        >
           <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
             <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
               <tr className="lg:divide-x lg:divide-[var(--border)]/60">
@@ -671,10 +746,16 @@ export function FamilyLedgerTab({
                 <th className="px-3 py-3 text-right">Net Payable</th>
                 <th className="px-3 py-3 text-right">Pending</th>
                 <th className="px-3 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="sticky right-0 z-20 whitespace-nowrap border-l border-[var(--border)] bg-[#FAFAFA] px-4 py-3 text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] dark:bg-[#171717]">
+                  Actions
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
+            <tbody
+              className={`divide-y divide-[var(--border)] bg-[var(--surface)] transition-opacity duration-150 ${
+                Boolean(data) && isValidating ? "opacity-70" : "opacity-100"
+              }`}
+            >
               {isLoading && !data ? (
                 <TableSkeletonRows rows={8} cols={9} />
               ) : families.length === 0 ? (
@@ -820,7 +901,7 @@ export function FamilyLedgerTab({
                         </span>
                       </td>
 
-                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <td className="sticky right-0 z-10 whitespace-nowrap border-l border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
@@ -875,13 +956,14 @@ export function FamilyLedgerTab({
       </section>
 
       {/* Collect Combined Fee Modal (Split + FIFO + Physical Slip Guard) */}
-      {collectTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white shadow-2xl">
+      <ModalPortal
+        open={Boolean(collectTarget)}
+        onClose={() => setCollectTarget(null)}
+        ariaLabel="Collect Combined Family Fee"
+        maxWidthClass="max-w-2xl"
+      >
+        {collectTarget && (
+          <div className="sidebar-scroll flex-1 overflow-y-auto">
             {collectSuccess ? (
               <div>
                 <div className="bg-emerald-700 px-6 py-5 text-white">
@@ -1363,18 +1445,19 @@ export function FamilyLedgerTab({
               </>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </ModalPortal>
 
       {/* Edit Family Account Modal (school_admin only) */}
-      {editTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-center justify-between bg-[#0F172A] px-6 py-4 text-white">
+      <ModalPortal
+        open={Boolean(editTarget)}
+        onClose={() => setEditTarget(null)}
+        ariaLabel="Edit Family Fee Account"
+        maxWidthClass="max-w-lg"
+      >
+        {editTarget && (
+          <>
+            <div className="flex shrink-0 items-center justify-between bg-[#0F172A] px-6 py-4 text-white">
               <div>
                 <h3 className="text-base font-bold">Edit Family Fee Account</h3>
                 <p className="text-xs text-slate-300">
@@ -1384,12 +1467,13 @@ export function FamilyLedgerTab({
               <button
                 type="button"
                 onClick={() => setEditTarget(null)}
+                aria-label="Close edit family fee account dialog"
                 className="rounded-lg p-1 text-slate-300 hover:bg-slate-800"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handleSaveEditFamily} className="space-y-4 p-6">
+            <form onSubmit={handleSaveEditFamily} className="sidebar-scroll flex-1 space-y-4 overflow-y-auto p-6">
               {editError && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
                   {editError}
@@ -1530,9 +1614,9 @@ export function FamilyLedgerTab({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </ModalPortal>
     </div>
   );
 }

@@ -5,6 +5,8 @@ import {
 } from "@/lib/auth/require-school-user";
 import { getTodayDateString } from "@/lib/auth/routing";
 import { compareRollNoThenName } from "@/lib/attendance/format";
+import { computeActiveClassEnrollmentCounts } from "@/lib/school/reconcile";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import { isValidIsoDate } from "@/lib/super-admin/validation";
 
 const DEFAULT_SECTION_CAPACITY = 40;
@@ -129,39 +131,48 @@ export async function GET(request: Request) {
       .eq("school_id", schoolId)
       .maybeSingle<{ ui_preferences: Record<string, unknown> | null }>(),
     activeSession
-      ? auth.supabase
-          .from("student_enrollments")
-          .select("student_id, class_id, roll_no")
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", activeSession.id)
-          .eq("enrollment_status", "active")
-          .returns<
-            { student_id: string; class_id: string; roll_no: string | null }[]
-          >()
+      ? fetchAllPaged<{
+          student_id: string;
+          class_id: string;
+          roll_no: string | null;
+          enrollment_status: string | null;
+        }>((from, to) =>
+          auth.supabase
+            .from("student_enrollments")
+            .select("student_id, class_id, roll_no, enrollment_status")
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", activeSession.id)
+            .eq("enrollment_status", "active")
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({
           data: [] as {
             student_id: string;
             class_id: string;
             roll_no: string | null;
+            enrollment_status: string | null;
           }[],
+          error: null,
         }),
     activeSession
-      ? auth.supabase
-          .from("students")
-          .select("id, admission_no, full_name, father_name, phone, dob, status")
-          .eq("school_id", schoolId)
-          .eq("status", "active")
-          .returns<
-            {
-              id: string;
-              admission_no: string;
-              full_name: string;
-              father_name: string;
-              phone: string;
-              dob: string | null;
-              status: string;
-            }[]
-          >()
+      ? fetchAllPaged<{
+          id: string;
+          admission_no: string;
+          full_name: string;
+          father_name: string;
+          phone: string;
+          dob: string | null;
+          status: string;
+        }>((from, to) =>
+          auth.supabase
+            .from("students")
+            .select("id, admission_no, full_name, father_name, phone, dob, status")
+            .eq("school_id", schoolId)
+            .eq("status", "active")
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({
           data: [] as {
             id: string;
@@ -172,17 +183,23 @@ export async function GET(request: Request) {
             dob: string | null;
             status: string;
           }[],
+          error: null,
         }),
     activeSession
-      ? auth.supabase
-          .from("student_attendance")
-          .select("student_id, class_id, status")
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", activeSession.id)
-          .eq("attendance_date", targetDate)
-          .returns<{ student_id: string; class_id: string; status: string }[]>()
+      ? fetchAllPaged<{ student_id: string; class_id: string; status: string }>(
+          (from, to) =>
+            auth.supabase
+              .from("student_attendance")
+              .select("student_id, class_id, status")
+              .eq("school_id", schoolId)
+              .eq("academic_session_id", activeSession.id)
+              .eq("attendance_date", targetDate)
+              .order("id", { ascending: true })
+              .range(from, to)
+        )
       : Promise.resolve({
           data: [] as { student_id: string; class_id: string; status: string }[],
+          error: null,
         }),
     activeSession
       ? auth.supabase
@@ -210,6 +227,24 @@ export async function GET(request: Request) {
   if (classesRes.error) {
     return NextResponse.json(
       { error: `Failed to load classes: ${classesRes.error.message}` },
+      { status: 500 }
+    );
+  }
+  if (enrollRes.error) {
+    return NextResponse.json(
+      { error: `Failed to load enrollments: ${enrollRes.error.message}` },
+      { status: 500 }
+    );
+  }
+  if (studentsRes.error) {
+    return NextResponse.json(
+      { error: `Failed to load students: ${studentsRes.error.message}` },
+      { status: 500 }
+    );
+  }
+  if (attRes.error) {
+    return NextResponse.json(
+      { error: `Failed to load attendance: ${attRes.error.message}` },
       { status: 500 }
     );
   }
@@ -264,7 +299,8 @@ export async function GET(request: Request) {
     string,
     { class_id: string; roll_no: string | null }
   >();
-  const enrolledCountByClass = new Map<string, number>();
+  const { countByClass: enrolledCountByClass } =
+    computeActiveClassEnrollmentCounts(studentsRes.data ?? [], enrollRes.data ?? []);
 
   for (const e of enrollRes.data ?? []) {
     if (!studentMap.has(e.student_id)) continue;
@@ -272,10 +308,6 @@ export async function GET(request: Request) {
       class_id: e.class_id,
       roll_no: e.roll_no,
     });
-    enrolledCountByClass.set(
-      e.class_id,
-      (enrolledCountByClass.get(e.class_id) ?? 0) + 1
-    );
   }
 
   // Class teacher mapping per class

@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
+import { SkeletonBar } from "@/components/ui/AsyncStates";
 import { formatINR } from "@/lib/fees/calc";
 import type { FeesSummaryStats } from "@/types/fees";
 import { ConcessionsTab } from "./ConcessionsTab";
@@ -75,7 +76,12 @@ export function FeesWorkspace({
         activeSessionId ? `&sessionId=${encodeURIComponent(activeSessionId)}` : ""
       }`
     : null;
-  const { data: summaryRes, mutate: mutateSummary } = useSWR<{
+  const {
+    data: summaryRes,
+    isLoading: summaryLoading,
+    error: summaryError,
+    mutate: mutateSummary,
+  } = useSWR<{
     summary?: FeesSummaryStats;
   }>(summaryKey);
   const summary = summaryRes?.summary ?? null;
@@ -132,23 +138,36 @@ export function FeesWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {summary && (
-            <div className="flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs shadow-[var(--shadow-card)]">
-              <span className="text-[#737373] dark:text-[#A1A1AA]">
-                Collected:{" "}
+          <div
+            className="flex items-center gap-3 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-3.5 py-2 text-xs shadow-[var(--shadow-card)]"
+            title="Current session student fee dues only (all statuses, before family-level concessions & old arrears)"
+          >
+            <span className="text-[#737373] dark:text-[#A1A1AA]">
+              Session Collected:{" "}
+              {summaryLoading && !summary ? (
+                <SkeletonBar className="h-3.5 w-16 align-middle" />
+              ) : summaryError && !summary ? (
+                "—"
+              ) : (
                 <strong className="font-mono font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
-                  {formatINR(summary.totalPaidAmount)}
+                  {formatINR(summary?.totalPaidAmount ?? 0)}
                 </strong>
-              </span>
-              <span className="h-4 w-px bg-[var(--border)]" />
-              <span className="text-[#737373] dark:text-[#A1A1AA]">
-                Pending:{" "}
+              )}
+            </span>
+            <span className="h-4 w-px bg-[var(--border)]" />
+            <span className="text-[#737373] dark:text-[#A1A1AA]">
+              Session Dues Pending:{" "}
+              {summaryLoading && !summary ? (
+                <SkeletonBar className="h-3.5 w-16 align-middle" />
+              ) : summaryError && !summary ? (
+                "—"
+              ) : (
                 <strong className="font-mono font-semibold text-rose-700 tabular-nums dark:text-rose-400">
-                  {formatINR(summary.totalPendingAmount)}
+                  {formatINR(summary?.totalPendingAmount ?? 0)}
                 </strong>
-              </span>
-            </div>
-          )}
+              )}
+            </span>
+          </div>
         </div>
       </div>
 

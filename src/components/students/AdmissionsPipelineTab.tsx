@@ -18,6 +18,7 @@ import {
 import { WhatsAppIcon } from "@/components/icons/WhatsAppIcon";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { SkeletonBar } from "@/components/ui/AsyncStates";
+import { ModalPortal } from "@/components/ui/ModalPortal";
 import { formatShortDate } from "@/components/super-admin/helpers";
 import { formatTenDigitIndianPhone } from "@/lib/attendance/format";
 import { formatINR } from "@/lib/fees/calc";
@@ -575,53 +576,65 @@ export function AdmissionsPipelineTab() {
       </div>
 
       {/* + New Registration Modal */}
-      {newOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-        >
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-              <div>
-                <h2 className="text-base font-bold text-slate-900">
-                  New Registration (Enquiry → Pipeline)
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Auto-generates REG-YYYY-NNN &amp; optional REGF receipt.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setNewOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <form
-              onSubmit={(e) => void handleCreateRegistration(e)}
-              className="space-y-3.5 p-5"
+      <ModalPortal
+        open={newOpen}
+        onClose={() => setNewOpen(false)}
+        ariaLabelledBy="new-reg-modal-title"
+        maxWidthClass="max-w-lg"
+        panelClassName="rounded-3xl"
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-[#262626]">
+          <div>
+            <h2
+              id="new-reg-modal-title"
+              className="text-base font-bold text-slate-900 dark:text-white"
             >
-              {regErr && (
-                <div className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-                  {regErr}
-                </div>
-              )}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-xs font-semibold text-slate-600">
-                    Student Name *
-                  </label>
-                  <input
-                    required
-                    value={regForm.student_name}
-                    onChange={(e) =>
-                      setRegForm((f) => ({ ...f, student_name: e.target.value }))
-                    }
-                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                  />
-                </div>
+              New Registration (Enquiry → Pipeline)
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-zinc-400">
+              Auto-generates REG-YYYY-NNN &amp; optional REGF receipt.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setNewOpen(false)}
+            aria-label="Close new registration dialog"
+            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-zinc-800"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+        <form
+          onSubmit={(e) => void handleCreateRegistration(e)}
+          className="flex min-h-0 flex-1 flex-col"
+        >
+          <div className="sidebar-scroll flex-1 space-y-3.5 overflow-y-auto p-5">
+            {regErr && (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+              >
+                {regErr}
+              </div>
+            )}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="reg-student-name"
+                  className="mb-1 block text-xs font-semibold text-slate-600"
+                >
+                  Student Name *
+                </label>
+                <input
+                  id="reg-student-name"
+                  required
+                  value={regForm.student_name}
+                  onChange={(e) =>
+                    setRegForm((f) => ({ ...f, student_name: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                />
+              </div>
                 <div>
                   <label className="mb-1 block text-xs font-semibold text-slate-600">
                     Applying Class
@@ -789,37 +802,38 @@ export function AdmissionsPipelineTab() {
                   />
                 </div>
               </div>
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
-                <button
-                  type="button"
-                  onClick={() => setNewOpen(false)}
-                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingReg}
-                  className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-60"
-                >
-                  {savingReg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  Register Applicant
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
+            </div>
+            <div className="flex shrink-0 justify-end gap-2 border-t border-slate-100 bg-slate-50/70 px-5 py-3 dark:border-[#262626] dark:bg-[#171717]">
+              <button
+                type="button"
+                onClick={() => setNewOpen(false)}
+                className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={savingReg}
+                className="nz-accent-btn inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold disabled:opacity-60"
+              >
+                {savingReg && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Register Applicant
+              </button>
+            </div>
+          </form>
+      </ModalPortal>
 
       {/* Mark Admitted Modal */}
-      {admitTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-        >
-          <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <ModalPortal
+        open={Boolean(admitTarget)}
+        onClose={() => setAdmitTarget(null)}
+        ariaLabel="Mark Admitted"
+        maxWidthClass="max-w-sm"
+        panelClassName="rounded-3xl"
+      >
+        {admitTarget && (
+          <>
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-[#262626]">
               <div>
                 <h2 className="text-base font-bold text-slate-900">
                   Mark Admitted
@@ -831,64 +845,67 @@ export function AdmissionsPipelineTab() {
               <button
                 type="button"
                 onClick={() => setAdmitTarget(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                aria-label="Close mark admitted dialog"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
             <form
               onSubmit={(e) => void handleMarkAdmitted(e)}
-              className="space-y-3.5 p-5"
+              className="flex min-h-0 flex-1 flex-col"
             >
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Admission Fee (₹)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  step="1"
-                  value={admitForm.admission_fee_amount}
-                  onChange={(e) =>
-                    setAdmitForm((f) => ({
-                      ...f,
-                      admission_fee_amount: e.target.value,
-                    }))
-                  }
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm"
-                />
+              <div className="sidebar-scroll flex-1 space-y-3.5 overflow-y-auto p-5">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Admission Fee (₹)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="1"
+                    value={admitForm.admission_fee_amount}
+                    onChange={(e) =>
+                      setAdmitForm((f) => ({
+                        ...f,
+                        admission_fee_amount: e.target.value,
+                      }))
+                    }
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 font-mono text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Payment Mode
+                  </label>
+                  <select
+                    value={admitForm.payment_mode}
+                    onChange={(e) =>
+                      setAdmitForm((f) => ({ ...f, payment_mode: e.target.value }))
+                    }
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                  >
+                    <option value="cash">Cash</option>
+                    <option value="upi">UPI</option>
+                    <option value="online">Online</option>
+                    <option value="bank_transfer">Bank Transfer</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-slate-600">
+                    Notes
+                  </label>
+                  <input
+                    value={admitForm.notes}
+                    onChange={(e) =>
+                      setAdmitForm((f) => ({ ...f, notes: e.target.value }))
+                    }
+                    placeholder="Optional remark"
+                    className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Payment Mode
-                </label>
-                <select
-                  value={admitForm.payment_mode}
-                  onChange={(e) =>
-                    setAdmitForm((f) => ({ ...f, payment_mode: e.target.value }))
-                  }
-                  className="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
-                >
-                  <option value="cash">Cash</option>
-                  <option value="upi">UPI</option>
-                  <option value="online">Online</option>
-                  <option value="bank_transfer">Bank Transfer</option>
-                </select>
-              </div>
-              <div>
-                <label className="mb-1 block text-xs font-semibold text-slate-600">
-                  Notes
-                </label>
-                <input
-                  value={admitForm.notes}
-                  onChange={(e) =>
-                    setAdmitForm((f) => ({ ...f, notes: e.target.value }))
-                  }
-                  placeholder="Optional remark"
-                  className="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm"
-                />
-              </div>
-              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <div className="flex shrink-0 justify-end gap-2 border-t border-slate-100 px-5 py-3 dark:border-[#262626]">
                 <button
                   type="button"
                   onClick={() => setAdmitTarget(null)}
@@ -905,26 +922,29 @@ export function AdmissionsPipelineTab() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </ModalPortal>
 
       {/* Reject / Cancel Modal */}
-      {closeTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]"
-        >
-          <div className="w-full max-w-sm rounded-3xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <ModalPortal
+        open={Boolean(closeTarget)}
+        onClose={() => setCloseTarget(null)}
+        ariaLabel="Close Application"
+        maxWidthClass="max-w-sm"
+        panelClassName="rounded-3xl"
+      >
+        {closeTarget && (
+          <>
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-[#262626]">
               <h2 className="text-base font-bold text-slate-900">
                 Close Application ({closeTarget.reg_no})
               </h2>
               <button
                 type="button"
                 onClick={() => setCloseTarget(null)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                aria-label="Close dialog"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -973,23 +993,21 @@ export function AdmissionsPipelineTab() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </ModalPortal>
 
       {/* Printable Mini Receipt Modal (REGF / ADMF) */}
-      {receiptView && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px] print:bg-white print:p-0"
-          onClick={() => setReceiptView(null)}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="print-paper w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 text-slate-900 shadow-2xl print:max-w-none print:border-0 print:shadow-none"
-            style={{ backgroundColor: "#ffffff", color: "#0f172a" }}
-          >
+      <ModalPortal
+        open={Boolean(receiptView)}
+        onClose={() => setReceiptView(null)}
+        ariaLabel="Admission Receipt"
+        maxWidthClass="max-w-md"
+        overlayClassName="print:bg-white print:p-0"
+        panelClassName="print-paper rounded-2xl p-6 text-slate-900 shadow-2xl print:max-w-none print:border-0 print:shadow-none"
+      >
+        {receiptView && (
+          <div style={{ backgroundColor: "#ffffff", color: "#0f172a" }}>
             <div className="border-b-2 border-slate-900 pb-3 text-center">
               <h2 className="text-base font-extrabold uppercase">
                 {displaySchool}
@@ -1073,8 +1091,8 @@ export function AdmissionsPipelineTab() {
               </button>
             </div>
           </div>
-        </div>
-      )}
+        )}
+      </ModalPortal>
     </div>
   );
 }

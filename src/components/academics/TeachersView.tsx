@@ -470,7 +470,9 @@ export function TeachersView() {
                 <th className="min-w-[220px] px-4 py-3">Assigned Classes / Subjects</th>
                 <th className="w-[140px] whitespace-nowrap px-4 py-3">App Login</th>
                 {isSchoolAdmin && (
-                  <th className="w-[260px] whitespace-nowrap px-4 py-3 text-right">Actions</th>
+                  <th className="sticky right-0 z-20 w-[236px] whitespace-nowrap border-l border-[var(--border)] bg-[#FAFAFA] px-4 py-3 text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] dark:bg-[#171717]">
+                    Actions
+                  </th>
                 )}
               </tr>
             </thead>
@@ -610,7 +612,7 @@ export function TeachersView() {
                     </td>
 
                     {isSchoolAdmin && (
-                      <td className="whitespace-nowrap px-4 py-3 text-right align-top">
+                      <td className="sticky right-0 z-10 whitespace-nowrap border-l border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-right align-top shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
                         <div className="inline-flex flex-nowrap items-center justify-end gap-1.5">
                           <button
                             type="button"

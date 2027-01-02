@@ -104,7 +104,7 @@ export function validateSchoolSettingsPatch(
     if (key in body) {
       return {
         ok: false,
-        error: `Field "${key}" can only be modified by a NeoZyntra Super Admin.`,
+        error: `Field "${key}" can only be modified by an EduZyntra Super Admin.`,
       };
     }
   }

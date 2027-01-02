@@ -17,7 +17,8 @@ import {
   X,
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
-import { TableSkeletonRows } from "@/components/ui/AsyncStates";
+import { SkeletonBar, TableSkeletonRows } from "@/components/ui/AsyncStates";
+import { ModalPortal } from "@/components/ui/ModalPortal";
 import type { ClassDirectoryItem } from "@/types/academics";
 
 export function ClassesView() {
@@ -29,6 +30,7 @@ export function ClassesView() {
     activeSession?.name ?? null
   );
   const [isLoading, setIsLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -77,6 +79,7 @@ export function ClassesView() {
       }
       setClasses(data.classes);
       setSessionLabel(data.activeSessionName ?? activeSession?.name ?? null);
+      setHasLoaded(true);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Network error loading classes."
@@ -392,8 +395,14 @@ export function ClassesView() {
                   <Icon className="h-4 w-4" />
                 </span>
               </div>
-              <p className="mt-2.5 text-2xl font-bold text-slate-900">
-                {card.value}
+              <p className="mt-2.5 text-2xl font-bold tabular-nums text-slate-900">
+                {!hasLoaded && isLoading ? (
+                  <SkeletonBar className="h-7 w-14" />
+                ) : !hasLoaded && error ? (
+                  "—"
+                ) : (
+                  card.value.toLocaleString("en-IN")
+                )}
               </p>
             </div>
           );
@@ -543,26 +552,26 @@ export function ClassesView() {
       </section>
 
       {/* Single Add / Edit Modal */}
-      {modalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between bg-[#0F172A] px-6 py-4 text-white">
+      <ModalPortal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        ariaLabel={editing ? "Edit Class and Section" : "Add New Class"}
+        maxWidthClass="max-w-md"
+      >
+            <div className="flex shrink-0 items-center justify-between bg-[#0F172A] px-6 py-4 text-white">
               <h2 className="text-base font-semibold">
                 {editing ? "Edit Class & Section" : "Add New Class"}
               </h2>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
+                aria-label="Close class dialog"
                 className="rounded-lg p-1 text-slate-300 hover:bg-slate-800 hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handleSaveSingle} className="space-y-4 p-6">
+            <form onSubmit={handleSaveSingle} className="sidebar-scroll flex-1 space-y-4 overflow-y-auto p-6">
               {formError && (
                 <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -664,19 +673,16 @@ export function ClassesView() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalPortal>
 
       {/* Bulk Add Sections Modal */}
-      {bulkOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-[2px]"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
-            <div className="flex items-center justify-between bg-[#0F172A] px-6 py-4 text-white">
+      <ModalPortal
+        open={bulkOpen}
+        onClose={() => setBulkOpen(false)}
+        ariaLabel="Bulk Add Sections"
+        maxWidthClass="max-w-md"
+      >
+            <div className="flex shrink-0 items-center justify-between bg-[#0F172A] px-6 py-4 text-white">
               <div>
                 <h2 className="text-base font-semibold">Bulk Add Sections</h2>
                 <p className="text-xs text-slate-300">
@@ -686,12 +692,13 @@ export function ClassesView() {
               <button
                 type="button"
                 onClick={() => setBulkOpen(false)}
+                aria-label="Close bulk sections dialog"
                 className="rounded-lg p-1 text-slate-300 hover:bg-slate-800 hover:text-white"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <form onSubmit={handleBulkSubmit} className="space-y-4 p-6">
+            <form onSubmit={handleBulkSubmit} className="sidebar-scroll flex-1 space-y-4 overflow-y-auto p-6">
               {bulkError && (
                 <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
                   <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -770,9 +777,7 @@ export function ClassesView() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalPortal>
     </div>
   );
 }

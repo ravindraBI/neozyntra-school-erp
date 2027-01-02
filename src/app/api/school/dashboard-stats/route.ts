@@ -5,6 +5,7 @@ import {
 } from "@/lib/auth/require-school-user";
 import { getTodayDateString } from "@/lib/auth/routing";
 import { roundCurrency } from "@/lib/fees/calc";
+import { computeActiveClassEnrollmentCounts } from "@/lib/school/reconcile";
 import { fetchAllPaged } from "@/lib/supabase/pagination";
 import { getDayOfWeekFromIsoDate } from "@/lib/timetable/helpers";
 import type {
@@ -70,10 +71,11 @@ export async function GET(request: Request) {
       id: string;
       old_fees_arrears: number | null;
       old_arrears_paid: number | null;
+      concession_amount: number | null;
     }>((from, to) =>
       auth.supabase
         .from("families")
-        .select("id, old_fees_arrears, old_arrears_paid")
+        .select("id, old_fees_arrears, old_arrears_paid, concession_amount")
         .eq("school_id", schoolId)
         .order("id", { ascending: true })
         .range(from, to)
@@ -92,21 +94,22 @@ export async function GET(request: Request) {
       .order("name", { ascending: true })
       .order("section", { ascending: true })
       .returns<{ id: string; name: string; section: string; wing: string | null }[]>(),
-    auth.supabase
-      .from("fee_transactions")
-      .select("payment_date, payment_mode, total_amount, cash_amount, online_amount")
-      .eq("school_id", schoolId)
-      .eq("status", "completed")
-      .gte("payment_date", monthStart)
-      .returns<
-        {
-          payment_date: string;
-          payment_mode: string;
-          total_amount: number;
-          cash_amount: number | null;
-          online_amount: number | null;
-        }[]
-      >(),
+    fetchAllPaged<{
+      payment_date: string;
+      payment_mode: string;
+      total_amount: number;
+      cash_amount: number | null;
+      online_amount: number | null;
+    }>((from, to) =>
+      auth.supabase
+        .from("fee_transactions")
+        .select("payment_date, payment_mode, total_amount, cash_amount, online_amount")
+        .eq("school_id", schoolId)
+        .eq("status", "completed")
+        .gte("payment_date", monthStart)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
     auth.supabase
       .from("staff_attendance")
       .select("teacher_id, status")
@@ -114,14 +117,28 @@ export async function GET(request: Request) {
       .eq("attendance_date", todayIst)
       .returns<{ teacher_id: string; status: string }[]>(),
     activeSession
-      ? auth.supabase
-          .from("student_enrollments")
-          .select("class_id")
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", activeSession.id)
-          .eq("enrollment_status", "active")
-          .returns<{ class_id: string }[]>()
-      : Promise.resolve({ data: [] as { class_id: string }[] }),
+      ? fetchAllPaged<{
+          student_id: string;
+          class_id: string;
+          enrollment_status: string | null;
+        }>((from, to) =>
+          auth.supabase
+            .from("student_enrollments")
+            .select("student_id, class_id, enrollment_status")
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", activeSession.id)
+            .eq("enrollment_status", "active")
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
+      : Promise.resolve({
+          data: [] as {
+            student_id: string;
+            class_id: string;
+            enrollment_status: string | null;
+          }[],
+          error: null,
+        }),
     activeSession
       ? fetchAllPaged<{
           student_id: string;
@@ -221,22 +238,29 @@ export async function GET(request: Request) {
           }[],
         }),
     activeSession
-      ? auth.supabase
-          .from("exam_schedules")
-          .select("id, exam_id")
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", activeSession.id)
-          .returns<{ id: string; exam_id: string }[]>()
-      : Promise.resolve({ data: [] as { id: string; exam_id: string }[] }),
+      ? fetchAllPaged<{ id: string; exam_id: string }>((from, to) =>
+          auth.supabase
+            .from("exam_schedules")
+            .select("id, exam_id")
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", activeSession.id)
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
+      : Promise.resolve({ data: [] as { id: string; exam_id: string }[], error: null }),
     activeSession
-      ? auth.supabase
-          .from("exam_marks")
-          .select("exam_id, exam_schedule_id")
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", activeSession.id)
-          .returns<{ exam_id: string; exam_schedule_id: string }[]>()
+      ? fetchAllPaged<{ exam_id: string; exam_schedule_id: string }>((from, to) =>
+          auth.supabase
+            .from("exam_marks")
+            .select("exam_id, exam_schedule_id")
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", activeSession.id)
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({
           data: [] as { exam_id: string; exam_schedule_id: string }[],
+          error: null,
         }),
   ]);
 
@@ -261,6 +285,12 @@ export async function GET(request: Request) {
   if (studentAttRes.error) {
     return NextResponse.json(
       { error: `Failed to fetch student attendance: ${studentAttRes.error.message}` },
+      { status: 500 }
+    );
+  }
+  if (enrollRes.error) {
+    return NextResponse.json(
+      { error: `Failed to fetch student enrollments: ${enrollRes.error.message}` },
       { status: 500 }
     );
   }
@@ -343,11 +373,12 @@ export async function GET(request: Request) {
 
   if (activeSession) {
     if (activeClasses.length > 0) {
-      for (const e of enrollRes.data ?? []) {
-        enrollCountByClass.set(
-          e.class_id,
-          (enrollCountByClass.get(e.class_id) ?? 0) + 1
-        );
+      const { countByClass } = computeActiveClassEnrollmentCounts(
+        allStudents,
+        enrollRes.data ?? []
+      );
+      for (const [cid, count] of countByClass.entries()) {
+        enrollCountByClass.set(cid, count);
       }
     }
 

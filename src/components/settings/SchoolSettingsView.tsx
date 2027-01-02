@@ -1017,11 +1017,13 @@ export function SchoolSettingsView({
                 }`}
               >
                 <div className="flex items-center gap-2 pb-2.5">
-                  <span
-                    className="h-6 w-6 rounded-md"
-                    style={{ backgroundColor: "var(--accent)" }}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/brand/eduzyntra-icon.png"
+                    alt="EduZyntra"
+                    className="h-6 w-6 shrink-0 rounded-md"
                   />
-                  <span className="text-xs font-semibold">NeoZyntra</span>
+                  <span className="text-xs font-semibold">EduZyntra</span>
                 </div>
                 <div className="space-y-1 text-[11px]">
                   <div

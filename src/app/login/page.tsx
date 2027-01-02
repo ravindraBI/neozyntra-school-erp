@@ -1,7 +1,6 @@
 import Link from "next/link";
 import {
   Building2,
-  GraduationCap,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -62,14 +61,19 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         />
 
         <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-indigo-200 ring-1 ring-inset ring-white/20 backdrop-blur">
-            <GraduationCap className="h-6 w-6" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/eduzyntra-icon.png"
+            alt={platform.brand_name}
+            className="h-11 w-11 shrink-0 rounded-xl shadow-lg shadow-indigo-950/40 ring-1 ring-white/20"
+          />
           <div>
-            <p className="text-base font-bold tracking-tight text-white">
+            <p className="text-lg font-extrabold tracking-tight text-white">
               {platform.brand_name}
             </p>
-            <p className="text-xs text-indigo-200/80">{platform.company_name}</p>
+            <p className="text-xs text-indigo-200/80">
+              School ERP · by {platform.company_name}
+            </p>
           </div>
         </div>
 
@@ -106,7 +110,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
         </div>
 
         <p className="relative z-10 text-xs text-slate-400">
-          &copy; {new Date().getFullYear()} {platform.brand_name} ·{" "}
+          &copy; {new Date().getFullYear()} {platform.brand_name} · Powered by{" "}
           {platform.company_name}
         </p>
       </section>

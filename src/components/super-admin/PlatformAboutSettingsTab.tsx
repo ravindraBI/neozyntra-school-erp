@@ -463,7 +463,7 @@ export function PlatformAboutSettingsTab({
             </div>
 
             <div className="rounded-2xl bg-gradient-to-br from-[#0B1120] via-[#0F172A] to-[#1E1B4B] p-4 text-white">
-              <p className="text-sm font-extrabold">{brandName || "NeoZyntra School ERP"}</p>
+              <p className="text-sm font-extrabold">{brandName || "EduZyntra"}</p>
               <p className="mt-0.5 text-[11px] text-indigo-200">
                 {appVersion || "v2.5 (Production)"}
               </p>

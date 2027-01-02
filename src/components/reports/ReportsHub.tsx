@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -62,6 +62,22 @@ export function ReportsHub() {
   const [previewBusyKey, setPreviewBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewState | null>(null);
+  const previewSectionRef = useRef<HTMLElement | null>(null);
+  const [previewAnnouncement, setPreviewAnnouncement] = useState("");
+
+  useEffect(() => {
+    if (!preview) return;
+    setPreviewAnnouncement(
+      `Preview loaded for ${preview.title} (${preview.rows.length} rows).`
+    );
+    const frame = window.requestAnimationFrame(() => {
+      const el = previewSectionRef.current;
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "start" });
+      el.focus({ preventScroll: true });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [preview]);
 
   useEffect(() => {
     const qs = activeSessionId
@@ -284,14 +300,35 @@ export function ReportsHub() {
         }
       `}</style>
       <div data-app-chrome="true" className="print:hidden space-y-5">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Reports Hub
-          </h1>
-          <p className="mt-0.5 text-sm text-slate-500">
-            On-screen previews, 1-click Excel exports (.xlsx), Print PDF statements,
-            and direct access to certificates, report cards &amp; ID cards.
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              Reports Hub
+            </h1>
+            <p className="mt-0.5 text-sm text-slate-500">
+              On-screen previews, 1-click Excel exports (.xlsx), Print PDF statements,
+              and direct access to certificates, report cards &amp; ID cards.
+            </p>
+          </div>
+          {preview && (
+            <button
+              type="button"
+              onClick={() => {
+                previewSectionRef.current?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                });
+                previewSectionRef.current?.focus({ preventScroll: true });
+              }}
+              className="inline-flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100"
+            >
+              <Eye className="h-3.5 w-3.5" />
+              <span>Jump to preview: {preview.title}</span>
+            </button>
+          )}
+        </div>
+        <div role="status" aria-live="polite" className="sr-only">
+          {previewAnnouncement}
         </div>
 
         {/* Filters */}
@@ -491,7 +528,12 @@ export function ReportsHub() {
 
       {/* On-Screen Preview & Forced-White Printable Report Sheet */}
       {preview && (
-        <section className="space-y-3">
+        <section
+          ref={previewSectionRef}
+          tabIndex={-1}
+          aria-label={`Report preview: ${preview.title}`}
+          className="scroll-mt-20 space-y-3 rounded-2xl ring-2 ring-indigo-500/25 ring-offset-2 ring-offset-[var(--surface-canvas)] outline-none focus:ring-indigo-500/50 print:ring-0"
+        >
           <div
             data-app-chrome="true"
             className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3 shadow-[var(--shadow-card)] print:hidden"

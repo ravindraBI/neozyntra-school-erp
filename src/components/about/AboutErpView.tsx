@@ -132,22 +132,18 @@ export function AboutErpView({
   const safeWebsite = sanitizeHttpUrl(platformSettings.website_url);
   const addressClean = platformSettings.office_address.trim();
 
-  const initials = platformSettings.brand_name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]?.toUpperCase() ?? "")
-    .join("") || "NZ";
-
   return (
     <div className="mx-auto max-w-6xl space-y-5">
       {/* Hero Card (Obsidian Monochrome) */}
       <section className="relative overflow-hidden rounded-2xl border border-[var(--border)] bg-[#171717] p-6 text-white shadow-[var(--shadow-card)] dark:bg-[#121212] sm:p-8">
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
-            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 text-xl font-bold tracking-tight text-white">
-              {initials}
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/brand/eduzyntra-icon.png"
+              alt={platformSettings.brand_name}
+              className="h-14 w-14 shrink-0 rounded-xl shadow-lg ring-1 ring-white/15"
+            />
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">

@@ -62,16 +62,18 @@ export async function GET(request: Request) {
 
   // Single parallel wave using pre-joined activeSession
   const [txRes, duesRes, attRes] = await Promise.all([
-    auth.supabase
-      .from("fee_transactions")
-      .select("payment_date, payment_mode, total_amount")
-      .eq("school_id", schoolId)
-      .eq("status", "completed")
-      .gte("payment_date", feeStart)
-      .lte("payment_date", todayIst)
-      .returns<
-        { payment_date: string; payment_mode: string; total_amount: number }[]
-      >(),
+    fetchAllPaged<{ payment_date: string; payment_mode: string; total_amount: number }>(
+      (from, to) =>
+        auth.supabase
+          .from("fee_transactions")
+          .select("payment_date, payment_mode, total_amount")
+          .eq("school_id", schoolId)
+          .eq("status", "completed")
+          .gte("payment_date", feeStart)
+          .lte("payment_date", todayIst)
+          .order("id", { ascending: true })
+          .range(from, to)
+    ),
     activeSession
       ? fetchAllPaged<{
           base_amount: number;
@@ -99,16 +101,20 @@ export async function GET(request: Request) {
           error: null,
         }),
     activeSession
-      ? auth.supabase
-          .from("student_attendance")
-          .select("attendance_date, status")
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", activeSession.id)
-          .gte("attendance_date", attStart)
-          .lte("attendance_date", todayIst)
-          .returns<{ attendance_date: string; status: string }[]>()
+      ? fetchAllPaged<{ attendance_date: string; status: string }>((from, to) =>
+          auth.supabase
+            .from("student_attendance")
+            .select("attendance_date, status")
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", activeSession.id)
+            .gte("attendance_date", attStart)
+            .lte("attendance_date", todayIst)
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({
           data: [] as { attendance_date: string; status: string }[],
+          error: null,
         }),
   ]);
 

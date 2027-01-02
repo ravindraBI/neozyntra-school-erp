@@ -12,6 +12,7 @@ import {
 } from "@/lib/fees/family-ledger-server";
 import { parsePhysicalSlipSequence } from "@/lib/fees/family-policy";
 import { runPhysicalSlipAudit } from "@/lib/fees/slip-audit";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import { isValidIsoDate } from "@/lib/super-admin/validation";
 import type {
   EodAnalyticsResponse,
@@ -93,73 +94,81 @@ export async function GET(request: Request) {
     enrollRes,
     profilesRes,
   ] = await Promise.all([
-    auth.supabase
-      .from("fee_transactions")
-      .select(
-        "id, academic_session_id, receipt_no, physical_slip_no, payment_date, family_id, student_id, payment_mode, total_amount, cash_amount, online_amount, late_fee, gst_amount, old_arrears_paid, current_fee_paid, refunded_amount, reference_no, status, cancelled_reason, collected_by, created_at"
-      )
-      .eq("school_id", schoolId)
-      .order("payment_date", { ascending: false })
-      .order("created_at", { ascending: false })
-      .returns<
-        {
-          id: string;
-          academic_session_id: string;
-          receipt_no: string;
-          physical_slip_no: string | null;
-          payment_date: string;
-          family_id: string | null;
-          student_id: string;
-          payment_mode: string;
-          total_amount: number;
-          cash_amount: number;
-          online_amount: number;
-          late_fee: number;
-          gst_amount: number;
-          old_arrears_paid: number;
-          current_fee_paid: number;
-          refunded_amount: number;
-          reference_no: string | null;
-          status: string;
-          cancelled_reason: string | null;
-          collected_by: string | null;
-          created_at: string;
-        }[]
-      >(),
-    auth.supabase
-      .from("fee_refunds")
-      .select(
-        "id, transaction_id, family_id, student_id, refund_amount, refund_mode, reference_no, reason, refunded_by, created_at"
-      )
-      .eq("school_id", schoolId)
-      .order("created_at", { ascending: false })
-      .returns<
-        {
-          id: string;
-          transaction_id: string;
-          family_id: string | null;
-          student_id: string | null;
-          refund_amount: number;
-          refund_mode: string;
-          reference_no: string | null;
-          reason: string;
-          refunded_by: string | null;
-          created_at: string;
-        }[]
-      >(),
-    auth.supabase
-      .from("students")
-      .select("id, family_id, admission_no, scholar_no, full_name, status")
-      .eq("school_id", schoolId)
-      .returns<RawStudentRow[]>(),
-    auth.supabase
-      .from("families")
-      .select(
-        "id, family_code, father_name, mother_name, primary_phone, whatsapp_number, village, address, annual_income, old_fees_arrears, old_arrears_paid, concession_amount, concession_reason"
-      )
-      .eq("school_id", schoolId)
-      .order("father_name", { ascending: true })
-      .returns<RawFamilyRow[]>(),
+    fetchAllPaged<{
+      id: string;
+      academic_session_id: string;
+      receipt_no: string;
+      physical_slip_no: string | null;
+      payment_date: string;
+      family_id: string | null;
+      student_id: string;
+      payment_mode: string;
+      total_amount: number;
+      cash_amount: number;
+      online_amount: number;
+      late_fee: number;
+      gst_amount: number;
+      old_arrears_paid: number;
+      current_fee_paid: number;
+      refunded_amount: number;
+      reference_no: string | null;
+      status: string;
+      cancelled_reason: string | null;
+      collected_by: string | null;
+      created_at: string;
+    }>((from, to) =>
+      auth.supabase
+        .from("fee_transactions")
+        .select(
+          "id, academic_session_id, receipt_no, physical_slip_no, payment_date, family_id, student_id, payment_mode, total_amount, cash_amount, online_amount, late_fee, gst_amount, old_arrears_paid, current_fee_paid, refunded_amount, reference_no, status, cancelled_reason, collected_by, created_at"
+        )
+        .eq("school_id", schoolId)
+        .order("payment_date", { ascending: false })
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPaged<{
+      id: string;
+      transaction_id: string;
+      family_id: string | null;
+      student_id: string | null;
+      refund_amount: number;
+      refund_mode: string;
+      reference_no: string | null;
+      reason: string;
+      refunded_by: string | null;
+      created_at: string;
+    }>((from, to) =>
+      auth.supabase
+        .from("fee_refunds")
+        .select(
+          "id, transaction_id, family_id, student_id, refund_amount, refund_mode, reference_no, reason, refunded_by, created_at"
+        )
+        .eq("school_id", schoolId)
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPaged<RawStudentRow>((from, to) =>
+      auth.supabase
+        .from("students")
+        .select("id, family_id, admission_no, scholar_no, full_name, status")
+        .eq("school_id", schoolId)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPaged<RawFamilyRow>((from, to) =>
+      auth.supabase
+        .from("families")
+        .select(
+          "id, family_code, father_name, mother_name, primary_phone, whatsapp_number, village, address, annual_income, old_fees_arrears, old_arrears_paid, concession_amount, concession_reason"
+        )
+        .eq("school_id", schoolId)
+        .order("father_name", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
     auth.supabase
       .from("classes")
       .select("id, name, section, display_order")
@@ -171,12 +180,15 @@ export async function GET(request: Request) {
         { id: string; name: string; section: string; display_order: number }[]
       >(),
     sessionId
-      ? auth.supabase
-          .from("student_enrollments")
-          .select("student_id, class_id")
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", sessionId)
-          .returns<{ student_id: string; class_id: string }[]>()
+      ? fetchAllPaged<{ student_id: string; class_id: string }>((from, to) =>
+          auth.supabase
+            .from("student_enrollments")
+            .select("student_id, class_id")
+            .eq("school_id", schoolId)
+            .eq("academic_session_id", sessionId)
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({
           data: [] as { student_id: string; class_id: string }[],
           error: null,

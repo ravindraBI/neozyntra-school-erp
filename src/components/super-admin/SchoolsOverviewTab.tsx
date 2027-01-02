@@ -133,8 +133,8 @@ export function SchoolsOverviewTab({
     if (!digits) return null;
     const isExpired = school.days_until_expiry < 0;
     const text = isExpired
-      ? `Hello ${toTitleCase(school.primary_admin?.full_name || "Admin")}, your NeoZyntra School ERP subscription for *${toTitleCase(school.name)}* (${school.school_code}) expired on ${formatShortDate(school.valid_until)}. Reply to renew and restore instant access.`
-      : `Hello ${toTitleCase(school.primary_admin?.full_name || "Admin")}, greetings from NeoZyntra School ERP regarding *${toTitleCase(school.name)}* (${school.school_code}). Your current plan is valid until ${formatShortDate(school.valid_until)}. How can we assist you today?`;
+      ? `Hello ${toTitleCase(school.primary_admin?.full_name || "Admin")}, your EduZyntra subscription for *${toTitleCase(school.name)}* (${school.school_code}) expired on ${formatShortDate(school.valid_until)}. Reply to renew and restore instant access.`
+      : `Hello ${toTitleCase(school.primary_admin?.full_name || "Admin")}, greetings from EduZyntra regarding *${toTitleCase(school.name)}* (${school.school_code}). Your current plan is valid until ${formatShortDate(school.valid_until)}. How can we assist you today?`;
     return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
   }
 

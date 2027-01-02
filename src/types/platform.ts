@@ -179,7 +179,7 @@ export const DEFAULT_CHANGELOG: ChangelogEntry[] = [
 
 export const DEFAULT_PLATFORM_SETTINGS: PlatformSettings = {
   id: "default",
-  brand_name: "NeoZyntra School ERP",
+  brand_name: "EduZyntra",
   company_name: "NeoZyntra Tech Solution",
   tagline: "Complete Multi-Tenant School Management System",
   app_version: "v2.5 (Production)",

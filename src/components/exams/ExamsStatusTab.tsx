@@ -20,6 +20,9 @@ import {
 } from "lucide-react";
 import { useSchoolContext } from "@/components/dashboard/SchoolContextProvider";
 import { formatShortDate } from "@/components/super-admin/helpers";
+import { SkeletonBar } from "@/components/ui/AsyncStates";
+import { ModalPortal } from "@/components/ui/ModalPortal";
+import { evaluateExamPublishEligibility } from "@/lib/exams/publish-guard";
 import {
   EXAM_TYPE_LABELS,
   EXAM_TYPES,
@@ -66,6 +69,8 @@ export function ExamsStatusTab({
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [publishConfirmExam, setPublishConfirmExam] =
+    useState<ExamDirectoryItem | null>(null);
   const [toppersExam, setToppersExam] = useState<ExamDirectoryItem | null>(null);
   const [editing, setEditing] = useState<ExamDirectoryItem | null>(null);
   const [form, setForm] = useState({
@@ -148,8 +153,26 @@ export function ExamsStatusTab({
     }
   }
 
-  async function handleStatusChange(exam: ExamDirectoryItem, status: ExamStatus) {
+  async function handleStatusChange(
+    exam: ExamDirectoryItem,
+    status: ExamStatus,
+    confirmPartial = false
+  ) {
     if (!isAdmin) return;
+    if (status === "published" && !confirmPartial) {
+      const eligibility = evaluateExamPublishEligibility({
+        scheduleCount: exam.scheduleCount,
+        marksSubmittedPapersCount: exam.marksSubmittedPapersCount,
+      });
+      if (!eligibility.canPublish) {
+        setError(eligibility.reason);
+        return;
+      }
+      if (eligibility.requiresConfirmation) {
+        setPublishConfirmExam(exam);
+        return;
+      }
+    }
     setBusyId(exam.id);
     setError(null);
     setNotice(null);
@@ -157,13 +180,24 @@ export function ExamsStatusTab({
       const res = await fetch(`/api/school/exams/${exam.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({
+          status,
+          ...(confirmPartial ? { confirm_partial: true } : {}),
+        }),
       });
-      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      const json = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        requiresConfirmation?: boolean;
+      };
       if (!res.ok) {
+        if (json.requiresConfirmation) {
+          setPublishConfirmExam(exam);
+          return;
+        }
         setError(json.error || "Failed to update exam status.");
         return;
       }
+      setPublishConfirmExam(null);
       setNotice(
         `"${exam.name}" status updated to ${formatExamStatusLabel(status)}.`
       );
@@ -239,32 +273,32 @@ export function ExamsStatusTab({
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Total Exams
           </p>
-          <p className="mt-2 font-mono text-2xl font-bold text-slate-900">
-            {exams.length}
+          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            {isLoading ? <SkeletonBar className="h-7 w-12" /> : exams.length}
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Scheduled / Marks Entry
           </p>
-          <p className="mt-2 font-mono text-2xl font-bold text-indigo-700">
-            {activeCount}
+          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-indigo-700">
+            {isLoading ? <SkeletonBar className="h-7 w-12" /> : activeCount}
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Published Results
           </p>
-          <p className="mt-2 font-mono text-2xl font-bold text-emerald-700">
-            {publishedCount}
+          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-emerald-700">
+            {isLoading ? <SkeletonBar className="h-7 w-12" /> : publishedCount}
           </p>
         </div>
         <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
             Scheduled Subject Papers
           </p>
-          <p className="mt-2 font-mono text-2xl font-bold text-slate-900">
-            {totalPapers}
+          <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900">
+            {isLoading ? <SkeletonBar className="h-7 w-12" /> : totalPapers}
           </p>
         </div>
       </div>
@@ -467,18 +501,32 @@ export function ExamsStatusTab({
                           Open Marks Entry
                         </button>
                       )}
-                      {exam.status === "marks_entry" && (
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() =>
-                            void handleStatusChange(exam, "published")
-                          }
-                          className="rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700 disabled:opacity-50"
-                        >
-                          Publish Results
-                        </button>
-                      )}
+                      {exam.status === "marks_entry" && (() => {
+                        const eligibility = evaluateExamPublishEligibility({
+                          scheduleCount: exam.scheduleCount,
+                          marksSubmittedPapersCount:
+                            exam.marksSubmittedPapersCount,
+                        });
+                        return (
+                          <button
+                            type="button"
+                            disabled={busy || !eligibility.canPublish}
+                            title={eligibility.reason}
+                            onClick={() =>
+                              void handleStatusChange(exam, "published")
+                            }
+                            className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-45 ${
+                              eligibility.level === "warn"
+                                ? "bg-amber-600 text-white hover:bg-amber-700"
+                                : "bg-emerald-600 text-white hover:bg-emerald-700"
+                            }`}
+                          >
+                            {eligibility.level === "warn"
+                              ? `Publish (${exam.marksSubmittedPapersCount}/${exam.scheduleCount})`
+                              : "Publish Results"}
+                          </button>
+                        );
+                      })()}
                       {exam.status === "published" && (
                         <button
                           type="button"
@@ -500,24 +548,28 @@ export function ExamsStatusTab({
       )}
 
       {/* Create / Edit Exam Modal */}
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[1px]">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white shadow-xl">
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+      <ModalPortal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        ariaLabel={editing ? "Edit Exam" : "Create New Exam"}
+        maxWidthClass="max-w-md"
+      >
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-[#262626]">
               <h3 className="text-base font-semibold text-slate-900">
                 {editing ? "Edit Exam" : "Create New Exam"}
               </h3>
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
+                aria-label="Close exam dialog"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
             <form
               onSubmit={(e) => void handleSubmit(e)}
-              className="space-y-4 p-5"
+              className="sidebar-scroll flex-1 space-y-4 overflow-y-auto p-5"
             >
               {formError && (
                 <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-800">
@@ -578,7 +630,28 @@ export function ExamsStatusTab({
                     <option value="draft">Draft</option>
                     <option value="scheduled">Scheduled</option>
                     <option value="marks_entry">Marks Entry</option>
-                    <option value="published">Published</option>
+                    <option
+                      value="published"
+                      disabled={
+                        !editing ||
+                        !evaluateExamPublishEligibility({
+                          scheduleCount: editing.scheduleCount,
+                          marksSubmittedPapersCount:
+                            editing.marksSubmittedPapersCount,
+                        }).canPublish
+                      }
+                    >
+                      Published
+                      {!editing
+                        ? " (Enter marks first)"
+                        : !evaluateExamPublishEligibility({
+                              scheduleCount: editing.scheduleCount,
+                              marksSubmittedPapersCount:
+                                editing.marksSubmittedPapersCount,
+                            }).canPublish
+                          ? " (0 marks entered)"
+                          : ""}
+                    </option>
                   </select>
                 </div>
               </div>
@@ -653,9 +726,79 @@ export function ExamsStatusTab({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </ModalPortal>
+
+      {/* Partial Publish Confirmation Modal */}
+      <ModalPortal
+        open={Boolean(publishConfirmExam)}
+        onClose={() => setPublishConfirmExam(null)}
+        ariaLabel="Confirm Partial Exam Publish"
+        maxWidthClass="max-w-md"
+      >
+        {publishConfirmExam && (() => {
+          const info = evaluateExamPublishEligibility({
+            scheduleCount: publishConfirmExam.scheduleCount,
+            marksSubmittedPapersCount:
+              publishConfirmExam.marksSubmittedPapersCount,
+          });
+          return (
+            <>
+              <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-5 py-4 dark:border-[#262626]">
+                <h3 className="text-base font-bold text-slate-900">
+                  Publish Partial Results?
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setPublishConfirmExam(null)}
+                  aria-label="Close publish confirmation"
+                  className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+              <div className="space-y-3 p-5 text-xs text-slate-700">
+                <p>
+                  <strong>{publishConfirmExam.name}</strong> has marks entered for{" "}
+                  <strong className="font-mono text-indigo-700">
+                    {info.marksSubmittedPapersCount} of {info.scheduleCount}
+                  </strong>{" "}
+                  scheduled papers.
+                </p>
+                <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-amber-900">
+                  {info.missingPapersCount} paper(s) still have no marks entered.
+                  Publishing now will lock teacher edits and show incomplete
+                  subjects as blank until unpublished or corrected.
+                </div>
+              </div>
+              <div className="flex shrink-0 justify-end gap-2 border-t border-slate-100 px-5 py-3 dark:border-[#262626]">
+                <button
+                  type="button"
+                  onClick={() => setPublishConfirmExam(null)}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={busyId === publishConfirmExam.id}
+                  onClick={() =>
+                    void handleStatusChange(
+                      publishConfirmExam,
+                      "published",
+                      true
+                    )
+                  }
+                  className="rounded-lg bg-amber-600 px-4 py-2 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+                >
+                  {busyId === publishConfirmExam.id
+                    ? "Publishing..."
+                    : `Publish (${info.marksSubmittedPapersCount}/${info.scheduleCount} Entered)`}
+                </button>
+              </div>
+            </>
+          );
+        })()}
+      </ModalPortal>
       <ExamToppersModal
         exam={toppersExam}
         open={Boolean(toppersExam)}

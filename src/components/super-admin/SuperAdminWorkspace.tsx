@@ -8,7 +8,6 @@ import {
   AlertTriangle,
   Building2,
   CheckCircle2,
-  GraduationCap,
   IndianRupee,
   Layers,
   LogOut,
@@ -187,12 +186,15 @@ export function SuperAdminWorkspace({
     <div className="flex h-full flex-col border-r border-slate-200/80 bg-white dark:border-slate-800 dark:bg-[#0F172A]">
       {/* Brand Header */}
       <div className="flex items-center gap-3 px-5 py-5">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3B5BFD] to-[#5B4DF7] text-white shadow-md shadow-indigo-500/25">
-          <GraduationCap className="h-5 w-5" />
-        </span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/brand/eduzyntra-icon.png"
+          alt="EduZyntra"
+          className="h-10 w-10 shrink-0 rounded-xl shadow-md shadow-indigo-500/25"
+        />
         <div className="min-w-0">
           <p className="truncate text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
-            NeoZyntra
+            EduZyntra
           </p>
           <span className="inline-flex rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#3B5BFD] dark:bg-indigo-500/15 dark:text-indigo-300">
             Super Admin

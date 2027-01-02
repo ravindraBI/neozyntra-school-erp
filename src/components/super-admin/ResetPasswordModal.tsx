@@ -117,7 +117,7 @@ export function ResetPasswordModal({
     if (!admin) return;
     setCopyError(null);
     const ok = await copyToClipboard(
-      `NeoZyntra Login Password Reset\nSchool: ${school?.name} (${school?.school_code})\nEmail: ${admin.email}\nNew Password: ${newPassword}`
+      `EduZyntra Login Password Reset\nSchool: ${school?.name} (${school?.school_code})\nEmail: ${admin.email}\nNew Password: ${newPassword}`
     );
     if (ok) {
       setCopied(true);

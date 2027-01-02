@@ -4,6 +4,7 @@ import {
   resolvePrefetchedSession,
 } from "@/lib/auth/require-school-user";
 import { roundCurrency } from "@/lib/fees/calc";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import { isValidUuid } from "@/lib/super-admin/validation";
 import type { FeesSummaryStats, StudentFeeDueItem } from "@/types/fees";
 
@@ -76,20 +77,21 @@ export async function GET(request: Request) {
     }
 
     const sessionId = sessionRes.session.id;
-    const { data: rows, error: sumErr } = await auth.supabase
-      .from("student_fee_dues")
-      .select("base_amount, concession_amount, net_amount, paid_amount, status")
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", sessionId)
-      .returns<
-        {
-          base_amount: number;
-          concession_amount: number;
-          net_amount: number | null;
-          paid_amount: number;
-          status: string;
-        }[]
-      >();
+    const { data: rows, error: sumErr } = await fetchAllPaged<{
+      base_amount: number;
+      concession_amount: number;
+      net_amount: number | null;
+      paid_amount: number;
+      status: string;
+    }>((from, to) =>
+      auth.supabase
+        .from("student_fee_dues")
+        .select("base_amount, concession_amount, net_amount, paid_amount, status")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", sessionId)
+        .order("id", { ascending: true })
+        .range(from, to)
+    );
 
     if (sumErr) {
       return NextResponse.json(
@@ -174,28 +176,18 @@ export async function GET(request: Request) {
 
   const sessionId = sessionRes.session.id;
 
-  let query = auth.supabase
-    .from("student_fee_dues")
-    .select(
-      "id, school_id, academic_session_id, student_id, fee_head_id, billing_period, due_date, base_amount, concession_amount, net_amount, paid_amount, status, remarks, created_at, updated_at"
-    )
-    .eq("school_id", schoolId)
-    .eq("academic_session_id", sessionId)
-    .order("due_date", { ascending: false })
-    .order("created_at", { ascending: false });
-
-  if (studentId && isValidUuid(studentId)) {
-    query = query.eq("student_id", studentId);
-  }
-
-  // Single parallel wave
+  // Single parallel wave with deterministic pagination past 1,000 rows
   const [studentsRes, classesRes, headsRes, duesRes, enrollRes] =
     await Promise.all([
-      auth.supabase
-        .from("students")
-        .select("id, full_name, admission_no")
-        .eq("school_id", schoolId)
-        .returns<{ id: string; full_name: string; admission_no: string }[]>(),
+      fetchAllPaged<{ id: string; full_name: string; admission_no: string }>(
+        (from, to) =>
+          auth.supabase
+            .from("students")
+            .select("id, full_name, admission_no")
+            .eq("school_id", schoolId)
+            .order("id", { ascending: true })
+            .range(from, to)
+      ),
       auth.supabase
         .from("classes")
         .select("id, name, section")
@@ -206,13 +198,31 @@ export async function GET(request: Request) {
         .select("id, name")
         .eq("school_id", schoolId)
         .returns<{ id: string; name: string }[]>(),
-      query.returns<RawDueRow[]>(),
-      auth.supabase
-        .from("student_enrollments")
-        .select("student_id, class_id")
-        .eq("school_id", schoolId)
-        .eq("academic_session_id", sessionId)
-        .returns<{ student_id: string; class_id: string }[]>(),
+      fetchAllPaged<RawDueRow>((from, to) => {
+        let q = auth.supabase
+          .from("student_fee_dues")
+          .select(
+            "id, school_id, academic_session_id, student_id, fee_head_id, billing_period, due_date, base_amount, concession_amount, net_amount, paid_amount, status, remarks, created_at, updated_at"
+          )
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", sessionId)
+          .order("due_date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: true });
+        if (studentId && isValidUuid(studentId)) {
+          q = q.eq("student_id", studentId);
+        }
+        return q.range(from, to);
+      }),
+      fetchAllPaged<{ student_id: string; class_id: string }>((from, to) =>
+        auth.supabase
+          .from("student_enrollments")
+          .select("student_id, class_id")
+          .eq("school_id", schoolId)
+          .eq("academic_session_id", sessionId)
+          .order("id", { ascending: true })
+          .range(from, to)
+      ),
     ]);
 
   if (duesRes.error) {

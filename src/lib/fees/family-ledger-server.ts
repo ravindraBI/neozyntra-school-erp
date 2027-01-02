@@ -2,6 +2,7 @@ import "server-only";
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { roundCurrency } from "@/lib/fees/calc";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import {
   computeFamilyFeeStatus,
   isTuitionFeeHead,
@@ -128,22 +129,28 @@ export async function loadFamilyLedgerData(params: {
           .returns<{ id: string; name: string; section: string; display_order: number }[]>(),
     prefetched?.families
       ? Promise.resolve({ data: prefetched.families, error: null })
-      : supabase
-          .from("families")
-          .select(
-            "id, family_code, father_name, mother_name, primary_phone, whatsapp_number, village, address, annual_income, old_fees_arrears, old_arrears_paid, concession_amount, concession_reason, portal_enabled, portal_pin_hash, portal_last_login"
-          )
-          .eq("school_id", schoolId)
-          .order("father_name", { ascending: true })
-          .returns<RawFamilyRow[]>(),
+      : fetchAllPaged<RawFamilyRow>((from, to) =>
+          supabase
+            .from("families")
+            .select(
+              "id, family_code, father_name, mother_name, primary_phone, whatsapp_number, village, address, annual_income, old_fees_arrears, old_arrears_paid, concession_amount, concession_reason, portal_enabled, portal_pin_hash, portal_last_login"
+            )
+            .eq("school_id", schoolId)
+            .order("father_name", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to)
+        ),
     prefetched?.students
       ? Promise.resolve({ data: prefetched.students, error: null })
-      : supabase
-          .from("students")
-          .select("id, family_id, admission_no, scholar_no, full_name, status")
-          .eq("school_id", schoolId)
-          .eq("status", "active")
-          .returns<RawStudentRow[]>(),
+      : fetchAllPaged<RawStudentRow>((from, to) =>
+          supabase
+            .from("students")
+            .select("id, family_id, admission_no, scholar_no, full_name, status")
+            .eq("school_id", schoolId)
+            .eq("status", "active")
+            .order("id", { ascending: true })
+            .range(from, to)
+        ),
     supabase
       .from("fee_heads")
       .select("id, name, code")
@@ -153,44 +160,56 @@ export async function loadFamilyLedgerData(params: {
       ? Promise.resolve({ data: [] as { student_id: string; class_id: string }[], error: null })
       : prefetched?.enrollments
         ? Promise.resolve({ data: prefetched.enrollments, error: null })
-        : supabase
-            .from("student_enrollments")
-            .select("student_id, class_id")
+        : fetchAllPaged<{ student_id: string; class_id: string }>((from, to) =>
+            supabase
+              .from("student_enrollments")
+              .select("student_id, class_id")
+              .eq("school_id", schoolId)
+              .eq("academic_session_id", sessionId)
+              .order("id", { ascending: true })
+              .range(from, to)
+          ),
+    sessionId
+      ? fetchAllPaged<RawDueRow>((from, to) =>
+          supabase
+            .from("student_fee_dues")
+            .select(
+              "id, student_id, fee_head_id, billing_period, due_date, base_amount, concession_amount, net_amount, paid_amount, status"
+            )
             .eq("school_id", schoolId)
             .eq("academic_session_id", sessionId)
-            .returns<{ student_id: string; class_id: string }[]>(),
-    sessionId
-      ? supabase
-          .from("student_fee_dues")
-          .select(
-            "id, student_id, fee_head_id, billing_period, due_date, base_amount, concession_amount, net_amount, paid_amount, status"
-          )
-          .eq("school_id", schoolId)
-          .eq("academic_session_id", sessionId)
-          .neq("status", "waived")
-          .order("due_date", { ascending: true })
-          .returns<RawDueRow[]>()
+            .neq("status", "waived")
+            .order("due_date", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to)
+        )
       : Promise.resolve({ data: [] as RawDueRow[], error: null }),
     !sessionId
       ? Promise.resolve({ data: [] as RawTxRow[], error: null })
       : prefetched?.transactions
         ? Promise.resolve({ data: prefetched.transactions, error: null })
-        : supabase
-            .from("fee_transactions")
-            .select(
-              "id, family_id, student_id, payment_date, payment_mode, total_amount, cash_amount, online_amount, refunded_amount, status"
-            )
-            .eq("school_id", schoolId)
-            .eq("academic_session_id", sessionId)
-            .neq("status", "cancelled")
-            .returns<RawTxRow[]>(),
+        : fetchAllPaged<RawTxRow>((from, to) =>
+            supabase
+              .from("fee_transactions")
+              .select(
+                "id, family_id, student_id, payment_date, payment_mode, total_amount, cash_amount, online_amount, refunded_amount, status"
+              )
+              .eq("school_id", schoolId)
+              .eq("academic_session_id", sessionId)
+              .neq("status", "cancelled")
+              .order("id", { ascending: true })
+              .range(from, to)
+          ),
     prefetched?.refunds
       ? Promise.resolve({ data: prefetched.refunds, error: null })
-      : supabase
-          .from("fee_refunds")
-          .select("transaction_id, refund_amount, refund_mode")
-          .eq("school_id", schoolId)
-          .returns<RawRefundRow[]>(),
+      : fetchAllPaged<RawRefundRow>((from, to) =>
+          supabase
+            .from("fee_refunds")
+            .select("transaction_id, refund_amount, refund_mode")
+            .eq("school_id", schoolId)
+            .order("id", { ascending: true })
+            .range(from, to)
+        ),
   ]);
 
   const firstErr =

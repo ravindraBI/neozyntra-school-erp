@@ -615,7 +615,9 @@ export function AdmissionsView() {
                       disabled={isLoadingClasses || isSubmitting}
                       className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
                     >
-                      {classes.length === 0 ? (
+                      {isLoadingClasses ? (
+                        <option value="">Loading classes...</option>
+                      ) : classes.length === 0 ? (
                         <option value="">No active classes</option>
                       ) : (
                         classes.map((c) => (

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { roundCurrency } from "@/lib/fees/calc";
 import { resolveSchoolSession } from "@/lib/school/active-session";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import type { FamilyChildSummary, FamilyDirectoryItem } from "@/types/sprint4c";
 
 interface FamilyRow {
@@ -71,28 +72,37 @@ export async function GET(request: Request) {
 
   const [familiesRes, studentsRes, enrollmentsRes, classesRes, duesRes] =
     await Promise.all([
-      auth.supabase
-        .from("families")
-        .select(
-          "id, family_code, father_name, mother_name, primary_phone, alt_phone, email, father_occupation, mother_occupation, guardian_name, guardian_phone, guardian_relation, address, notes"
-        )
-        .eq("school_id", schoolId)
-        .order("father_name", { ascending: true })
-        .returns<FamilyRow[]>(),
-      auth.supabase
-        .from("students")
-        .select("id, family_id, admission_no, full_name, status")
-        .eq("school_id", schoolId)
-        .eq("status", "active")
-        .order("full_name", { ascending: true })
-        .returns<StudentRow[]>(),
+      fetchAllPaged<FamilyRow>((from, to) =>
+        auth.supabase
+          .from("families")
+          .select(
+            "id, family_code, father_name, mother_name, primary_phone, alt_phone, email, father_occupation, mother_occupation, guardian_name, guardian_phone, guardian_relation, address, notes"
+          )
+          .eq("school_id", schoolId)
+          .order("father_name", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPaged<StudentRow>((from, to) =>
+        auth.supabase
+          .from("students")
+          .select("id, family_id, admission_no, full_name, status")
+          .eq("school_id", schoolId)
+          .eq("status", "active")
+          .order("full_name", { ascending: true })
+          .order("id", { ascending: true })
+          .range(from, to)
+      ),
       sessionId
-        ? auth.supabase
-            .from("student_enrollments")
-            .select("student_id, class_id, roll_no")
-            .eq("school_id", schoolId)
-            .eq("academic_session_id", sessionId)
-            .returns<EnrollmentRow[]>()
+        ? fetchAllPaged<EnrollmentRow>((from, to) =>
+            auth.supabase
+              .from("student_enrollments")
+              .select("student_id, class_id, roll_no")
+              .eq("school_id", schoolId)
+              .eq("academic_session_id", sessionId)
+              .order("id", { ascending: true })
+              .range(from, to)
+          )
         : Promise.resolve({ data: [] as EnrollmentRow[], error: null }),
       auth.supabase
         .from("classes")
@@ -100,15 +110,18 @@ export async function GET(request: Request) {
         .eq("school_id", schoolId)
         .returns<ClassRow[]>(),
       canViewDues && sessionId
-        ? auth.supabase
-            .from("student_fee_dues")
-            .select(
-              "student_id, base_amount, concession_amount, net_amount, paid_amount"
-            )
-            .eq("school_id", schoolId)
-            .eq("academic_session_id", sessionId)
-            .in("status", ["unpaid", "partial"])
-            .returns<DueRow[]>()
+        ? fetchAllPaged<DueRow>((from, to) =>
+            auth.supabase
+              .from("student_fee_dues")
+              .select(
+                "student_id, base_amount, concession_amount, net_amount, paid_amount"
+              )
+              .eq("school_id", schoolId)
+              .eq("academic_session_id", sessionId)
+              .in("status", ["unpaid", "partial"])
+              .order("id", { ascending: true })
+              .range(from, to)
+          )
         : Promise.resolve({ data: [] as DueRow[], error: null }),
     ]);
 

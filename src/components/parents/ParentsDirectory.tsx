@@ -23,6 +23,7 @@ import {
   SkeletonBar,
   TableSkeletonRows,
 } from "@/components/ui/AsyncStates";
+import { ModalPortal } from "@/components/ui/ModalPortal";
 import { formatINR } from "@/lib/fees/calc";
 import { toTitleCase } from "@/lib/format/text";
 import { buildWhatsAppUrl, type FamilyDirectoryItem } from "@/types/sprint4c";
@@ -341,22 +342,41 @@ export function ParentsDirectory() {
       </div>
 
       {/* Scrollable Data Table Card */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
+      <div
+        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]"
+        aria-busy={isLoading}
+      >
+        {hasLoaded && isLoading && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex shrink-0 items-center gap-2 border-b border-indigo-200/70 bg-indigo-50/80 px-4 py-1.5 text-[11px] font-semibold text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-300"
+          >
+            <Loader2 className="h-3 w-3 animate-spin" />
+            <span>Updating families...</span>
+          </div>
+        )}
         <div className="sidebar-scroll h-full flex-1 overflow-auto">
           <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
             <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
               <tr className="lg:divide-x lg:divide-[var(--border)]/60">
-                <th className="min-w-[200px] px-4 py-3">Father / Mother</th>
-                <th className="min-w-[160px] max-w-[210px] px-4 py-3">Village / Address</th>
-                <th className="min-w-[175px] whitespace-nowrap px-4 py-3">Phone &amp; WhatsApp</th>
-                <th className="min-w-[210px] px-4 py-3">Linked Children</th>
+                <th className="min-w-[180px] px-4 py-3">Father / Mother</th>
+                <th className="min-w-[150px] max-w-[200px] px-4 py-3">Village / Address</th>
+                <th className="min-w-[160px] whitespace-nowrap px-4 py-3">Phone &amp; WhatsApp</th>
+                <th className="min-w-[190px] px-4 py-3">Linked Children</th>
                 {canViewDues && (
-                  <th className="w-[165px] whitespace-nowrap px-4 py-3 text-right">Fee Status</th>
+                  <th className="w-[150px] whitespace-nowrap px-4 py-3 text-right">Fee Status</th>
                 )}
-                <th className="w-[120px] whitespace-nowrap px-4 py-3 text-right">Actions</th>
+                <th className="sticky right-0 z-20 w-[112px] whitespace-nowrap border-l border-[var(--border)] bg-[#FAFAFA] px-4 py-3 text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] dark:bg-[#171717]">
+                  Actions
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
+            <tbody
+              className={`divide-y divide-[var(--border)] bg-[var(--surface)] transition-opacity duration-150 ${
+                hasLoaded && isLoading ? "opacity-70" : "opacity-100"
+              }`}
+            >
               {!hasLoaded && isLoading ? (
                 <TableSkeletonRows rows={8} cols={canViewDues ? 6 : 5} />
               ) : !hasLoaded && error ? (
@@ -524,11 +544,12 @@ export function ParentsDirectory() {
                         </td>
                       )}
 
-                      <td className="whitespace-nowrap px-4 py-3 align-top">
+                      <td className="sticky right-0 z-10 whitespace-nowrap border-l border-[var(--border)] bg-[var(--surface)] px-4 py-3 align-top shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]">
                         <div className="flex items-center justify-end gap-1">
                           <a
                             href={`tel:+91${fam.primary_phone.replace(/[^\d]/g, "").slice(-10)}`}
                             title="Call Parent"
+                            aria-label={`Call ${fam.father_name}`}
                             className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[#52525B] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
                           >
                             <Phone className="h-3.5 w-3.5 stroke-[1.75]" />
@@ -538,6 +559,7 @@ export function ParentsDirectory() {
                             target="_blank"
                             rel="noreferrer"
                             title="Message on WhatsApp"
+                            aria-label={`WhatsApp ${fam.father_name}`}
                             className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-emerald-300/80 bg-emerald-100 text-[#16A34A] transition-colors hover:bg-emerald-200 dark:border-emerald-500/30 dark:bg-emerald-500/20 dark:text-[#25D366] dark:hover:bg-emerald-500/30"
                           >
                             <WhatsAppIcon className="h-3.5 w-3.5" />
@@ -547,6 +569,7 @@ export function ParentsDirectory() {
                               type="button"
                               onClick={() => openEdit(fam)}
                               title="Edit Guardian Details"
+                              aria-label={`Edit guardian details for ${fam.father_name}`}
                               className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] text-[#52525B] transition-colors hover:border-[var(--border-hover)] hover:bg-[var(--surface-muted)] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
                             >
                               <Edit3 className="h-3.5 w-3.5 stroke-[1.75]" />
@@ -564,17 +587,15 @@ export function ParentsDirectory() {
       </div>
 
       {/* Edit Guardian Modal */}
-      {editing && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]"
-          onClick={() => setEditing(null)}
-        >
-          <form
-            onSubmit={handleSave}
-            onClick={(e) => e.stopPropagation()}
-            className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+      <ModalPortal
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        ariaLabel="Edit Family and Guardian Details"
+        maxWidthClass="max-w-2xl"
+      >
+        {editing && (
+          <form onSubmit={handleSave} className="flex min-h-0 flex-1 flex-col">
+            <div className="flex shrink-0 items-center justify-between border-b border-slate-100 px-6 py-4 dark:border-[#262626]">
               <div>
                 <h2 className="text-lg font-bold text-slate-900">
                   Edit Family &amp; Guardian Details
@@ -584,13 +605,14 @@ export function ParentsDirectory() {
               <button
                 type="button"
                 onClick={() => setEditing(null)}
+                aria-label="Close edit guardian dialog"
                 className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <div className="sidebar-scroll grid flex-1 grid-cols-1 gap-3 overflow-y-auto p-6 sm:grid-cols-2">
               <label className="block text-xs font-semibold text-slate-700">
                 Father Name *
                 <input
@@ -719,7 +741,7 @@ export function ParentsDirectory() {
               </label>
             </div>
 
-            <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-6 py-4 dark:border-[#262626]">
               <button
                 type="button"
                 disabled={isResettingPwd || isSaving}
@@ -753,8 +775,8 @@ export function ParentsDirectory() {
               </div>
             </div>
           </form>
-        </div>
-      )}
+        )}
+      </ModalPortal>
     </div>
   );
 }

@@ -27,9 +27,9 @@ import {
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Download NeoZyntra School App (Android APK)",
+  title: "Download EduZyntra App (Android APK)",
   description:
-    "Download the official NeoZyntra School ERP Android app for Principals, Admins & Teachers.",
+    "Download the official EduZyntra School ERP Android app for Principals, Admins & Teachers.",
 };
 
 const ADMIN_FEATURES = [
@@ -103,7 +103,7 @@ export default async function DownloadPage() {
             <div className="flex items-center gap-2.5">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src="/icons/icon-192.png"
+                src="/brand/eduzyntra-icon.png"
                 alt={`${platform.brand_name} logo`}
                 className="h-9 w-9 rounded-xl shadow-lg ring-1 ring-white/15"
               />
@@ -144,7 +144,7 @@ export default async function DownloadPage() {
                 <div className="flex items-start gap-4">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/icons/icon-192.png"
+                    src="/brand/eduzyntra-icon.png"
                     alt={`${platform.brand_name} icon`}
                     className="hidden h-16 w-16 shrink-0 rounded-2xl shadow-xl ring-2 ring-indigo-400/30 sm:block"
                   />

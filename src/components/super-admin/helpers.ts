@@ -156,7 +156,7 @@ export function buildWhatsAppOnboardingMessage(
   info: WhatsAppCredentialsInput
 ): string {
   return [
-    `Welcome to *NeoZyntra School ERP*!`,
+    `Welcome to *EduZyntra*!`,
     ``,
     `Your school workspace is ready:`,
     `*School:* ${info.schoolName}`,

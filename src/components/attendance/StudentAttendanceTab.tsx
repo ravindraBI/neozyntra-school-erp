@@ -619,7 +619,9 @@ export function StudentAttendanceTab({
               disabled={isLoadingClasses || classes.length === 0}
               className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/15 disabled:opacity-60"
             >
-              {classes.length === 0 ? (
+              {isLoadingClasses ? (
+                <option value="">Loading classes...</option>
+              ) : classes.length === 0 ? (
                 <option value="">No active classes</option>
               ) : (
                 classes.map((c) => (

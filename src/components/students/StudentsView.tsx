@@ -489,21 +489,40 @@ export function StudentsView() {
       </div>
 
       {/* Scrollable Table Card (ONLY table body scrolls on desktop) */}
-      <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]">
-        <div className="sidebar-scroll h-full flex-1 overflow-auto">
+      <section
+        className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)] shadow-[var(--shadow-card)]"
+        aria-busy={swrValidating}
+      >
+        {hasLoaded && swrValidating && (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex shrink-0 items-center gap-2 border-b border-indigo-200/70 bg-indigo-50/80 px-4 py-1.5 text-[11px] font-semibold text-indigo-800 dark:border-indigo-500/30 dark:bg-indigo-950/40 dark:text-indigo-300"
+          >
+            <Loader2 className="h-3 w-3 animate-spin" />
+            <span>Updating results...</span>
+          </div>
+        )}
+        <div className="sidebar-scroll relative h-full flex-1 overflow-auto">
           <table className="min-w-full divide-y divide-[var(--border)] text-left text-xs">
             <thead className="sticky top-0 z-10 border-b border-[var(--border)] bg-[#FAFAFA] text-[11px] font-semibold uppercase tracking-[0.05em] text-[#52525B] shadow-[0_1px_0_var(--border)] dark:bg-[#171717] dark:text-[#A1A1AA]">
               <tr className="lg:divide-x lg:divide-[var(--border)]/60">
-                <th className="w-[120px] whitespace-nowrap px-4 py-3">Adm / Scholar</th>
-                <th className="min-w-[210px] px-4 py-3">Student Name</th>
-                <th className="w-[130px] whitespace-nowrap px-4 py-3">Class &amp; Roll</th>
-                <th className="w-[178px] whitespace-nowrap px-4 py-3">Govt IDs</th>
-                <th className="min-w-[200px] px-4 py-3">Father &amp; Phone</th>
-                <th className="w-[100px] whitespace-nowrap px-3 py-3">Status</th>
-                <th className="w-[124px] whitespace-nowrap px-4 py-3 text-right">Action</th>
+                <th className="w-[108px] whitespace-nowrap px-3.5 py-3">Adm / Scholar</th>
+                <th className="min-w-[170px] px-3.5 py-3">Student Name</th>
+                <th className="w-[112px] whitespace-nowrap px-3.5 py-3">Class &amp; Roll</th>
+                <th className="w-[160px] whitespace-nowrap px-3 py-3">Govt IDs</th>
+                <th className="min-w-[168px] px-3.5 py-3">Father &amp; Phone</th>
+                <th className="w-[88px] whitespace-nowrap px-3 py-3">Status</th>
+                <th className="sticky right-0 z-20 w-[108px] whitespace-nowrap border-l border-[var(--border)] bg-[#FAFAFA] px-3.5 py-3 text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)] dark:bg-[#171717]">
+                  Action
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[var(--border)] bg-[var(--surface)]">
+            <tbody
+              className={`divide-y divide-[var(--border)] bg-[var(--surface)] transition-opacity duration-150 ${
+                hasLoaded && swrValidating ? "opacity-70" : "opacity-100"
+              }`}
+            >
               {!hasLoaded && isLoading ? (
                 <TableSkeletonRows rows={10} cols={7} />
               ) : !hasLoaded && swrError ? (
@@ -691,13 +710,14 @@ export function StudentsView() {
                         </span>
                       </td>
                       <td
-                        className="whitespace-nowrap px-4 py-3 text-right"
+                        className="sticky right-0 z-10 whitespace-nowrap border-l border-[var(--border)] bg-[var(--surface)] px-3.5 py-3 text-right shadow-[-6px_0_10px_-6px_rgba(15,23,42,0.12)]"
                         onClick={(e) => e.stopPropagation()}
                       >
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
                             onClick={() => openDrawer(s.id, "overview")}
+                            aria-label={`View 360 profile for ${s.full_name}`}
                             className="inline-flex items-center gap-1 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-[11px] font-semibold text-[#171717] hover:bg-[var(--surface-muted)] dark:text-[#F5F5F5]"
                           >
                             <Eye className="h-3 w-3 stroke-[1.75]" />
@@ -707,6 +727,7 @@ export function StudentsView() {
                             <button
                               type="button"
                               onClick={() => openDrawer(s.id, "edit")}
+                              aria-label={`Edit ${s.full_name}`}
                               title="Edit student profile"
                               className="inline-flex items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--surface)] p-1.5 text-[#52525B] hover:bg-[var(--surface-muted)] hover:text-[#171717] dark:text-[#A1A1AA] dark:hover:text-[#F5F5F5]"
                             >

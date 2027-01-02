@@ -155,9 +155,12 @@ export function PortalShell({
                   className="h-9 w-9 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700"
                 />
               ) : (
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#3B5BFD] to-[#5B4DF7] text-xs font-black text-white shadow-sm">
-                  {displaySchool.slice(0, 2).toUpperCase()}
-                </div>
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src="/brand/eduzyntra-icon.png"
+                  alt="EduZyntra"
+                  className="h-9 w-9 shrink-0 rounded-xl shadow-sm"
+                />
               )}
               <div className="min-w-0">
                 <p className="truncate text-xs font-extrabold tracking-tight text-slate-900 dark:text-white">

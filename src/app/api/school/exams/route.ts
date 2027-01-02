@@ -3,6 +3,7 @@ import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { resolveSchoolSession } from "@/lib/school/active-session";
 import { validateExamCreate } from "@/lib/exams/validation";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import type {
   ExamDirectoryItem,
   ExamRecord,
@@ -46,18 +47,24 @@ export async function GET(request: Request) {
       .order("start_date", { ascending: false, nullsFirst: false })
       .order("created_at", { ascending: false })
       .returns<ExamRecord[]>(),
-    auth.supabase
-      .from("exam_schedules")
-      .select("id, exam_id")
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", sessionId)
-      .returns<{ id: string; exam_id: string }[]>(),
-    auth.supabase
-      .from("exam_marks")
-      .select("exam_id, exam_schedule_id")
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", sessionId)
-      .returns<{ exam_id: string; exam_schedule_id: string }[]>(),
+    fetchAllPaged<{ id: string; exam_id: string }>((from, to) =>
+      auth.supabase
+        .from("exam_schedules")
+        .select("id, exam_id")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", sessionId)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPaged<{ exam_id: string; exam_schedule_id: string }>((from, to) =>
+      auth.supabase
+        .from("exam_marks")
+        .select("exam_id, exam_schedule_id")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", sessionId)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
   ]);
 
   if (examsRes.error) {
@@ -122,6 +129,15 @@ export async function POST(request: Request) {
   }
 
   const input = validation.data;
+  if (input.status === "published") {
+    return NextResponse.json(
+      {
+        error:
+          "Cannot create a new exam directly as Published. Schedule papers and enter marks first.",
+      },
+      { status: 400 }
+    );
+  }
   const schoolId = auth.school.id;
 
   const sessionRes = await resolveSchoolSession(

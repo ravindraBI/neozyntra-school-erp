@@ -7,9 +7,14 @@ import {
   hhmmToMinutes,
   isValidCoordinatePair,
 } from "@/lib/attendance/geofence";
+import {
+  formatSelfCheckInStatusLabel,
+  SELF_CHECKIN_STATUSES,
+  validateSelfCheckInStatus,
+} from "@/lib/attendance/self-checkin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-interface SelfAttendanceRow {
+interface SelfAttendanceRecord {
   id: string;
   school_id: string;
   teacher_id: string;
@@ -67,7 +72,7 @@ export async function GET() {
       .eq("teacher_id", teacherId)
       .gte("attendance_date", thirtyDaysAgo)
       .order("attendance_date", { ascending: false })
-      .returns<SelfAttendanceRow[]>(),
+      .returns<SelfAttendanceRecord[]>(),
   ]);
 
   if (historyRes.error) {
@@ -112,6 +117,7 @@ export async function GET() {
       schoolStartTime: s?.school_start_time
         ? s.school_start_time.slice(0, 5)
         : "08:00",
+      allowedStatuses: SELF_CHECKIN_STATUSES,
       today: todayRow,
       history,
     },
@@ -135,9 +141,9 @@ export async function POST(request: Request) {
 
   const b = (rawBody ?? {}) as Record<string, unknown>;
   const action = String(b.action ?? "check_in").trim().toLowerCase();
-  if (action !== "check_in" && action !== "check_out") {
+  if (action !== "verify" && action !== "check_in" && action !== "check_out") {
     return NextResponse.json(
-      { error: "action must be 'check_in' or 'check_out'." },
+      { error: "action must be 'verify', 'check_in', or 'check_out'." },
       { status: 400 }
     );
   }
@@ -152,9 +158,15 @@ export async function POST(request: Request) {
   const userLat = Number(b.lat);
   const userLng = Number(b.lng);
   const accuracy =
-    b.accuracy !== undefined && Number.isFinite(Number(b.accuracy))
-      ? Math.round(Number(b.accuracy))
+    b.accuracy !== undefined &&
+    b.accuracy !== null &&
+    Number.isFinite(Number(b.accuracy))
+      ? Math.max(0, Math.round(Number(b.accuracy)))
       : null;
+  const sourceLabel =
+    b.source === "network" ? "Network/Wi-Fi" : "GPS";
+  const remarkRaw =
+    typeof b.remarks === "string" ? b.remarks.trim().slice(0, 200) : "";
 
   const schoolId = auth.school.id;
   const teacherId = auth.teacher.id;
@@ -221,8 +233,36 @@ export async function POST(request: Request) {
   const now = new Date();
   const nowIso = now.toISOString();
   const nowHHMM = getIstTimeHHMM(now);
-  const deviceNote =
-    accuracy !== null ? `GPS accuracy ±${accuracy}m` : null;
+  const startTimeStr = settings.school_start_time
+    ? settings.school_start_time.slice(0, 5)
+    : "08:00";
+  const recommendedStatus: "present" | "late" =
+    hhmmToMinutes(nowHHMM) > hhmmToMinutes(startTimeStr) + LATE_GRACE_MINUTES
+      ? "late"
+      : "present";
+
+  // Read-only Step 1 verification: confirms campus geofence without writing to DB
+  if (action === "verify") {
+    return NextResponse.json(
+      {
+        ok: true,
+        action: "verify",
+        verified: true,
+        distanceMeters: distance,
+        allowedRadiusMeters: radius,
+        accuracyMeters: accuracy,
+        recommendedStatus,
+        allowedStatuses: SELF_CHECKIN_STATUSES,
+      },
+      { status: 200 }
+    );
+  }
+
+  const noteParts: string[] = [];
+  if (accuracy !== null) noteParts.push(`${sourceLabel} ±${accuracy}m`);
+  else noteParts.push(sourceLabel);
+  if (remarkRaw) noteParts.push(remarkRaw);
+  const deviceNote = noteParts.join(" · ");
 
   // Check if today's row already exists
   const { data: existing, error: existingErr } = await auth.supabase
@@ -233,7 +273,7 @@ export async function POST(request: Request) {
     .eq("school_id", schoolId)
     .eq("teacher_id", teacherId)
     .eq("attendance_date", today)
-    .maybeSingle<Partial<SelfAttendanceRow>>();
+    .maybeSingle<Partial<SelfAttendanceRecord>>();
 
   if (existingErr) {
     return NextResponse.json(
@@ -254,13 +294,11 @@ export async function POST(request: Request) {
       );
     }
 
-    const startTimeStr = settings.school_start_time
-      ? settings.school_start_time.slice(0, 5)
-      : "08:00";
-    const status: "present" | "late" =
-      hhmmToMinutes(nowHHMM) > hhmmToMinutes(startTimeStr) + LATE_GRACE_MINUTES
-        ? "late"
-        : "present";
+    const statusCheck = validateSelfCheckInStatus(b.status, recommendedStatus);
+    if (!statusCheck.ok) {
+      return NextResponse.json({ error: statusCheck.error }, { status: 400 });
+    }
+    const status = statusCheck.status;
 
     const { data: inserted, error: insertErr } = await auth.supabase
       .from("teacher_self_attendance")
@@ -281,6 +319,14 @@ export async function POST(request: Request) {
       .single();
 
     if (insertErr || !inserted) {
+      if (insertErr?.code === "23514") {
+        return NextResponse.json(
+          {
+            error: `Selected status "${formatSelfCheckInStatusLabel(status)}" is not currently permitted by the database schema constraint on teacher_self_attendance. Choose Present or Late, or ask Admin to update the table CHECK constraint.`,
+          },
+          { status: 400 }
+        );
+      }
       return NextResponse.json(
         {
           error: `Failed to record check-in: ${
@@ -291,8 +337,11 @@ export async function POST(request: Request) {
       );
     }
 
-    // Sync live with staff_attendance so Admin Dashboard "Staff Today" reflects it immediately
+    // Sync live with staff_attendance so Admin Dashboard & Staff Attendance reflect it immediately
     const supabaseAdmin = createAdminClient();
+    const staffRemarks = remarkRaw
+      ? `${sourceLabel} Self Check-In (${distance}m) · ${remarkRaw}`
+      : `${sourceLabel} Self Check-In (${distance}m)`;
     const { error: syncErr } = await supabaseAdmin
       .from("staff_attendance")
       .upsert(
@@ -303,7 +352,7 @@ export async function POST(request: Request) {
           attendance_date: today,
           status,
           check_in_time: `${nowHHMM}:00`,
-          remarks: `GPS Self Check-In (${distance}m)`,
+          remarks: staffRemarks.slice(0, 250),
           marked_by: auth.profile.id,
           updated_at: nowIso,
         },
@@ -318,10 +367,7 @@ export async function POST(request: Request) {
         distanceMeters: distance,
         allowedRadiusMeters: radius,
         record: inserted,
-        message:
-          status === "late"
-            ? `Checked in (Late) • Verified ${distance}m from campus.`
-            : `Checked in (Present) • Verified ${distance}m from campus.`,
+        message: `Checked in (${formatSelfCheckInStatusLabel(status)}) • Verified ${distance}m from campus.`,
         ...(syncErr ? { syncWarning: syncErr.message } : {}),
       },
       { status: 201 }

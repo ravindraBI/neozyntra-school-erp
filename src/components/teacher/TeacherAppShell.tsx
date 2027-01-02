@@ -225,13 +225,30 @@ export function TeacherAppShell({
         >
           {/* Clean Airy Native Header */}
           <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 bg-[#F5F7FF]/95 px-4 backdrop-blur-lg dark:bg-[#0B1120]/95 print:hidden">
-            <div className="min-w-0">
-              <p className="truncate text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
-                {getIstGreeting()}, {firstName}
-              </p>
-              <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {teacher.specialization || teacher.designation} · {displaySchool}
-              </p>
+            <div className="flex min-w-0 items-center gap-2.5">
+              {school.logo_url ? (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src={school.logo_url}
+                  alt={displaySchool}
+                  className="h-9 w-9 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-0.5 dark:border-slate-700"
+                />
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img
+                  src="/brand/eduzyntra-icon.png"
+                  alt="EduZyntra"
+                  className="h-9 w-9 shrink-0 rounded-xl shadow-sm"
+                />
+              )}
+              <div className="min-w-0">
+                <p className="truncate text-base font-extrabold tracking-tight text-slate-900 dark:text-white">
+                  {getIstGreeting()}, {firstName}
+                </p>
+                <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  {teacher.specialization || teacher.designation} · {displaySchool}
+                </p>
+              </div>
             </div>
 
             <div className="flex shrink-0 items-center gap-2">

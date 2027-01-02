@@ -10,7 +10,6 @@ import {
   Building2,
   Eye,
   EyeOff,
-  GraduationCap,
   KeyRound,
   Loader2,
   Lock,
@@ -279,11 +278,14 @@ export function PortalLoginForm() {
       <div className="relative z-10 w-full max-w-md space-y-5">
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#3B5BFD] to-[#5B4DF7] text-white shadow-lg shadow-indigo-500/30">
-            <GraduationCap className="h-7 w-7" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/brand/eduzyntra-icon.png"
+            alt="EduZyntra"
+            className="h-14 w-14 rounded-2xl shadow-lg shadow-indigo-500/30"
+          />
           <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            Parent Portal
+            EduZyntra Parent Portal
           </h1>
           <p className="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">
             Attendance, Fees, Report Cards, Diary &amp; PTM — simple one-step login.
@@ -581,13 +583,16 @@ export function PortalLoginForm() {
         </div>
 
         {/* Footer link to Staff Login */}
-        <div className="text-center">
+        <div className="space-y-1.5 text-center">
           <Link
             href="/login"
             className="text-xs font-semibold text-slate-500 transition hover:text-[#3B5BFD] dark:text-slate-400 dark:hover:text-indigo-400"
           >
             School Staff / Admin / Teacher Login &rarr;
           </Link>
+          <p className="text-[11px] text-slate-400 dark:text-slate-500">
+            EduZyntra · Powered by NeoZyntra Tech Solution
+          </p>
         </div>
       </div>
     </main>

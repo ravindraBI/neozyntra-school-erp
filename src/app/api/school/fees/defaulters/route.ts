@@ -3,6 +3,7 @@ import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { getTodayDateString } from "@/lib/auth/routing";
 import { resolveSchoolSession } from "@/lib/school/active-session";
 import { roundCurrency } from "@/lib/fees/calc";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import { isValidIsoDate, isValidUuid } from "@/lib/super-admin/validation";
 import type { DefaulterItem, DefaultersListResponse } from "@/types/fees";
 
@@ -55,59 +56,64 @@ export async function GET(request: Request) {
     return NextResponse.json(empty, { status: 200 });
   }
 
-  let duesQuery = auth.supabase
-    .from("student_fee_dues")
-    .select(
-      "student_id, billing_period, due_date, base_amount, concession_amount, net_amount, paid_amount, status"
-    )
-    .eq("school_id", schoolId)
-    .eq("academic_session_id", activeSession.id)
-    .in("status", ["unpaid", "partial"]);
-
-  if (!includeUpcoming) {
-    duesQuery = duesQuery.lte("due_date", asOfDate);
-  }
-
   const [duesRes, studentsRes, enrollRes, familiesRes] = await Promise.all([
-    duesQuery.returns<
-      {
-        student_id: string;
-        billing_period: string;
-        due_date: string;
-        base_amount: number;
-        concession_amount: number;
-        net_amount: number | null;
-        paid_amount: number;
-        status: string;
-      }[]
-    >(),
-    auth.supabase
-      .from("students")
-      .select("id, admission_no, full_name, father_name, phone, family_id, status")
-      .eq("school_id", schoolId)
-      .eq("status", "active")
-      .returns<
-        {
-          id: string;
-          admission_no: string;
-          full_name: string;
-          father_name: string;
-          phone: string;
-          family_id: string | null;
-          status: string;
-        }[]
-      >(),
-    auth.supabase
-      .from("student_enrollments")
-      .select("student_id, class_id")
-      .eq("school_id", schoolId)
-      .eq("academic_session_id", activeSession.id)
-      .returns<{ student_id: string; class_id: string }[]>(),
-    auth.supabase
-      .from("families")
-      .select("id, family_code")
-      .eq("school_id", schoolId)
-      .returns<{ id: string; family_code: string }[]>(),
+    fetchAllPaged<{
+      student_id: string;
+      billing_period: string;
+      due_date: string;
+      base_amount: number;
+      concession_amount: number;
+      net_amount: number | null;
+      paid_amount: number;
+      status: string;
+    }>((from, to) => {
+      let q = auth.supabase
+        .from("student_fee_dues")
+        .select(
+          "student_id, billing_period, due_date, base_amount, concession_amount, net_amount, paid_amount, status"
+        )
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", activeSession.id)
+        .in("status", ["unpaid", "partial"]);
+      if (!includeUpcoming) {
+        q = q.lte("due_date", asOfDate);
+      }
+      return q.order("id", { ascending: true }).range(from, to);
+    }),
+    fetchAllPaged<{
+      id: string;
+      admission_no: string;
+      full_name: string;
+      father_name: string;
+      phone: string;
+      family_id: string | null;
+      status: string;
+    }>((from, to) =>
+      auth.supabase
+        .from("students")
+        .select("id, admission_no, full_name, father_name, phone, family_id, status")
+        .eq("school_id", schoolId)
+        .eq("status", "active")
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPaged<{ student_id: string; class_id: string }>((from, to) =>
+      auth.supabase
+        .from("student_enrollments")
+        .select("student_id, class_id")
+        .eq("school_id", schoolId)
+        .eq("academic_session_id", activeSession.id)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
+    fetchAllPaged<{ id: string; family_code: string }>((from, to) =>
+      auth.supabase
+        .from("families")
+        .select("id, family_code")
+        .eq("school_id", schoolId)
+        .order("id", { ascending: true })
+        .range(from, to)
+    ),
   ]);
 
   if (duesRes.error) {

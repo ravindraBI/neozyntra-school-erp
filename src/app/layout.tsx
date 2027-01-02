@@ -41,21 +41,46 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "NeoZyntra School ERP",
+  applicationName: "EduZyntra",
+  title: {
+    default: "EduZyntra — School ERP",
+    template: "%s | EduZyntra",
+  },
   description:
-    "Multi-tenant School ERP SaaS platform for academic, administrative, and subscription management.",
+    "EduZyntra — Multi-tenant School ERP SaaS platform for academic, administrative, and parent portal management. Powered by NeoZyntra Tech Solution.",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "NeoZyntra",
+    title: "EduZyntra",
+  },
+  openGraph: {
+    title: "EduZyntra — School ERP",
+    description:
+      "Multi-tenant School ERP platform for School Admins, Principals, Teachers & Parents. Powered by NeoZyntra Tech Solution.",
+    siteName: "EduZyntra",
+    type: "website",
+    images: [
+      {
+        url: "/icons/icon-512.png?v=2",
+        width: 512,
+        height: 512,
+        alt: "EduZyntra logo",
+      },
+    ],
   },
   icons: {
     icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/favicon.ico?v=2", sizes: "any" },
+      { url: "/icons/icon-192.png?v=2", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png?v=2", sizes: "512x512", type: "image/png" },
     ],
+    shortcut: [{ url: "/favicon.ico?v=2" }],
     apple: [
-      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+      {
+        url: "/icons/apple-touch-icon.png?v=2",
+        sizes: "180x180",
+        type: "image/png",
+      },
     ],
   },
 };

@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
 import { requireSchoolUser } from "@/lib/auth/require-school-user";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { evaluateExamPublishEligibility } from "@/lib/exams/publish-guard";
 import { validateExamUpdate } from "@/lib/exams/validation";
+import { fetchAllPaged } from "@/lib/supabase/pagination";
 import { isValidUuid } from "@/lib/super-admin/validation";
 import type { ExamRecord } from "@/types/exams";
 
@@ -35,6 +37,97 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const schoolId = auth.school.id;
   const updates = validation.data;
+  const confirmPartial = Boolean(
+    rawBody &&
+      typeof rawBody === "object" &&
+      (rawBody as Record<string, unknown>).confirm_partial === true
+  );
+
+  // Guard transition to "published": block 0/0 or 0/N exams, require confirm_partial for X/Y
+  if (updates.status === "published") {
+    const [existingExamRes, schedRes, marksRes] = await Promise.all([
+      auth.supabase
+        .from("exams")
+        .select("id, status")
+        .eq("id", id)
+        .eq("school_id", schoolId)
+        .maybeSingle<{ id: string; status: string }>(),
+      fetchAllPaged<{ id: string }>((from, to) =>
+        auth.supabase
+          .from("exam_schedules")
+          .select("id")
+          .eq("school_id", schoolId)
+          .eq("exam_id", id)
+          .order("id", { ascending: true })
+          .range(from, to)
+      ),
+      fetchAllPaged<{ exam_schedule_id: string }>((from, to) =>
+        auth.supabase
+          .from("exam_marks")
+          .select("exam_schedule_id")
+          .eq("school_id", schoolId)
+          .eq("exam_id", id)
+          .order("id", { ascending: true })
+          .range(from, to)
+      ),
+    ]);
+
+    if (existingExamRes.error) {
+      return NextResponse.json(
+        { error: `Failed to verify exam: ${existingExamRes.error.message}` },
+        { status: 500 }
+      );
+    }
+    if (!existingExamRes.data) {
+      return NextResponse.json({ error: "Exam not found." }, { status: 404 });
+    }
+    if (schedRes.error || marksRes.error) {
+      return NextResponse.json(
+        {
+          error: `Failed to check exam completion: ${
+            schedRes.error?.message || marksRes.error?.message
+          }`,
+        },
+        { status: 500 }
+      );
+    }
+
+    if (existingExamRes.data.status !== "published") {
+      const validSchedIds = new Set(schedRes.data.map((s) => s.id));
+      const enteredSchedIds = new Set<string>();
+      for (const m of marksRes.data) {
+        if (validSchedIds.has(m.exam_schedule_id)) {
+          enteredSchedIds.add(m.exam_schedule_id);
+        }
+      }
+      const eligibility = evaluateExamPublishEligibility({
+        scheduleCount: validSchedIds.size,
+        marksSubmittedPapersCount: enteredSchedIds.size,
+      });
+      if (!eligibility.canPublish) {
+        return NextResponse.json(
+          {
+            error: eligibility.reason,
+            scheduleCount: eligibility.scheduleCount,
+            marksSubmittedPapersCount: eligibility.marksSubmittedPapersCount,
+          },
+          { status: 400 }
+        );
+      }
+      if (eligibility.requiresConfirmation && !confirmPartial) {
+        return NextResponse.json(
+          {
+            error: eligibility.reason,
+            requiresConfirmation: true,
+            scheduleCount: eligibility.scheduleCount,
+            marksSubmittedPapersCount: eligibility.marksSubmittedPapersCount,
+            missingPapersCount: eligibility.missingPapersCount,
+          },
+          { status: 409 }
+        );
+      }
+    }
+  }
 
   // Validate start/end date order against existing exam when only one is supplied.
   if ("start_date" in updates || "end_date" in updates) {

@@ -377,12 +377,12 @@ html[data-vibrancy="minimal"] .nz-kpi-tint-border {
   }
   to {
     opacity: 1;
-    transform: translateY(0);
+    transform: none;
   }
 }
 
 .animate-ui-enter {
-  animation: ui-enter 180ms var(--ease-ui) both;
+  animation: ui-enter 180ms var(--ease-ui) backwards;
 }
 
 @keyframes ui-backdrop-in {

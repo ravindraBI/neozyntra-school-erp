@@ -366,8 +366,11 @@ export function DashboardHome() {
           />
           <div>
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]">
-                Pending Fees
+              <span
+                className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#64748B] dark:text-[#A1A1AA]"
+                title="Gross pending: Old Arrears across all families + Current Session unpaid/partial student dues (before family-level concessions & 3rd-child auto-waivers)"
+              >
+                Pending Fees (Gross)
               </span>
               <span className="nz-icon-well flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-rose-200/80 bg-rose-100 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/20 dark:text-rose-300">
                 <AlertTriangle className="h-4 w-4 stroke-[2]" />
@@ -403,7 +406,7 @@ export function DashboardHome() {
                 </div>
                 <div className="flex items-center justify-between text-[10.5px] text-[#64748B] dark:text-[#A1A1AA]">
                   <span>
-                    Current Session:{" "}
+                    Session Dues:{" "}
                     <strong className="font-semibold text-[#0F172A] dark:text-[#E5E5E5]">
                       {formatINR(
                         stats?.fees.currentSessionPending ??
@@ -411,6 +414,9 @@ export function DashboardHome() {
                           0
                       )}
                     </strong>
+                    <span className="ml-1 text-[9.5px] opacity-75">
+                      (pre-waiver)
+                    </span>
                   </span>
                   <ArrowRight className="h-3 w-3 opacity-60 transition-transform group-hover:translate-x-0.5" />
                 </div>
