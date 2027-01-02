@@ -2,7 +2,7 @@
       "relation": ["delegate_permission/common.handle_all_urls"],
       "target": {
         "namespace": "android_app",
-        "package_name": "com.neozyntra.schoolerp",
-        "sha256_cert_fingerprints": ["3C:60:74:92:96:0F:30:9F:C4:0D:A1:28:1E:F9:D2:4E:A8:0E:BA:39:7E:4A:D4:2E:B2:C3:48:1F:7E:70:C1:EC"]
+        "package_name": "in.neozyntratech.eduzyntra",
+        "sha256_cert_fingerprints": ["F1:02:C7:92:61:73:92:D8:22:05:C8:85:0A:24:98:C1:E8:12:FC:03:8F:F4:3E:3C:09:CF:E6:6C:DC:6B:9E:D9"]
       }
     }]
